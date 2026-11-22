@@ -7540,8 +7540,17 @@ func (v InputRichBlockExpandableBlockQuotation) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
-// Attach is an empty method to ensure InputRichBlockExpandableBlockQuotation satisfies any parent interfaces for inputfile containing items.
-func (v InputRichBlockExpandableBlockQuotation) Attach(_ string, _ *multipart.Writer) error {
+func (v InputRichBlockExpandableBlockQuotation) Attach(mediaName string, w *multipart.Writer) error {
+	for idx, item := range v.Blocks {
+		if item == nil {
+			continue
+		}
+		err := item.Attach(mediaName+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'blocks' input file %d for %s: %w", idx, mediaName, err)
+		}
+	}
+
 	return nil
 }
 
