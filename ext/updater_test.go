@@ -642,7 +642,8 @@ func benchmarkUpdaterWithNBots(b *testing.B, numBot int) {
 func freeLocalAddr(t *testing.T) string {
 	t.Helper()
 
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	var lc net.ListenConfig
+	ln, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("failed to find a free port: %v", err)
 	}
@@ -673,7 +674,8 @@ func TestUpdaterStartServerTwiceDoesNotLeakListener(t *testing.T) {
 	}
 
 	// The rejected call must not leave its listener open.
-	ln, err := net.Listen("tcp", secondAddr)
+	var lc net.ListenConfig
+	ln, err := lc.Listen(t.Context(), "tcp", secondAddr)
 	if err != nil {
 		t.Fatalf("rejected StartServer call left %s bound: %v", secondAddr, err)
 	}
