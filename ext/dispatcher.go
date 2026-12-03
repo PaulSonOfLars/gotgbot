@@ -85,8 +85,12 @@ type Dispatcher struct {
 	// limiter is how we limit the maximum number of goroutines for handling updates.
 	// if nil, this is a limitless dispatcher.
 	limiter chan struct{}
-	// waitGroup handles the number of running operations to allow for clean shutdowns.
-	waitGroup sync.WaitGroup
+	// wgMu guards activeWG so that Stop detaches the current WaitGroup before waiting,
+	// preventing concurrent WaitGroup.Add(1) and WaitGroup.Wait() races.
+	wgMu     sync.Mutex
+	activeWG *sync.WaitGroup
+	// stopMu serializes concurrent Stop calls so every caller waits for active updates to finish.
+	stopMu sync.Mutex
 }
 
 // Ensure compile-time type safety.
@@ -158,7 +162,6 @@ func NewDispatcher(opts *DispatcherOpts) *Dispatcher {
 		UnhandledErrFunc: unhandledErrFunc,
 		handlers:         handlerMapping{},
 		limiter:          limiter,
-		waitGroup:        sync.WaitGroup{},
 	}
 }
 
@@ -172,12 +175,23 @@ func (d *Dispatcher) MaxUsage() int {
 	return cap(d.limiter)
 }
 
+func (d *Dispatcher) reserve() *sync.WaitGroup {
+	d.wgMu.Lock()
+	if d.activeWG == nil {
+		d.activeWG = &sync.WaitGroup{}
+	}
+	wg := d.activeWG
+	wg.Add(1)
+	d.wgMu.Unlock()
+	return wg
+}
+
 // Start to handle incoming updates.
 // This is a blocking method; it should be called as a goroutine, such that it can receive incoming updates.
 func (d *Dispatcher) Start(b *gotgbot.Bot, updates <-chan json.RawMessage) {
 	// Listen to updates as they come in from the updater.
 	for upd := range updates {
-		d.waitGroup.Add(1)
+		wg := d.reserve()
 
 		// If a limiter has been set, we use it to control the number of concurrent updates being processed.
 		if d.limiter != nil {
@@ -186,14 +200,14 @@ func (d *Dispatcher) Start(b *gotgbot.Bot, updates <-chan json.RawMessage) {
 			d.limiter <- struct{}{}
 		}
 
-		go func(upd json.RawMessage) {
+		go func(upd json.RawMessage, wg *sync.WaitGroup) {
 			// We defer here so that whatever happens, we can clean up the dispatcher.
 			defer func() {
 				if d.limiter != nil {
 					// Pop an item from the limiter, allowing another update to process.
 					<-d.limiter
 				}
-				d.waitGroup.Done()
+				wg.Done()
 			}()
 
 			err := d.processRawUpdate(b, upd)
@@ -205,15 +219,24 @@ func (d *Dispatcher) Start(b *gotgbot.Bot, updates <-chan json.RawMessage) {
 				}
 			}
 
-		}(upd)
+		}(upd, wg)
 	}
 }
 
 // Stop waits for all currently processing updates to finish, and then returns.
+// Callers that want every update sent on the updates channel to be drained must close the channel
+// and wait for Start to return before calling Stop.
 func (d *Dispatcher) Stop() {
-	d.waitGroup.Wait()
-	if d.limiter != nil {
-		close(d.limiter)
+	d.stopMu.Lock()
+	defer d.stopMu.Unlock()
+
+	d.wgMu.Lock()
+	wg := d.activeWG
+	d.activeWG = nil
+	d.wgMu.Unlock()
+
+	if wg != nil {
+		wg.Wait()
 	}
 }
 
