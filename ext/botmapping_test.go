@@ -1,6 +1,7 @@
 package ext
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/PaulSonOfLars/gotgbot/v2"
@@ -104,5 +105,30 @@ func Test_botData_isUpdateChannelStopped(t *testing.T) {
 	}
 	if !ctxCancelled {
 		t.Errorf("bot with token %s should have a cancelled context ", b.Token)
+	}
+}
+
+func Test_botMapping_rootWebhookAndPollingCoexistence(t *testing.T) {
+	bm := botMapping{}
+	wh1 := &gotgbot.Bot{Token: "WEBHOOK_1", BotClient: &gotgbot.BaseBotClient{}}
+	wh2 := &gotgbot.Bot{Token: "WEBHOOK_2", BotClient: &gotgbot.BaseBotClient{}}
+	poll := &gotgbot.Bot{Token: "POLLING_1", BotClient: &gotgbot.BaseBotClient{}}
+
+	if _, err := bm.addWebhookBot(wh1, "/", ""); err != nil {
+		t.Fatalf("addWebhookBot root: %v", err)
+	}
+	if _, err := bm.addWebhookBot(wh2, "/", ""); !errors.Is(err, ErrBotUrlPathAlreadyExists) {
+		t.Fatalf("duplicate root webhook err = %v, want %v", err, ErrBotUrlPathAlreadyExists)
+	}
+	if _, err := bm.addPollingBot(poll, nil); err != nil {
+		t.Fatalf("addPollingBot: %v", err)
+	}
+	if _, ok := bm.removeBot(poll.Token); !ok {
+		t.Fatal("removeBot(polling) = false, want true")
+	}
+
+	bData, ok := bm.getBotFromURL("")
+	if !ok || bData.bot.Token != wh1.Token {
+		t.Fatalf("getBotFromURL(\"\") = (%q, %v), want (%q, true)", bData.bot.Token, ok, wh1.Token)
 	}
 }
