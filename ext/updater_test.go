@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -636,4 +637,47 @@ func benchmarkUpdaterWithNBots(b *testing.B, numBot int) {
 
 	wg.Wait()
 	d.Stop()
+}
+
+func freeLocalAddr(t *testing.T) string {
+	t.Helper()
+
+	var lc net.ListenConfig
+	ln, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("failed to find a free port: %v", err)
+	}
+	addr := ln.Addr().String()
+	if err := ln.Close(); err != nil {
+		t.Fatalf("failed to release port: %v", err)
+	}
+	return addr
+}
+
+func TestUpdaterStartServerTwiceDoesNotLeakListener(t *testing.T) {
+	d := ext.NewDispatcher(&ext.DispatcherOpts{})
+	u := ext.NewUpdater(d, nil)
+
+	if err := u.StartServer(ext.WebhookOpts{ListenAddr: freeLocalAddr(t)}); err != nil {
+		t.Fatalf("failed to start first server: %v", err)
+	}
+	defer func() {
+		if err := u.Stop(); err != nil {
+			t.Errorf("failed to stop updater: %v", err)
+		}
+	}()
+
+	secondAddr := freeLocalAddr(t)
+	err := u.StartServer(ext.WebhookOpts{ListenAddr: secondAddr})
+	if !errors.Is(err, ext.ErrExpectedEmptyServer) {
+		t.Fatalf("expected ErrExpectedEmptyServer, got: %v", err)
+	}
+
+	// The rejected call must not leave its listener open.
+	var lc net.ListenConfig
+	ln, err := lc.Listen(t.Context(), "tcp", secondAddr)
+	if err != nil {
+		t.Fatalf("rejected StartServer call left %s bound: %v", secondAddr, err)
+	}
+	_ = ln.Close()
 }

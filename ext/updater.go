@@ -357,15 +357,16 @@ func (u *Updater) StartServer(opts WebhookOpts) error {
 		return ErrMissingCertOrKeyFile
 	}
 
+	// Check this before listening, so a rejected call doesn't leave a listener open.
+	if u.webhookServer != nil {
+		return ErrExpectedEmptyServer
+	}
+
 	var lc net.ListenConfig
 	// TODO: Expose Listen context
 	ln, err := lc.Listen(context.Background(), opts.GetListenNet(), opts.ListenAddr)
 	if err != nil {
-		return fmt.Errorf("failed to listen on %s:%s: %w", opts.ListenNet, opts.ListenAddr, err)
-	}
-
-	if u.webhookServer != nil {
-		return ErrExpectedEmptyServer
+		return fmt.Errorf("failed to listen on %s:%s: %w", opts.GetListenNet(), opts.ListenAddr, err)
 	}
 
 	u.webhookServer = &http.Server{
