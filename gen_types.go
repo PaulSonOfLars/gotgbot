@@ -5634,6 +5634,11 @@ type InputContactMessageContent struct {
 // InputContactMessageContent.inputMessageContent is a dummy method to avoid interface implementation.
 func (v InputContactMessageContent) inputMessageContent() {}
 
+// Attach is an empty method to ensure InputContactMessageContent satisfies any parent interfaces for inputfile containing items.
+func (v InputContactMessageContent) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputFile (https://core.telegram.org/bots/api#inputfile)
 //
 // This object represents the contents of a file to be uploaded. Must be posted using multipart/form-data in the usual way that files are uploaded via the browser.
@@ -5686,6 +5691,11 @@ type InputInvoiceMessageContent struct {
 // InputInvoiceMessageContent.inputMessageContent is a dummy method to avoid interface implementation.
 func (v InputInvoiceMessageContent) inputMessageContent() {}
 
+// Attach is an empty method to ensure InputInvoiceMessageContent satisfies any parent interfaces for inputfile containing items.
+func (v InputInvoiceMessageContent) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputLocationMessageContent (https://core.telegram.org/bots/api#inputlocationmessagecontent)
 //
 // Represents the content of a location message to be sent as the result of an inline query.
@@ -5706,6 +5716,11 @@ type InputLocationMessageContent struct {
 
 // InputLocationMessageContent.inputMessageContent is a dummy method to avoid interface implementation.
 func (v InputLocationMessageContent) inputMessageContent() {}
+
+// Attach is an empty method to ensure InputLocationMessageContent satisfies any parent interfaces for inputfile containing items.
+func (v InputLocationMessageContent) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
 
 // InputMedia (https://core.telegram.org/bots/api#inputmedia)
 //
@@ -5824,6 +5839,19 @@ func (v InputMediaAnimation) Attach(mediaName string, w *multipart.Writer) error
 	return nil
 }
 
+type InputMediaAnimations []InputMediaAnimation
+
+func (ts InputMediaAnimations) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
+}
+
 // InputMediaAudio (https://core.telegram.org/bots/api#inputmediaaudio)
 //
 // Represents an audio file to be treated as music to be sent.
@@ -5887,6 +5915,19 @@ func (v InputMediaAudio) Attach(mediaName string, w *multipart.Writer) error {
 		err := v.Thumbnail.Attach(mediaName+"-thumbnail", w)
 		if err != nil {
 			return fmt.Errorf("failed to attach 'thumbnail' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
+type InputMediaAudios []InputMediaAudio
+
+func (ts InputMediaAudios) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
 		}
 	}
 
@@ -5958,6 +5999,19 @@ func (v InputMediaDocument) Attach(mediaName string, w *multipart.Writer) error 
 	return nil
 }
 
+type InputMediaDocuments []InputMediaDocument
+
+func (ts InputMediaDocuments) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
+}
+
 // InputMediaLink (https://core.telegram.org/bots/api#inputmedialink)
 //
 // Represents an HTTP link to be sent.
@@ -5985,6 +6039,11 @@ func (v InputMediaLink) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputMediaLink satisfies any parent interfaces for inputfile containing items.
+func (v InputMediaLink) Attach(_ string, _ *multipart.Writer) error {
+	return nil
 }
 
 // InputMediaLivePhoto (https://core.telegram.org/bots/api#inputmedialivephoto)
@@ -6050,6 +6109,19 @@ func (v InputMediaLivePhoto) Attach(mediaName string, w *multipart.Writer) error
 	return nil
 }
 
+type InputMediaLivePhotos []InputMediaLivePhoto
+
+func (ts InputMediaLivePhotos) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
+}
+
 // InputMediaLocation (https://core.telegram.org/bots/api#inputmedialocation)
 //
 // Represents a location to be sent.
@@ -6085,6 +6157,11 @@ func (v InputMediaLocation) MarshalJSON() ([]byte, error) {
 
 // InputMediaLocation.inputPollOptionMedia is a dummy method to avoid interface implementation.
 func (v InputMediaLocation) inputPollOptionMedia() {}
+
+// Attach is an empty method to ensure InputMediaLocation satisfies any parent interfaces for inputfile containing items.
+func (v InputMediaLocation) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
 
 // InputMediaPhoto (https://core.telegram.org/bots/api#inputmediaphoto)
 //
@@ -6147,6 +6224,19 @@ func (v InputMediaPhoto) Attach(mediaName string, w *multipart.Writer) error {
 	return nil
 }
 
+type InputMediaPhotos []InputMediaPhoto
+
+func (ts InputMediaPhotos) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
+}
+
 // InputMediaSticker (https://core.telegram.org/bots/api#inputmediasticker)
 //
 // Represents a sticker file to be sent.
@@ -6183,6 +6273,19 @@ func (v InputMediaSticker) Attach(mediaName string, w *multipart.Writer) error {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
 			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
+type InputMediaStickers []InputMediaSticker
+
+func (ts InputMediaStickers) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
 		}
 	}
 
@@ -6234,6 +6337,11 @@ func (v InputMediaVenue) MarshalJSON() ([]byte, error) {
 
 // InputMediaVenue.inputPollOptionMedia is a dummy method to avoid interface implementation.
 func (v InputMediaVenue) inputPollOptionMedia() {}
+
+// Attach is an empty method to ensure InputMediaVenue satisfies any parent interfaces for inputfile containing items.
+func (v InputMediaVenue) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
 
 // InputMediaVideo (https://core.telegram.org/bots/api#inputmediavideo)
 //
@@ -6317,6 +6425,19 @@ func (v InputMediaVideo) Attach(mediaName string, w *multipart.Writer) error {
 	return nil
 }
 
+type InputMediaVideos []InputMediaVideo
+
+func (ts InputMediaVideos) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
+}
+
 // InputMediaVoiceNote (https://core.telegram.org/bots/api#inputmediavoicenote)
 //
 // Represents a voice message file to be sent.
@@ -6346,6 +6467,19 @@ func (v InputMediaVoiceNote) Attach(mediaName string, w *multipart.Writer) error
 	return nil
 }
 
+type InputMediaVoiceNotes []InputMediaVoiceNote
+
+func (ts InputMediaVoiceNotes) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
+}
+
 // InputMessageContent (https://core.telegram.org/bots/api#inputmessagecontent)
 //
 // This object represents the content of a message to be sent as a result of an inline query. Telegram clients currently support the following types:
@@ -6358,6 +6492,8 @@ func (v InputMediaVoiceNote) Attach(mediaName string, w *multipart.Writer) error
 //   - InputWidgetMessageContent
 //   - InputSharedWidgetMessageContent
 type InputMessageContent interface {
+	// Attach allows for uploading attachments with files.
+	Attach
 	// inputMessageContent exists to avoid external types implementing this interface.
 	inputMessageContent()
 }
@@ -6373,6 +6509,19 @@ var (
 	_ InputMessageContent = InputWidgetMessageContent{}
 	_ InputMessageContent = InputSharedWidgetMessageContent{}
 )
+
+type InputMessageContents []InputMessageContent
+
+func (ts InputMessageContents) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
+}
 
 // InputPaidMedia (https://core.telegram.org/bots/api#inputpaidmedia)
 //
@@ -6456,6 +6605,19 @@ func (v InputPaidMediaLivePhoto) Attach(mediaName string, w *multipart.Writer) e
 	return nil
 }
 
+type InputPaidMediaLivePhotos []InputPaidMediaLivePhoto
+
+func (ts InputPaidMediaLivePhotos) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
+}
+
 // InputPaidMediaPhoto (https://core.telegram.org/bots/api#inputpaidmediaphoto)
 //
 // The paid media to send is a photo.
@@ -6495,6 +6657,19 @@ func (v InputPaidMediaPhoto) Attach(mediaName string, w *multipart.Writer) error
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
 			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
+type InputPaidMediaPhotos []InputPaidMediaPhoto
+
+func (ts InputPaidMediaPhotos) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
 		}
 	}
 
@@ -6567,6 +6742,19 @@ func (v InputPaidMediaVideo) Attach(mediaName string, w *multipart.Writer) error
 	return nil
 }
 
+type InputPaidMediaVideos []InputPaidMediaVideo
+
+func (ts InputPaidMediaVideos) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
+}
+
 // InputPollMedia (https://core.telegram.org/bots/api#inputpollmedia)
 //
 // This object represents the content of a poll description or a quiz explanation to be sent. It should be one of
@@ -6580,6 +6768,8 @@ func (v InputPaidMediaVideo) Attach(mediaName string, w *multipart.Writer) error
 //   - InputMediaVideo
 type InputPollMedia interface {
 	GetType() string
+	// Attach allows for uploading attachments with files.
+	Attach
 	// inputPollMedia exists to avoid external types implementing this interface.
 	inputPollMedia()
 }
@@ -6595,6 +6785,19 @@ var (
 	_ InputPollMedia = InputMediaVenue{}
 	_ InputPollMedia = InputMediaVideo{}
 )
+
+type InputPollMedias []InputPollMedia
+
+func (ts InputPollMedias) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
+}
 
 // InputPollOption (https://core.telegram.org/bots/api#inputpolloption)
 //
@@ -6623,6 +6826,8 @@ type InputPollOption struct {
 //   - InputMediaVideo
 type InputPollOptionMedia interface {
 	GetType() string
+	// Attach allows for uploading attachments with files.
+	Attach
 	// inputPollOptionMedia exists to avoid external types implementing this interface.
 	inputPollOptionMedia()
 }
@@ -6638,6 +6843,19 @@ var (
 	_ InputPollOptionMedia = InputMediaVenue{}
 	_ InputPollOptionMedia = InputMediaVideo{}
 )
+
+type InputPollOptionMedias []InputPollOptionMedia
+
+func (ts InputPollOptionMedias) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
+}
 
 // InputProfilePhoto (https://core.telegram.org/bots/api#inputprofilephoto)
 //
@@ -6789,6 +7007,8 @@ func (v InputProfilePhotoStatic) MarshalJSON() ([]byte, error) {
 //   - InputRichBlockThinking
 type InputRichBlock interface {
 	GetType() string
+	// Attach allows for uploading attachments with files.
+	Attach
 	// inputRichBlock exists to avoid external types implementing this interface.
 	inputRichBlock()
 }
@@ -6821,6 +7041,19 @@ var (
 	_ InputRichBlock = InputRichBlockThinking{}
 )
 
+type InputRichBlocks []InputRichBlock
+
+func (ts InputRichBlocks) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
+}
+
 // InputRichBlockAnchor (https://core.telegram.org/bots/api#inputrichblockanchor)
 //
 // A block with an anchor, corresponding to the HTML tag <a> with the attribute name.
@@ -6848,6 +7081,11 @@ func (v InputRichBlockAnchor) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputRichBlockAnchor satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockAnchor) Attach(_ string, _ *multipart.Writer) error {
+	return nil
 }
 
 // InputRichBlockAnimation (https://core.telegram.org/bots/api#inputrichblockanimation)
@@ -6885,6 +7123,19 @@ func (v InputRichBlockAnimation) Attach(mediaName string, w *multipart.Writer) e
 	err := v.Animation.Attach(mediaName, w)
 	if err != nil {
 		return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+	}
+
+	return nil
+}
+
+type InputRichBlockAnimations []InputRichBlockAnimation
+
+func (ts InputRichBlockAnimations) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
 	}
 
 	return nil
@@ -6930,6 +7181,19 @@ func (v InputRichBlockAudio) Attach(mediaName string, w *multipart.Writer) error
 	return nil
 }
 
+type InputRichBlockAudios []InputRichBlockAudio
+
+func (ts InputRichBlockAudios) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
+}
+
 // InputRichBlockBlockQuotation (https://core.telegram.org/bots/api#inputrichblockblockquotation)
 //
 // A block quotation, corresponding to the HTML tag <blockquote>.
@@ -6959,6 +7223,30 @@ func (v InputRichBlockBlockQuotation) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InputRichBlockBlockQuotation) Attach(mediaName string, w *multipart.Writer) error {
+	if v.Blocks != nil {
+		err := InputRichBlocks(v.Blocks).Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
+type InputRichBlockBlockQuotations []InputRichBlockBlockQuotation
+
+func (ts InputRichBlockBlockQuotations) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
 }
 
 // InputRichBlockButtons (https://core.telegram.org/bots/api#inputrichblockbuttons)
@@ -6992,6 +7280,11 @@ func (v InputRichBlockButtons) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+// Attach is an empty method to ensure InputRichBlockButtons satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockButtons) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputRichBlockCollage (https://core.telegram.org/bots/api#inputrichblockcollage)
 //
 // A collage, corresponding to the custom HTML tag <tg-collage>.
@@ -7021,6 +7314,30 @@ func (v InputRichBlockCollage) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InputRichBlockCollage) Attach(mediaName string, w *multipart.Writer) error {
+	if v.Blocks != nil {
+		err := InputRichBlocks(v.Blocks).Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
+type InputRichBlockCollages []InputRichBlockCollage
+
+func (ts InputRichBlockCollages) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
 }
 
 // InputRichBlockDetails (https://core.telegram.org/bots/api#inputrichblockdetails)
@@ -7056,6 +7373,30 @@ func (v InputRichBlockDetails) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InputRichBlockDetails) Attach(mediaName string, w *multipart.Writer) error {
+	if v.Blocks != nil {
+		err := InputRichBlocks(v.Blocks).Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
+type InputRichBlockDetailss []InputRichBlockDetails
+
+func (ts InputRichBlockDetailss) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
+}
+
 // InputRichBlockDivider (https://core.telegram.org/bots/api#inputrichblockdivider)
 //
 // A divider, corresponding to the HTML tag <hr/>.
@@ -7080,6 +7421,11 @@ func (v InputRichBlockDivider) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputRichBlockDivider satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockDivider) Attach(_ string, _ *multipart.Writer) error {
+	return nil
 }
 
 // InputRichBlockDocument (https://core.telegram.org/bots/api#inputrichblockdocument)
@@ -7122,6 +7468,19 @@ func (v InputRichBlockDocument) Attach(mediaName string, w *multipart.Writer) er
 	return nil
 }
 
+type InputRichBlockDocuments []InputRichBlockDocument
+
+func (ts InputRichBlockDocuments) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
+}
+
 // InputRichBlockExpandableBlockQuotation (https://core.telegram.org/bots/api#inputrichblockexpandableblockquotation)
 //
 // A block quotation, corresponding to the HTML tag <blockquote> with custom attribute "expandable".
@@ -7153,6 +7512,11 @@ func (v InputRichBlockExpandableBlockQuotation) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+// Attach is an empty method to ensure InputRichBlockExpandableBlockQuotation satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockExpandableBlockQuotation) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputRichBlockFooter (https://core.telegram.org/bots/api#inputrichblockfooter)
 //
 // A footer, corresponding to the HTML tag <footer>.
@@ -7180,6 +7544,11 @@ func (v InputRichBlockFooter) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputRichBlockFooter satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockFooter) Attach(_ string, _ *multipart.Writer) error {
+	return nil
 }
 
 // InputRichBlockList (https://core.telegram.org/bots/api#inputrichblocklist)
@@ -7211,6 +7580,30 @@ func (v InputRichBlockList) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InputRichBlockList) Attach(mediaName string, w *multipart.Writer) error {
+	if v.Items != nil {
+		err := InputRichBlockListItems(v.Items).Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
+type InputRichBlockLists []InputRichBlockList
+
+func (ts InputRichBlockLists) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
+}
+
 // InputRichBlockListItem (https://core.telegram.org/bots/api#inputrichblocklistitem)
 //
 // An item of a list to be sent.
@@ -7225,6 +7618,30 @@ type InputRichBlockListItem struct {
 	Value int64 `json:"value,omitempty"`
 	// Optional. For ordered lists, the type of the item label; must be one of "a" for lowercase letters, "A" for uppercase letters, "i" for lowercase Roman numerals, "I" for uppercase Roman numerals, or "1" for decimal numbers
 	Type string `json:"type,omitempty"`
+}
+
+func (v InputRichBlockListItem) Attach(mediaName string, w *multipart.Writer) error {
+	if v.Blocks != nil {
+		err := InputRichBlocks(v.Blocks).Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
+type InputRichBlockListItems []InputRichBlockListItem
+
+func (ts InputRichBlockListItems) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
 }
 
 // InputRichBlockMap (https://core.telegram.org/bots/api#inputrichblockmap)
@@ -7264,6 +7681,11 @@ func (v InputRichBlockMap) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+// Attach is an empty method to ensure InputRichBlockMap satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockMap) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputRichBlockMathematicalExpression (https://core.telegram.org/bots/api#inputrichblockmathematicalexpression)
 //
 // A block with a mathematical expression in LaTeX format, corresponding to the custom HTML tag <tg-math-block>.
@@ -7293,6 +7715,11 @@ func (v InputRichBlockMathematicalExpression) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+// Attach is an empty method to ensure InputRichBlockMathematicalExpression satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockMathematicalExpression) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputRichBlockParagraph (https://core.telegram.org/bots/api#inputrichblockparagraph)
 //
 // A text paragraph, corresponding to the HTML tag <p>.
@@ -7320,6 +7747,11 @@ func (v InputRichBlockParagraph) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputRichBlockParagraph satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockParagraph) Attach(_ string, _ *multipart.Writer) error {
+	return nil
 }
 
 // InputRichBlockPhoto (https://core.telegram.org/bots/api#inputrichblockphoto)
@@ -7362,6 +7794,19 @@ func (v InputRichBlockPhoto) Attach(mediaName string, w *multipart.Writer) error
 	return nil
 }
 
+type InputRichBlockPhotos []InputRichBlockPhoto
+
+func (ts InputRichBlockPhotos) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
+}
+
 // InputRichBlockPreformatted (https://core.telegram.org/bots/api#inputrichblockpreformatted)
 //
 // A preformatted text block, corresponding to the nested HTML tags <pre> and <code>.
@@ -7391,6 +7836,11 @@ func (v InputRichBlockPreformatted) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputRichBlockPreformatted satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockPreformatted) Attach(_ string, _ *multipart.Writer) error {
+	return nil
 }
 
 // InputRichBlockPullQuotation (https://core.telegram.org/bots/api#inputrichblockpullquotation)
@@ -7424,6 +7874,11 @@ func (v InputRichBlockPullQuotation) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+// Attach is an empty method to ensure InputRichBlockPullQuotation satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockPullQuotation) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputRichBlockSectionHeading (https://core.telegram.org/bots/api#inputrichblocksectionheading)
 //
 // A section heading, corresponding to the HTML tags <h1>, <h2>, <h3>, <h4>, <h5>, or <h6>.
@@ -7455,6 +7910,11 @@ func (v InputRichBlockSectionHeading) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+// Attach is an empty method to ensure InputRichBlockSectionHeading satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockSectionHeading) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputRichBlockSlideshow (https://core.telegram.org/bots/api#inputrichblockslideshow)
 //
 // A slideshow, corresponding to the custom HTML tag <tg-slideshow>.
@@ -7484,6 +7944,30 @@ func (v InputRichBlockSlideshow) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InputRichBlockSlideshow) Attach(mediaName string, w *multipart.Writer) error {
+	if v.Blocks != nil {
+		err := InputRichBlocks(v.Blocks).Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
+type InputRichBlockSlideshows []InputRichBlockSlideshow
+
+func (ts InputRichBlockSlideshows) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
 }
 
 // InputRichBlockTable (https://core.telegram.org/bots/api#inputrichblocktable)
@@ -7523,6 +8007,11 @@ func (v InputRichBlockTable) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+// Attach is an empty method to ensure InputRichBlockTable satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockTable) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputRichBlockThinking (https://core.telegram.org/bots/api#inputrichblockthinking)
 //
 // A block with a "Thinking..." placeholder, corresponding to the custom HTML tag <tg-thinking>. The block may be used only in sendRichMessageDraft, therefore it can't be received in messages. See https://t.me/addemoji/AIActions for examples of custom emoji that are recommended for usage in the block.
@@ -7550,6 +8039,11 @@ func (v InputRichBlockThinking) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputRichBlockThinking satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockThinking) Attach(_ string, _ *multipart.Writer) error {
+	return nil
 }
 
 // InputRichBlockVideo (https://core.telegram.org/bots/api#inputrichblockvideo)
@@ -7587,6 +8081,19 @@ func (v InputRichBlockVideo) Attach(mediaName string, w *multipart.Writer) error
 	err := v.Video.Attach(mediaName, w)
 	if err != nil {
 		return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+	}
+
+	return nil
+}
+
+type InputRichBlockVideos []InputRichBlockVideo
+
+func (ts InputRichBlockVideos) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
 	}
 
 	return nil
@@ -7632,6 +8139,19 @@ func (v InputRichBlockVoiceNote) Attach(mediaName string, w *multipart.Writer) e
 	return nil
 }
 
+type InputRichBlockVoiceNotes []InputRichBlockVoiceNote
+
+func (ts InputRichBlockVoiceNotes) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
+}
+
 // InputRichMessage (https://core.telegram.org/bots/api#inputrichmessage)
 //
 // Describes a rich message to be sent. Exactly one of the fields html, markdown, or blocks must be used.
@@ -7650,6 +8170,30 @@ type InputRichMessage struct {
 	SkipEntityDetection bool `json:"skip_entity_detection,omitempty"`
 }
 
+func (v InputRichMessage) Attach(mediaName string, w *multipart.Writer) error {
+	if v.Blocks != nil {
+		err := InputRichBlocks(v.Blocks).Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
+type InputRichMessages []InputRichMessage
+
+func (ts InputRichMessages) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
+}
+
 // InputRichMessageContent (https://core.telegram.org/bots/api#inputrichmessagecontent)
 //
 // Represents the content of a rich message to be sent as the result of an inline query.
@@ -7660,6 +8204,28 @@ type InputRichMessageContent struct {
 
 // InputRichMessageContent.inputMessageContent is a dummy method to avoid interface implementation.
 func (v InputRichMessageContent) inputMessageContent() {}
+
+func (v InputRichMessageContent) Attach(mediaName string, w *multipart.Writer) error {
+	err := v.RichMessage.Attach(mediaName, w)
+	if err != nil {
+		return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+	}
+
+	return nil
+}
+
+type InputRichMessageContents []InputRichMessageContent
+
+func (ts InputRichMessageContents) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
+}
 
 // InputRichMessageMedia (https://core.telegram.org/bots/api#inputrichmessagemedia)
 //
@@ -7691,6 +8257,11 @@ type InputSharedWidgetMessageContent struct {
 
 // InputSharedWidgetMessageContent.inputMessageContent is a dummy method to avoid interface implementation.
 func (v InputSharedWidgetMessageContent) inputMessageContent() {}
+
+// Attach is an empty method to ensure InputSharedWidgetMessageContent satisfies any parent interfaces for inputfile containing items.
+func (v InputSharedWidgetMessageContent) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
 
 // InputSticker (https://core.telegram.org/bots/api#inputsticker)
 //
@@ -7880,6 +8451,11 @@ type InputTextMessageContent struct {
 // InputTextMessageContent.inputMessageContent is a dummy method to avoid interface implementation.
 func (v InputTextMessageContent) inputMessageContent() {}
 
+// Attach is an empty method to ensure InputTextMessageContent satisfies any parent interfaces for inputfile containing items.
+func (v InputTextMessageContent) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputVenueMessageContent (https://core.telegram.org/bots/api#inputvenuemessagecontent)
 //
 // Represents the content of a venue message to be sent as the result of an inline query.
@@ -7904,6 +8480,11 @@ type InputVenueMessageContent struct {
 
 // InputVenueMessageContent.inputMessageContent is a dummy method to avoid interface implementation.
 func (v InputVenueMessageContent) inputMessageContent() {}
+
+// Attach is an empty method to ensure InputVenueMessageContent satisfies any parent interfaces for inputfile containing items.
+func (v InputVenueMessageContent) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
 
 // InputWidgetMessageContent (https://core.telegram.org/bots/api#inputwidgetmessagecontent)
 //
@@ -7935,6 +8516,11 @@ type InputWidgetMessageContent struct {
 
 // InputWidgetMessageContent.inputMessageContent is a dummy method to avoid interface implementation.
 func (v InputWidgetMessageContent) inputMessageContent() {}
+
+// Attach is an empty method to ensure InputWidgetMessageContent satisfies any parent interfaces for inputfile containing items.
+func (v InputWidgetMessageContent) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
 
 // Invoice (https://core.telegram.org/bots/api#invoice)
 //
