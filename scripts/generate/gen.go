@@ -45,18 +45,35 @@ func receiver(n string) string {
 	return strings.ToLower(string(rs))
 }
 
-func (td TypeDescription) sentAsArray(d APIDescription) bool {
+func (td TypeDescription) sentAsArray(d APIDescription, m map[string]bool) bool {
 	for _, v := range d.Methods {
 		for _, f := range v.Fields {
+			if m[f.Name] {
+				continue
+			}
+			m[f.Name] = true
+
 			t, err := f.getPreferredType(d)
 			if err != nil {
-				return false
+				continue
 			}
+
 			s, ok := strings.CutPrefix(t, "[]")
 			if !ok {
 				continue
 			}
+
 			if s == toGoType(td.Name) {
+				return true
+			}
+
+			cleanT := stripPointersAndArrays(t)
+			childT, err := getTypeByName(d, cleanT)
+			if err != nil {
+				continue
+			}
+
+			if childT.sentAsArray(d, m) {
 				return true
 			}
 		}
