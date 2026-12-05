@@ -2,7 +2,10 @@ package ext
 
 import (
 	"encoding/json"
+	"io"
+	"log/slog"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -58,6 +61,80 @@ func TestUnlimitedDispatcherStop(t *testing.T) {
 
 	go d.Start(nil, make(chan json.RawMessage))
 	d.Stop() // ensure no panics
+}
+
+func TestDispatcherStopIdempotent(t *testing.T) {
+	discardLog := slog.New(slog.NewTextHandler(io.Discard, nil))
+	raw, err := json.Marshal(gotgbot.Update{UpdateId: 1, Message: &gotgbot.Message{Text: "hi"}})
+	if err != nil {
+		t.Fatalf("marshal update: %v", err)
+	}
+
+	for _, maxRoutines := range []int{0, 1, -1} {
+		d := NewDispatcher(&DispatcherOpts{MaxRoutines: maxRoutines, Logger: discardLog})
+		d.Stop()
+		d.Stop()
+
+		var handled atomic.Int32
+		d.AddHandler(DummyHandler{F: func(_ *gotgbot.Bot, _ *Context) error {
+			handled.Add(1)
+			return nil
+		}})
+
+		updates := make(chan json.RawMessage, 1)
+		updates <- raw
+		close(updates)
+		d.Start(&gotgbot.Bot{}, updates)
+		d.Stop()
+		d.Stop()
+		if got := handled.Load(); got != 1 {
+			t.Fatalf("maxRoutines=%d: handled=%d, want 1", maxRoutines, got)
+		}
+	}
+}
+
+func TestDispatcherConcurrentStopWaitsForInFlightHandler(t *testing.T) {
+	discardLog := slog.New(slog.NewTextHandler(io.Discard, nil))
+	d := NewDispatcher(&DispatcherOpts{Logger: discardLog})
+
+	started := make(chan struct{})
+	release := make(chan struct{})
+	d.AddHandler(DummyHandler{F: func(_ *gotgbot.Bot, _ *Context) error {
+		close(started)
+		<-release
+		return nil
+	}})
+
+	raw, err := json.Marshal(gotgbot.Update{UpdateId: 1, Message: &gotgbot.Message{Text: "hold"}})
+	if err != nil {
+		t.Fatalf("marshal update: %v", err)
+	}
+	updates := make(chan json.RawMessage, 1)
+	updates <- raw
+	close(updates)
+	d.Start(&gotgbot.Bot{}, updates)
+	<-started
+
+	done := make(chan struct{}, 2)
+	for range 2 {
+		go func() {
+			d.Stop()
+			done <- struct{}{}
+		}()
+	}
+	select {
+	case <-done:
+		t.Fatal("Stop returned while handler was still running")
+	case <-time.After(30 * time.Millisecond):
+	}
+	close(release)
+	for range 2 {
+		select {
+		case <-done:
+		case <-time.After(time.Second):
+			t.Fatal("Stop did not return after handler finished")
+		}
+	}
 }
 
 func BenchmarkDispatcher(b *testing.B) {

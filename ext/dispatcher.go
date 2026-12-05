@@ -210,11 +210,9 @@ func (d *Dispatcher) Start(b *gotgbot.Bot, updates <-chan json.RawMessage) {
 }
 
 // Stop waits for all currently processing updates to finish, and then returns.
+// Close the updates channel and wait for Start to return before calling Stop.
 func (d *Dispatcher) Stop() {
 	d.waitGroup.Wait()
-	if d.limiter != nil {
-		close(d.limiter)
-	}
 }
 
 // AddHandler adds a new handler to the dispatcher. The dispatcher will call CheckUpdate() to see whether the handler
