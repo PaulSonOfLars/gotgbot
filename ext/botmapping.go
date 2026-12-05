@@ -29,6 +29,8 @@ type botData struct {
 	// stopUpdates allows us to close the stopUpdates loop.
 	stopUpdates chan struct{}
 
+	// isWebhook distinguishes webhook bots (including root path "/") from polling bots.
+	isWebhook bool
 	// urlPath defines the incoming webhook URL path for this bot.
 	urlPath string
 	// webhookSecret stores the webhook secret for this bot.
@@ -51,16 +53,16 @@ var (
 )
 
 func (m *botMapping) addWebhookBot(b *gotgbot.Bot, urlPath string, webhookSecret string) (*botData, error) {
-	return m.addBot(b, urlPath, webhookSecret, nil)
+	return m.addBot(b, true, urlPath, webhookSecret, nil)
 }
 
 func (m *botMapping) addPollingBot(b *gotgbot.Bot, ctxClose context.CancelFunc) (*botData, error) {
-	return m.addBot(b, "", "", ctxClose)
+	return m.addBot(b, false, "", "", ctxClose)
 }
 
 // addBot Adds a new bot to the botMapping structure.
-// Pass an empty urlPath/webhookSecret if using polling instead of webhooks.
-func (m *botMapping) addBot(b *gotgbot.Bot, urlPath string, webhookSecret string, ctxClose context.CancelFunc) (*botData, error) {
+// Pass isWebhook=false and empty urlPath/webhookSecret if using polling instead of webhooks.
+func (m *botMapping) addBot(b *gotgbot.Bot, isWebhook bool, urlPath string, webhookSecret string, ctxClose context.CancelFunc) (*botData, error) {
 	// Clean up the URLPath such that it remains consistent.
 	urlPath = strings.TrimPrefix(urlPath, "/")
 
@@ -78,8 +80,10 @@ func (m *botMapping) addBot(b *gotgbot.Bot, urlPath string, webhookSecret string
 		return nil, ErrBotAlreadyExists
 	}
 
-	if _, ok := m.urlMapping[urlPath]; urlPath != "" && ok {
-		return nil, ErrBotUrlPathAlreadyExists
+	if isWebhook {
+		if _, ok := m.urlMapping[urlPath]; ok {
+			return nil, ErrBotUrlPathAlreadyExists
+		}
 	}
 
 	bData := botData{
@@ -88,12 +92,15 @@ func (m *botMapping) addBot(b *gotgbot.Bot, urlPath string, webhookSecret string
 		pollingContextCloser: ctxClose,
 		stopUpdates:          make(chan struct{}),
 		updateWriterControl:  &sync.WaitGroup{},
+		isWebhook:            isWebhook,
 		urlPath:              urlPath,
 		webhookSecret:        webhookSecret,
 	}
 
 	m.mapping[bData.bot.Token] = bData
-	m.urlMapping[bData.urlPath] = bData.bot.Token
+	if bData.isWebhook {
+		m.urlMapping[bData.urlPath] = bData.bot.Token
+	}
 	return &bData, nil
 }
 
@@ -107,7 +114,9 @@ func (m *botMapping) removeBot(token string) (botData, bool) {
 	}
 
 	delete(m.mapping, token)
-	delete(m.urlMapping, bData.urlPath)
+	if bData.isWebhook {
+		delete(m.urlMapping, bData.urlPath)
+	}
 	return bData, true
 }
 
@@ -119,7 +128,9 @@ func (m *botMapping) removeAllBots() []botData {
 	for key, bData := range m.mapping {
 		bots = append(bots, bData)
 		delete(m.mapping, key)
-		delete(m.urlMapping, bData.urlPath)
+		if bData.isWebhook {
+			delete(m.urlMapping, bData.urlPath)
+		}
 	}
 	return bots
 }

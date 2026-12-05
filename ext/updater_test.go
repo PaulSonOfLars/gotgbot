@@ -232,6 +232,14 @@ func TestUpdater_GetHandlerFunc(t *testing.T) {
 		args args
 	}{
 		{
+			name: "root slash path",
+			args: args{
+				urlPath:       "/",
+				httpResponse:  http.StatusOK,
+				handlerPrefix: "/",
+				requestPath:   "/",
+			},
+		}, {
 			name: "simple path",
 			args: args{
 				urlPath:       "123:hello",
@@ -675,4 +683,116 @@ func TestUpdaterStartServerTwiceDoesNotLeakListener(t *testing.T) {
 		t.Fatalf("rejected StartServer call left %s bound: %v", secondAddr, err)
 	}
 	_ = ln.Close()
+}
+
+type orderingDispatcher struct {
+	running        atomic.Int32
+	stopCalls      atomic.Int32
+	stopTooEarly   atomic.Bool
+	startsReturned atomic.Int32
+}
+
+func (d *orderingDispatcher) Start(_ *gotgbot.Bot, updates <-chan json.RawMessage) {
+	d.running.Add(1)
+	defer d.running.Add(-1)
+	for range updates {
+	}
+	time.Sleep(50 * time.Millisecond)
+	d.startsReturned.Add(1)
+}
+
+func (d *orderingDispatcher) Stop() {
+	d.stopCalls.Add(1)
+	if d.running.Load() != 0 {
+		d.stopTooEarly.Store(true)
+	}
+}
+
+func TestUpdaterStopWaitsForDispatcherStartLoops(t *testing.T) {
+	d := &orderingDispatcher{}
+	u := ext.NewUpdater(d, nil)
+
+	for _, path := range []string{"a", "b"} {
+		b := &gotgbot.Bot{Token: "SOME_TOKEN_" + path, BotClient: &gotgbot.BaseBotClient{}}
+		if err := u.AddWebhook(b, path, nil); err != nil {
+			t.Fatalf("failed to add webhook: %v", err)
+		}
+	}
+
+	if err := u.Stop(); err != nil {
+		t.Fatalf("failed to stop updater: %v", err)
+	}
+	if d.stopTooEarly.Load() {
+		t.Fatal("Dispatcher.Stop was called before all Dispatcher.Start loops returned")
+	}
+	if got := d.startsReturned.Load(); got != 2 {
+		t.Fatalf("expected 2 Start loops to have returned, got %d", got)
+	}
+
+	if err := u.Stop(); err != nil {
+		t.Fatalf("failed to stop updater a second time: %v", err)
+	}
+}
+
+func TestUpdaterIdleReturnsAfterStop(t *testing.T) {
+	u := ext.NewUpdater(ext.NewDispatcher(nil), nil)
+
+	done := make(chan struct{})
+	go func() {
+		u.Idle()
+		close(done)
+	}()
+
+	if err := u.Stop(); err != nil {
+		t.Fatalf("failed to stop updater: %v", err)
+	}
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("Idle did not return after Stop")
+	}
+
+	// Idle after Stop should return immediately.
+	u.Idle()
+}
+
+type setWebhookRecorder struct {
+	gotgbot.BaseBotClient
+	mu    sync.Mutex
+	calls []string
+}
+
+func (c *setWebhookRecorder) RequestWithContext(ctx context.Context, token, method string, params map[string]any, _ *gotgbot.RequestOpts) (json.RawMessage, error) {
+	if method == "setWebhook" {
+		c.mu.Lock()
+		c.calls = append(c.calls, fmt.Sprintf("%s=%v", token, params["url"]))
+		c.mu.Unlock()
+		return json.RawMessage(`true`), nil
+	}
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func TestUpdaterSetAllBotWebhooksSkipsPollingBots(t *testing.T) {
+	d := ext.NewDispatcher(nil)
+	u := ext.NewUpdater(d, nil)
+
+	client := &setWebhookRecorder{}
+	if err := u.AddWebhook(&gotgbot.Bot{Token: "111:webhook", BotClient: client}, "/", nil); err != nil {
+		t.Fatalf("AddWebhook: %v", err)
+	}
+	if err := u.StartPolling(&gotgbot.Bot{Token: "222:polling", BotClient: client}, nil); err != nil {
+		t.Fatalf("StartPolling: %v", err)
+	}
+	defer u.StopAllBots()
+
+	if err := u.SetAllBotWebhooks("https://example.com", nil); err != nil {
+		t.Fatalf("SetAllBotWebhooks: %v", err)
+	}
+
+	client.mu.Lock()
+	defer client.mu.Unlock()
+	if len(client.calls) != 1 || client.calls[0] != "111:webhook=https://example.com/" {
+		t.Fatalf("setWebhook calls = %v, want [111:webhook=https://example.com/]", client.calls)
+	}
 }

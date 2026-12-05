@@ -87,3 +87,9 @@ from the samples/webappBot directory:
 Then, simply send /start to your bot, and enjoy your webapp demo.
 
 This example also demonstrates how to use the updater's handler in a user-provided server.
+
+## samples/widgetBot
+
+This bot demonstrates how to use Telegram Bot API 10.4 HTML widgets.
+It sends an interactive counter widget via SendWidget, and handles
+button clicks using WidgetQuery handlers and AnswerWidgetQuery.

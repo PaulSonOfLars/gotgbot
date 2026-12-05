@@ -1569,7 +1569,7 @@ func (bot *Bot) DeleteMyCommands(opts *DeleteMyCommandsOpts) (bool, error) {
 func (bot *Bot) DeleteMyCommandsWithContext(ctx context.Context, opts *DeleteMyCommandsOpts) (bool, error) {
 	v := map[string]any{}
 	if opts != nil {
-		v["scope"] = opts.Scope
+		addIfValueNotZero(v, "scope", opts.Scope, opts.Scope == nil)
 		addIfValueNotZero(v, "language_code", opts.LanguageCode, opts.LanguageCode == "")
 	}
 
@@ -3511,7 +3511,7 @@ func (bot *Bot) GetMyCommands(opts *GetMyCommandsOpts) ([]BotCommand, error) {
 func (bot *Bot) GetMyCommandsWithContext(ctx context.Context, opts *GetMyCommandsOpts) ([]BotCommand, error) {
 	v := map[string]any{}
 	if opts != nil {
-		v["scope"] = opts.Scope
+		addIfValueNotZero(v, "scope", opts.Scope, opts.Scope == nil)
 		addIfValueNotZero(v, "language_code", opts.LanguageCode, opts.LanguageCode == "")
 	}
 
@@ -5096,7 +5096,7 @@ func (bot *Bot) SendAnimationWithContext(ctx context.Context, chatId int64, anim
 		addIfValueNotZero(v, "duration", opts.Duration, opts.Duration == 0)
 		addIfValueNotZero(v, "width", opts.Width, opts.Width == 0)
 		addIfValueNotZero(v, "height", opts.Height, opts.Height == 0)
-		v["thumbnail"] = opts.Thumbnail
+		addIfValueNotZero(v, "thumbnail", opts.Thumbnail, opts.Thumbnail == nil)
 		addIfValueNotZero(v, "caption", opts.Caption, opts.Caption == "")
 		addIfValueNotZero(v, "parse_mode", opts.ParseMode, opts.ParseMode == "")
 		addIfValueNotZero(v, "caption_entities", opts.CaptionEntities, opts.CaptionEntities == nil)
@@ -5194,7 +5194,7 @@ func (bot *Bot) SendAudioWithContext(ctx context.Context, chatId int64, audio In
 		addIfValueNotZero(v, "duration", opts.Duration, opts.Duration == 0)
 		addIfValueNotZero(v, "performer", opts.Performer, opts.Performer == "")
 		addIfValueNotZero(v, "title", opts.Title, opts.Title == "")
-		v["thumbnail"] = opts.Thumbnail
+		addIfValueNotZero(v, "thumbnail", opts.Thumbnail, opts.Thumbnail == nil)
 		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
 		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
 		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
@@ -5560,7 +5560,7 @@ func (bot *Bot) SendDocumentWithContext(ctx context.Context, chatId int64, docum
 		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
 		addIfValueNotZero(v, "direct_messages_topic_id", opts.DirectMessagesTopicId, opts.DirectMessagesTopicId == 0)
 		addIfValueNotZero(v, "ephemeral_message_parameters", opts.EphemeralMessageParameters, opts.EphemeralMessageParameters == nil)
-		v["thumbnail"] = opts.Thumbnail
+		addIfValueNotZero(v, "thumbnail", opts.Thumbnail, opts.Thumbnail == nil)
 		addIfValueNotZero(v, "caption", opts.Caption, opts.Caption == "")
 		addIfValueNotZero(v, "parse_mode", opts.ParseMode, opts.ParseMode == "")
 		addIfValueNotZero(v, "caption_entities", opts.CaptionEntities, opts.CaptionEntities == nil)
@@ -6470,14 +6470,14 @@ func (bot *Bot) SendPollWithContext(ctx context.Context, chatId int64, question 
 		addIfValueNotZero(v, "explanation", opts.Explanation, opts.Explanation == "")
 		addIfValueNotZero(v, "explanation_parse_mode", opts.ExplanationParseMode, opts.ExplanationParseMode == "")
 		addIfValueNotZero(v, "explanation_entities", opts.ExplanationEntities, opts.ExplanationEntities == nil)
-		v["explanation_media"] = opts.ExplanationMedia
+		addIfValueNotZero(v, "explanation_media", opts.ExplanationMedia, opts.ExplanationMedia == nil)
 		addIfValueNotZero(v, "open_period", opts.OpenPeriod, opts.OpenPeriod == 0)
 		addIfValueNotZero(v, "close_date", opts.CloseDate, opts.CloseDate == 0)
 		addIfValueNotZero(v, "is_closed", opts.IsClosed, opts.IsClosed == false)
 		addIfValueNotZero(v, "description", opts.Description, opts.Description == "")
 		addIfValueNotZero(v, "description_parse_mode", opts.DescriptionParseMode, opts.DescriptionParseMode == "")
 		addIfValueNotZero(v, "description_entities", opts.DescriptionEntities, opts.DescriptionEntities == nil)
-		v["media"] = opts.Media
+		addIfValueNotZero(v, "media", opts.Media, opts.Media == nil)
 		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
 		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
 		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
@@ -6932,7 +6932,7 @@ func (bot *Bot) SendVideoWithContext(ctx context.Context, chatId int64, video In
 		addIfValueNotZero(v, "duration", opts.Duration, opts.Duration == 0)
 		addIfValueNotZero(v, "width", opts.Width, opts.Width == 0)
 		addIfValueNotZero(v, "height", opts.Height, opts.Height == 0)
-		v["thumbnail"] = opts.Thumbnail
+		addIfValueNotZero(v, "thumbnail", opts.Thumbnail, opts.Thumbnail == nil)
 		addIfValueNotZero(v, "cover", opts.Cover, opts.Cover == nil)
 		addIfValueNotZero(v, "start_timestamp", opts.StartTimestamp, opts.StartTimestamp == 0)
 		addIfValueNotZero(v, "caption", opts.Caption, opts.Caption == "")
@@ -7020,7 +7020,7 @@ func (bot *Bot) SendVideoNoteWithContext(ctx context.Context, chatId int64, vide
 		addIfValueNotZero(v, "ephemeral_message_parameters", opts.EphemeralMessageParameters, opts.EphemeralMessageParameters == nil)
 		addIfValueNotZero(v, "duration", opts.Duration, opts.Duration == 0)
 		addIfValueNotZero(v, "length", opts.Length, opts.Length == 0)
-		v["thumbnail"] = opts.Thumbnail
+		addIfValueNotZero(v, "thumbnail", opts.Thumbnail, opts.Thumbnail == nil)
 		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
 		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
 		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
@@ -7555,7 +7555,7 @@ func (bot *Bot) SetChatMenuButtonWithContext(ctx context.Context, opts *SetChatM
 	v := map[string]any{}
 	if opts != nil {
 		addIfValueNotZero(v, "chat_id", opts.ChatId, opts.ChatId == nil)
-		v["menu_button"] = opts.MenuButton
+		addIfValueNotZero(v, "menu_button", opts.MenuButton, opts.MenuButton == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -7930,7 +7930,7 @@ func (bot *Bot) SetMyCommandsWithContext(ctx context.Context, commands []BotComm
 	v := map[string]any{}
 	v["commands"] = commands
 	if opts != nil {
-		v["scope"] = opts.Scope
+		addIfValueNotZero(v, "scope", opts.Scope, opts.Scope == nil)
 		addIfValueNotZero(v, "language_code", opts.LanguageCode, opts.LanguageCode == "")
 	}
 
@@ -8562,7 +8562,7 @@ func (bot *Bot) SetWebhookWithContext(ctx context.Context, url string, opts *Set
 	v := map[string]any{}
 	v["url"] = url
 	if opts != nil {
-		v["certificate"] = opts.Certificate
+		addIfValueNotZero(v, "certificate", opts.Certificate, opts.Certificate == nil)
 		addIfValueNotZero(v, "ip_address", opts.IpAddress, opts.IpAddress == "")
 		addIfValueNotZero(v, "max_connections", opts.MaxConnections, opts.MaxConnections == 0)
 		addIfValueNotZero(v, "allowed_updates", opts.AllowedUpdates, opts.AllowedUpdates == nil)
