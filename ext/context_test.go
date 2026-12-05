@@ -6,63 +6,65 @@ import (
 	"github.com/PaulSonOfLars/gotgbot/v2"
 )
 
-func TestNewContext_PurchasedPaidMedia(t *testing.T) {
-	b := &gotgbot.Bot{
+func newTestBot() *gotgbot.Bot {
+	return &gotgbot.Bot{
 		BotFullInfo: gotgbot.BotFullInfo{Id: 1, IsBot: true, FirstName: "TestBot"},
 	}
-	upd := &gotgbot.Update{
+}
+
+func TestNewContext_PurchasedPaidMedia(t *testing.T) {
+	const userID = 12345
+
+	ctx := NewContext(newTestBot(), &gotgbot.Update{
 		PurchasedPaidMedia: &gotgbot.PaidMediaPurchased{
-			From:             gotgbot.User{Id: 12345, FirstName: "Buyer"},
+			From:             gotgbot.User{Id: userID, FirstName: "Buyer"},
 			PaidMediaPayload: "payload",
 		},
+	}, nil)
+
+	if ctx.EffectiveUser == nil || ctx.EffectiveUser.Id != userID {
+		t.Fatalf("expected EffectiveUser.Id = %d, got %v", userID, ctx.EffectiveUser)
 	}
-	ctx := NewContext(b, upd, nil)
-	if ctx.EffectiveUser == nil || ctx.EffectiveUser.Id != 12345 {
-		t.Fatalf("expected EffectiveUser.Id = 12345, got %v", ctx.EffectiveUser)
-	}
-	if ctx.EffectiveSender == nil || ctx.EffectiveSender.Id() != 12345 {
-		t.Fatalf("expected EffectiveSender.Id = 12345, got %v", ctx.EffectiveSender)
+	if ctx.EffectiveSender == nil || ctx.EffectiveSender.Id() != userID {
+		t.Fatalf("expected EffectiveSender.Id = %d, got %v", userID, ctx.EffectiveSender)
 	}
 }
 
 func TestNewContext_WidgetQuery(t *testing.T) {
-	b := &gotgbot.Bot{
-		BotFullInfo: gotgbot.BotFullInfo{Id: 1, IsBot: true, FirstName: "TestBot"},
-	}
-	upd := &gotgbot.Update{
+	const userID = 12345
+	const chatID = -100123
+
+	ctx := NewContext(newTestBot(), &gotgbot.Update{
 		WidgetQuery: &gotgbot.WidgetQuery{
 			Id:   "wq_123",
-			From: gotgbot.User{Id: 12345, FirstName: "Alice"},
-			Chat: &gotgbot.Chat{Id: -100123, Type: "supergroup"},
+			From: gotgbot.User{Id: userID, FirstName: "Alice"},
+			Chat: &gotgbot.Chat{Id: chatID, Type: "supergroup"},
 			Data: "action_test",
 		},
+	}, nil)
+
+	if ctx.EffectiveUser == nil || ctx.EffectiveUser.Id != userID {
+		t.Fatalf("expected EffectiveUser.Id = %d, got %v", userID, ctx.EffectiveUser)
 	}
-	ctx := NewContext(b, upd, nil)
-	if ctx.EffectiveUser == nil || ctx.EffectiveUser.Id != 12345 {
-		t.Fatalf("expected EffectiveUser.Id = 12345, got %v", ctx.EffectiveUser)
+	if ctx.EffectiveChat == nil || ctx.EffectiveChat.Id != chatID {
+		t.Fatalf("expected EffectiveChat.Id = %d, got %v", chatID, ctx.EffectiveChat)
 	}
-	if ctx.EffectiveChat == nil || ctx.EffectiveChat.Id != -100123 {
-		t.Fatalf("expected EffectiveChat.Id = -100123, got %v", ctx.EffectiveChat)
-	}
-	if ctx.EffectiveSender == nil || ctx.EffectiveSender.Id() != 12345 {
-		t.Fatalf("expected EffectiveSender.Id = 12345, got %v", ctx.EffectiveSender)
+	if ctx.EffectiveSender == nil || ctx.EffectiveSender.Id() != userID {
+		t.Fatalf("expected EffectiveSender.Id = %d, got %v", userID, ctx.EffectiveSender)
 	}
 }
 
 func TestNewContext_SharedWidgetQuery(t *testing.T) {
-	b := &gotgbot.Bot{
-		BotFullInfo: gotgbot.BotFullInfo{Id: 1, IsBot: true, FirstName: "TestBot"},
-	}
-	upd := &gotgbot.Update{
+	const userID = 67890
+	ctx := NewContext(newTestBot(), &gotgbot.Update{
 		SharedWidgetQuery: &gotgbot.SharedWidgetQuery{
 			Id:       "swq_456",
-			From:     gotgbot.User{Id: 67890, FirstName: "Bob"},
+			From:     gotgbot.User{Id: userID, FirstName: "Bob"},
 			Data:     "shared_action",
 			WidgetId: "w_1",
 		},
-	}
-	ctx := NewContext(b, upd, nil)
-	if ctx.EffectiveUser == nil || ctx.EffectiveUser.Id != 67890 {
-		t.Fatalf("expected EffectiveUser.Id = 67890, got %v", ctx.EffectiveUser)
+	}, nil)
+	if ctx.EffectiveUser == nil || ctx.EffectiveUser.Id != userID {
+		t.Fatalf("expected EffectiveUser.Id = %d, got %v", userID, ctx.EffectiveUser)
 	}
 }

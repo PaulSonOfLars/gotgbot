@@ -18,7 +18,7 @@ func NewTestBot() *gotgbot.Bot {
 		Token: "use-me",
 		BotFullInfo: gotgbot.BotFullInfo{
 			Id:        rand.Int63(),
-			IsBot:     false,
+			IsBot:     true,
 			FirstName: "gobot",
 			Username:  "gotgbot",
 		},
