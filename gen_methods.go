@@ -187,12 +187,12 @@ type AnswerInlineQueryOpts struct {
 //   - inlineQueryId (type string): Unique identifier for the answered query
 //   - results (type []InlineQueryResult): A JSON-serialized Array of results for the inline query
 //   - opts (type AnswerInlineQueryOpts): All optional parameters.
-func (bot *Bot) AnswerInlineQuery(inlineQueryId string, results []InlineQueryResult, opts *AnswerInlineQueryOpts) (bool, error) {
+func (bot *Bot) AnswerInlineQuery(inlineQueryId string, results InlineQueryResults, opts *AnswerInlineQueryOpts) (bool, error) {
 	return bot.AnswerInlineQueryWithContext(context.Background(), inlineQueryId, results, opts)
 }
 
 // AnswerInlineQueryWithContext is the same as Bot.AnswerInlineQuery, but with a context.Context parameter
-func (bot *Bot) AnswerInlineQueryWithContext(ctx context.Context, inlineQueryId string, results []InlineQueryResult, opts *AnswerInlineQueryOpts) (bool, error) {
+func (bot *Bot) AnswerInlineQueryWithContext(ctx context.Context, inlineQueryId string, results InlineQueryResults, opts *AnswerInlineQueryOpts) (bool, error) {
 	v := map[string]any{}
 	v["inline_query_id"] = inlineQueryId
 	v["results"] = results
@@ -6439,12 +6439,12 @@ type SendPollOpts struct {
 //   - question (type string): Poll question, 1-300 characters
 //   - options (type []InputPollOption): A JSON-serialized list of 1-12 answer options
 //   - opts (type SendPollOpts): All optional parameters.
-func (bot *Bot) SendPoll(chatId int64, question string, options []InputPollOption, opts *SendPollOpts) (*Message, error) {
+func (bot *Bot) SendPoll(chatId int64, question string, options InputPollOptions, opts *SendPollOpts) (*Message, error) {
 	return bot.SendPollWithContext(context.Background(), chatId, question, options, opts)
 }
 
 // SendPollWithContext is the same as Bot.SendPoll, but with a context.Context parameter
-func (bot *Bot) SendPollWithContext(ctx context.Context, chatId int64, question string, options []InputPollOption, opts *SendPollOpts) (*Message, error) {
+func (bot *Bot) SendPollWithContext(ctx context.Context, chatId int64, question string, options InputPollOptions, opts *SendPollOpts) (*Message, error) {
 	v := map[string]any{}
 	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 	v["question"] = question

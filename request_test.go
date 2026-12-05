@@ -297,3 +297,44 @@ func TestRequestWithContext_NilParamsWithOverrides(t *testing.T) {
 		t.Errorf("got %s, want true", string(res))
 	}
 }
+
+// Regression test for https://github.com/PaulSonOfLars/gotgbot/issues/310: files nested inside rich message blocks
+// (including blocks nested in other blocks, and the html/markdown media list) must be uploaded and referenced.
+func TestRichMessageNestedFilesAttached(t *testing.T) {
+	params := map[string]any{
+		"rich_message": InputRichMessage{
+			Blocks: []InputRichBlock{
+				InputRichBlockPhoto{Photo: InputMediaPhoto{Media: InputFileByReader("top.png", bytes.NewReader([]byte("top")))}},
+				InputRichBlockCollage{Blocks: []InputRichBlock{
+					InputRichBlockPhoto{Photo: InputMediaPhoto{Media: InputFileByReader("nested.png", bytes.NewReader([]byte("nested")))}},
+				}},
+			},
+			Media: []InputRichMessageMedia{
+				{Id: "1", Media: InputMediaDocument{Media: InputFileByReader("doc.txt", bytes.NewReader([]byte("doc")))}},
+			},
+		},
+	}
+
+	r, contentType := buildMultipart(context.Background(), params)
+	body, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatalf("failed to read multipart body: %v", err)
+	}
+
+	for formName, want := range map[string]string{
+		"rich_message_0":       "top",
+		"rich_message_1_0":     "nested",
+		"rich_message-media_0": "doc",
+	} {
+		if got := extractFileFromMultipart(t, contentType, body, formName); string(got) != want {
+			t.Errorf("unexpected contents for %s: got %q, want %q", formName, got, want)
+		}
+	}
+
+	richMessageJSON := extractFileFromMultipart(t, contentType, body, "rich_message")
+	for _, ref := range []string{"attach://rich_message_0", "attach://rich_message_1_0", "attach://rich_message-media_0"} {
+		if !bytes.Contains(richMessageJSON, []byte(ref)) {
+			t.Errorf("rich_message JSON does not reference %s: %s", ref, richMessageJSON)
+		}
+	}
+}

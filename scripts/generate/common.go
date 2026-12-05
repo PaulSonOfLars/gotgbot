@@ -73,11 +73,13 @@ func toGoType(s string) string {
 }
 
 func stripPointersAndArrays(retType string) string {
-	for isPointer(retType) {
+	// Note: Not using isPointer() or isArray() here, since those also match types without a prefix to trim (eg
+	// InputFile, RichTextArray), which would loop forever.
+	for strings.HasPrefix(retType, "*") {
 		retType = strings.TrimPrefix(retType, "*")
 	}
 
-	for isArray(retType) {
+	for strings.HasPrefix(retType, "[]") {
 		retType = strings.TrimPrefix(retType, "[]")
 	}
 	return retType

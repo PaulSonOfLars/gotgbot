@@ -4010,6 +4010,8 @@ type InlineQuery struct {
 type InlineQueryResult interface {
 	GetType() string
 	GetId() string
+	// Attach allows for uploading attachments with files.
+	Attach
 	// MergeInlineQueryResult returns a MergedInlineQueryResult struct to simplify working with complex telegram types in a non-generic world.
 	MergeInlineQueryResult() MergedInlineQueryResult
 	// inlineQueryResult exists to avoid external types implementing this interface.
@@ -4184,6 +4186,19 @@ func (v MergedInlineQueryResult) MergeInlineQueryResult() MergedInlineQueryResul
 	return v
 }
 
+type InlineQueryResults []InlineQueryResult
+
+func (ts InlineQueryResults) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultArticle (https://core.telegram.org/bots/api#inlinequeryresultarticle)
 //
 // Represents a link to an article or web page.
@@ -4248,6 +4263,17 @@ func (v InlineQueryResultArticle) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultArticle) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultAudio (https://core.telegram.org/bots/api#inlinequeryresultaudio)
@@ -4319,6 +4345,17 @@ func (v InlineQueryResultAudio) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultAudio) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultCachedAudio (https://core.telegram.org/bots/api#inlinequeryresultcachedaudio)
 //
 // Represents a link to an MP3 audio file stored on the Telegram servers. By default, this audio file will be sent by the user. Alternatively, you can use input_message_content to send a message with the specified content instead of the audio.
@@ -4377,6 +4414,17 @@ func (v InlineQueryResultCachedAudio) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultCachedAudio) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultCachedDocument (https://core.telegram.org/bots/api#inlinequeryresultcacheddocument)
@@ -4445,6 +4493,17 @@ func (v InlineQueryResultCachedDocument) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultCachedDocument) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultCachedGif (https://core.telegram.org/bots/api#inlinequeryresultcachedgif)
 //
 // Represents a link to an animated GIF file stored on the Telegram servers. By default, this animated GIF file will be sent by the user with an optional caption. Alternatively, you can use input_message_content to send a message with specified content instead of the animation.
@@ -4511,6 +4570,17 @@ func (v InlineQueryResultCachedGif) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultCachedGif) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultCachedMpeg4Gif (https://core.telegram.org/bots/api#inlinequeryresultcachedmpeg4gif)
 //
 // Represents a link to a video animation (H.264/MPEG-4 AVC video without sound) stored on the Telegram servers. By default, this animated MPEG-4 file will be sent by the user with an optional caption. Alternatively, you can use input_message_content to send a message with the specified content instead of the animation.
@@ -4575,6 +4645,17 @@ func (v InlineQueryResultCachedMpeg4Gif) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultCachedMpeg4Gif) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultCachedPhoto (https://core.telegram.org/bots/api#inlinequeryresultcachedphoto)
@@ -4646,6 +4727,17 @@ func (v InlineQueryResultCachedPhoto) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultCachedPhoto) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultCachedSticker (https://core.telegram.org/bots/api#inlinequeryresultcachedsticker)
 //
 // Represents a link to a sticker stored on the Telegram servers. By default, this sticker will be sent by the user. Alternatively, you can use input_message_content to send a message with the specified content instead of the sticker.
@@ -4695,6 +4787,17 @@ func (v InlineQueryResultCachedSticker) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultCachedSticker) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultCachedVideo (https://core.telegram.org/bots/api#inlinequeryresultcachedvideo)
@@ -4766,6 +4869,17 @@ func (v InlineQueryResultCachedVideo) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultCachedVideo) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultCachedVoice (https://core.telegram.org/bots/api#inlinequeryresultcachedvoice)
 //
 // Represents a link to a voice message stored on the Telegram servers. By default, this voice message will be sent by the user. Alternatively, you can use input_message_content to send a message with the specified content instead of the voice message.
@@ -4827,6 +4941,17 @@ func (v InlineQueryResultCachedVoice) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultCachedVoice) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultContact (https://core.telegram.org/bots/api#inlinequeryresultcontact)
@@ -4896,6 +5021,17 @@ func (v InlineQueryResultContact) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultContact) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultDocument (https://core.telegram.org/bots/api#inlinequeryresultdocument)
@@ -4976,6 +5112,17 @@ func (v InlineQueryResultDocument) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultDocument) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultGame (https://core.telegram.org/bots/api#inlinequeryresultgame)
 //
 // Represents a Game.
@@ -5022,6 +5169,11 @@ func (v InlineQueryResultGame) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InlineQueryResultGame satisfies any parent interfaces for inputfile containing items.
+func (v InlineQueryResultGame) Attach(_ string, _ *multipart.Writer) error {
+	return nil
 }
 
 // InlineQueryResultGif (https://core.telegram.org/bots/api#inlinequeryresultgif)
@@ -5105,6 +5257,17 @@ func (v InlineQueryResultGif) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultGif) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultLocation (https://core.telegram.org/bots/api#inlinequeryresultlocation)
 //
 // Represents a location on a map. By default, the location will be sent by the user. Alternatively, you can use input_message_content to send a message with the specified content instead of the location.
@@ -5181,6 +5344,17 @@ func (v InlineQueryResultLocation) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultLocation) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultMpeg4Gif (https://core.telegram.org/bots/api#inlinequeryresultmpeg4gif)
@@ -5264,6 +5438,17 @@ func (v InlineQueryResultMpeg4Gif) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultMpeg4Gif) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultPhoto (https://core.telegram.org/bots/api#inlinequeryresultphoto)
 //
 // Represents a link to a photo. By default, this photo will be sent by the user with optional caption. Alternatively, you can use input_message_content to send a message with the specified content instead of the photo.
@@ -5340,6 +5525,17 @@ func (v InlineQueryResultPhoto) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultPhoto) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultVenue (https://core.telegram.org/bots/api#inlinequeryresultvenue)
@@ -5421,6 +5617,17 @@ func (v InlineQueryResultVenue) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultVenue) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultVideo (https://core.telegram.org/bots/api#inlinequeryresultvideo)
@@ -5507,6 +5714,17 @@ func (v InlineQueryResultVideo) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultVideo) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultVoice (https://core.telegram.org/bots/api#inlinequeryresultvoice)
 //
 // Represents a link to a voice recording in an .OGG container encoded with OPUS. By default, this voice recording will be sent by the user. Alternatively, you can use input_message_content to send a message with the specified content instead of the the voice message.
@@ -5571,6 +5789,17 @@ func (v InlineQueryResultVoice) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultVoice) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultsButton (https://core.telegram.org/bots/api#inlinequeryresultsbutton)
@@ -5825,7 +6054,7 @@ func (v InputMediaAnimation) Attach(mediaName string, w *multipart.Writer) error
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -5833,19 +6062,6 @@ func (v InputMediaAnimation) Attach(mediaName string, w *multipart.Writer) error
 		err := v.Thumbnail.Attach(mediaName+"-thumbnail", w)
 		if err != nil {
 			return fmt.Errorf("failed to attach 'thumbnail' input file for %s: %w", mediaName, err)
-		}
-	}
-
-	return nil
-}
-
-type InputMediaAnimations []InputMediaAnimation
-
-func (ts InputMediaAnimations) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
-		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
 		}
 	}
 
@@ -5907,7 +6123,7 @@ func (v InputMediaAudio) Attach(mediaName string, w *multipart.Writer) error {
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -5915,19 +6131,6 @@ func (v InputMediaAudio) Attach(mediaName string, w *multipart.Writer) error {
 		err := v.Thumbnail.Attach(mediaName+"-thumbnail", w)
 		if err != nil {
 			return fmt.Errorf("failed to attach 'thumbnail' input file for %s: %w", mediaName, err)
-		}
-	}
-
-	return nil
-}
-
-type InputMediaAudios []InputMediaAudio
-
-func (ts InputMediaAudios) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
-		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
 		}
 	}
 
@@ -5985,7 +6188,7 @@ func (v InputMediaDocument) Attach(mediaName string, w *multipart.Writer) error 
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -5993,19 +6196,6 @@ func (v InputMediaDocument) Attach(mediaName string, w *multipart.Writer) error 
 		err := v.Thumbnail.Attach(mediaName+"-thumbnail", w)
 		if err != nil {
 			return fmt.Errorf("failed to attach 'thumbnail' input file for %s: %w", mediaName, err)
-		}
-	}
-
-	return nil
-}
-
-type InputMediaDocuments []InputMediaDocument
-
-func (ts InputMediaDocuments) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
-		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
 		}
 	}
 
@@ -6102,20 +6292,7 @@ func (v InputMediaLivePhoto) Attach(mediaName string, w *multipart.Writer) error
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
-		}
-	}
-
-	return nil
-}
-
-type InputMediaLivePhotos []InputMediaLivePhoto
-
-func (ts InputMediaLivePhotos) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
-		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -6217,20 +6394,7 @@ func (v InputMediaPhoto) Attach(mediaName string, w *multipart.Writer) error {
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
-		}
-	}
-
-	return nil
-}
-
-type InputMediaPhotos []InputMediaPhoto
-
-func (ts InputMediaPhotos) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
-		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -6272,20 +6436,7 @@ func (v InputMediaSticker) Attach(mediaName string, w *multipart.Writer) error {
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
-		}
-	}
-
-	return nil
-}
-
-type InputMediaStickers []InputMediaSticker
-
-func (ts InputMediaStickers) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
-		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -6411,7 +6562,7 @@ func (v InputMediaVideo) Attach(mediaName string, w *multipart.Writer) error {
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -6419,19 +6570,6 @@ func (v InputMediaVideo) Attach(mediaName string, w *multipart.Writer) error {
 		err := v.Thumbnail.Attach(mediaName+"-thumbnail", w)
 		if err != nil {
 			return fmt.Errorf("failed to attach 'thumbnail' input file for %s: %w", mediaName, err)
-		}
-	}
-
-	return nil
-}
-
-type InputMediaVideos []InputMediaVideo
-
-func (ts InputMediaVideos) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
-		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
 		}
 	}
 
@@ -6460,20 +6598,7 @@ func (v InputMediaVoiceNote) Attach(mediaName string, w *multipart.Writer) error
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
-		}
-	}
-
-	return nil
-}
-
-type InputMediaVoiceNotes []InputMediaVoiceNote
-
-func (ts InputMediaVoiceNotes) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
-		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -6509,19 +6634,6 @@ var (
 	_ InputMessageContent = InputWidgetMessageContent{}
 	_ InputMessageContent = InputSharedWidgetMessageContent{}
 )
-
-type InputMessageContents []InputMessageContent
-
-func (ts InputMessageContents) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
-		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
-		}
-	}
-
-	return nil
-}
 
 // InputPaidMedia (https://core.telegram.org/bots/api#inputpaidmedia)
 //
@@ -6598,20 +6710,7 @@ func (v InputPaidMediaLivePhoto) Attach(mediaName string, w *multipart.Writer) e
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
-		}
-	}
-
-	return nil
-}
-
-type InputPaidMediaLivePhotos []InputPaidMediaLivePhoto
-
-func (ts InputPaidMediaLivePhotos) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
-		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -6656,20 +6755,7 @@ func (v InputPaidMediaPhoto) Attach(mediaName string, w *multipart.Writer) error
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
-		}
-	}
-
-	return nil
-}
-
-type InputPaidMediaPhotos []InputPaidMediaPhoto
-
-func (ts InputPaidMediaPhotos) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
-		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -6728,7 +6814,7 @@ func (v InputPaidMediaVideo) Attach(mediaName string, w *multipart.Writer) error
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -6736,19 +6822,6 @@ func (v InputPaidMediaVideo) Attach(mediaName string, w *multipart.Writer) error
 		err := v.Thumbnail.Attach(mediaName+"-thumbnail", w)
 		if err != nil {
 			return fmt.Errorf("failed to attach 'thumbnail' input file for %s: %w", mediaName, err)
-		}
-	}
-
-	return nil
-}
-
-type InputPaidMediaVideos []InputPaidMediaVideo
-
-func (ts InputPaidMediaVideos) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
-		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
 		}
 	}
 
@@ -6786,19 +6859,6 @@ var (
 	_ InputPollMedia = InputMediaVideo{}
 )
 
-type InputPollMedias []InputPollMedia
-
-func (ts InputPollMedias) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
-		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
-		}
-	}
-
-	return nil
-}
-
 // InputPollOption (https://core.telegram.org/bots/api#inputpolloption)
 //
 // This object contains information about one answer option in a poll to be sent.
@@ -6811,6 +6871,30 @@ type InputPollOption struct {
 	TextEntities []MessageEntity `json:"text_entities,omitempty"`
 	// Optional. Media added to the poll option
 	Media InputPollOptionMedia `json:"media,omitempty"`
+}
+
+func (v InputPollOption) Attach(mediaName string, w *multipart.Writer) error {
+	if v.Media != nil {
+		err := v.Media.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
+type InputPollOptions []InputPollOption
+
+func (ts InputPollOptions) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
 }
 
 // InputPollOptionMedia (https://core.telegram.org/bots/api#inputpolloptionmedia)
@@ -6843,19 +6927,6 @@ var (
 	_ InputPollOptionMedia = InputMediaVenue{}
 	_ InputPollOptionMedia = InputMediaVideo{}
 )
-
-type InputPollOptionMedias []InputPollOptionMedia
-
-func (ts InputPollOptionMedias) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
-		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
-		}
-	}
-
-	return nil
-}
 
 // InputProfilePhoto (https://core.telegram.org/bots/api#inputprofilephoto)
 //
@@ -7041,19 +7112,6 @@ var (
 	_ InputRichBlock = InputRichBlockThinking{}
 )
 
-type InputRichBlocks []InputRichBlock
-
-func (ts InputRichBlocks) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
-		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
-		}
-	}
-
-	return nil
-}
-
 // InputRichBlockAnchor (https://core.telegram.org/bots/api#inputrichblockanchor)
 //
 // A block with an anchor, corresponding to the HTML tag <a> with the attribute name.
@@ -7120,22 +7178,8 @@ func (v InputRichBlockAnimation) MarshalJSON() ([]byte, error) {
 }
 
 func (v InputRichBlockAnimation) Attach(mediaName string, w *multipart.Writer) error {
-	err := v.Animation.Attach(mediaName, w)
-	if err != nil {
-		return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
-	}
-
-	return nil
-}
-
-type InputRichBlockAnimations []InputRichBlockAnimation
-
-func (ts InputRichBlockAnimations) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
-		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
-		}
+	if err := v.Animation.Attach(mediaName, w); err != nil {
+		return fmt.Errorf("failed to attach 'animation' input file for %s: %w", mediaName, err)
 	}
 
 	return nil
@@ -7173,22 +7217,8 @@ func (v InputRichBlockAudio) MarshalJSON() ([]byte, error) {
 }
 
 func (v InputRichBlockAudio) Attach(mediaName string, w *multipart.Writer) error {
-	err := v.Audio.Attach(mediaName, w)
-	if err != nil {
-		return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
-	}
-
-	return nil
-}
-
-type InputRichBlockAudios []InputRichBlockAudio
-
-func (ts InputRichBlockAudios) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
-		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
-		}
+	if err := v.Audio.Attach(mediaName, w); err != nil {
+		return fmt.Errorf("failed to attach 'audio' input file for %s: %w", mediaName, err)
 	}
 
 	return nil
@@ -7226,23 +7256,13 @@ func (v InputRichBlockBlockQuotation) MarshalJSON() ([]byte, error) {
 }
 
 func (v InputRichBlockBlockQuotation) Attach(mediaName string, w *multipart.Writer) error {
-	if v.Blocks != nil {
-		err := InputRichBlocks(v.Blocks).Attach(mediaName, w)
-		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+	for idx, item := range v.Blocks {
+		if item == nil {
+			continue
 		}
-	}
-
-	return nil
-}
-
-type InputRichBlockBlockQuotations []InputRichBlockBlockQuotation
-
-func (ts InputRichBlockBlockQuotations) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		err := item.Attach(mediaName+"_"+strconv.Itoa(idx), w)
 		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
+			return fmt.Errorf("failed to attach 'blocks' input file %d for %s: %w", idx, mediaName, err)
 		}
 	}
 
@@ -7317,23 +7337,13 @@ func (v InputRichBlockCollage) MarshalJSON() ([]byte, error) {
 }
 
 func (v InputRichBlockCollage) Attach(mediaName string, w *multipart.Writer) error {
-	if v.Blocks != nil {
-		err := InputRichBlocks(v.Blocks).Attach(mediaName, w)
-		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+	for idx, item := range v.Blocks {
+		if item == nil {
+			continue
 		}
-	}
-
-	return nil
-}
-
-type InputRichBlockCollages []InputRichBlockCollage
-
-func (ts InputRichBlockCollages) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		err := item.Attach(mediaName+"_"+strconv.Itoa(idx), w)
 		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
+			return fmt.Errorf("failed to attach 'blocks' input file %d for %s: %w", idx, mediaName, err)
 		}
 	}
 
@@ -7374,23 +7384,13 @@ func (v InputRichBlockDetails) MarshalJSON() ([]byte, error) {
 }
 
 func (v InputRichBlockDetails) Attach(mediaName string, w *multipart.Writer) error {
-	if v.Blocks != nil {
-		err := InputRichBlocks(v.Blocks).Attach(mediaName, w)
-		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+	for idx, item := range v.Blocks {
+		if item == nil {
+			continue
 		}
-	}
-
-	return nil
-}
-
-type InputRichBlockDetailss []InputRichBlockDetails
-
-func (ts InputRichBlockDetailss) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		err := item.Attach(mediaName+"_"+strconv.Itoa(idx), w)
 		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
+			return fmt.Errorf("failed to attach 'blocks' input file %d for %s: %w", idx, mediaName, err)
 		}
 	}
 
@@ -7460,22 +7460,8 @@ func (v InputRichBlockDocument) MarshalJSON() ([]byte, error) {
 }
 
 func (v InputRichBlockDocument) Attach(mediaName string, w *multipart.Writer) error {
-	err := v.Document.Attach(mediaName, w)
-	if err != nil {
-		return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
-	}
-
-	return nil
-}
-
-type InputRichBlockDocuments []InputRichBlockDocument
-
-func (ts InputRichBlockDocuments) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
-		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
-		}
+	if err := v.Document.Attach(mediaName, w); err != nil {
+		return fmt.Errorf("failed to attach 'document' input file for %s: %w", mediaName, err)
 	}
 
 	return nil
@@ -7581,23 +7567,10 @@ func (v InputRichBlockList) MarshalJSON() ([]byte, error) {
 }
 
 func (v InputRichBlockList) Attach(mediaName string, w *multipart.Writer) error {
-	if v.Items != nil {
-		err := InputRichBlockListItems(v.Items).Attach(mediaName, w)
+	for idx, item := range v.Items {
+		err := item.Attach(mediaName+"_"+strconv.Itoa(idx), w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
-		}
-	}
-
-	return nil
-}
-
-type InputRichBlockLists []InputRichBlockList
-
-func (ts InputRichBlockLists) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
-		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
+			return fmt.Errorf("failed to attach 'items' input file %d for %s: %w", idx, mediaName, err)
 		}
 	}
 
@@ -7621,23 +7594,13 @@ type InputRichBlockListItem struct {
 }
 
 func (v InputRichBlockListItem) Attach(mediaName string, w *multipart.Writer) error {
-	if v.Blocks != nil {
-		err := InputRichBlocks(v.Blocks).Attach(mediaName, w)
-		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+	for idx, item := range v.Blocks {
+		if item == nil {
+			continue
 		}
-	}
-
-	return nil
-}
-
-type InputRichBlockListItems []InputRichBlockListItem
-
-func (ts InputRichBlockListItems) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		err := item.Attach(mediaName+"_"+strconv.Itoa(idx), w)
 		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
+			return fmt.Errorf("failed to attach 'blocks' input file %d for %s: %w", idx, mediaName, err)
 		}
 	}
 
@@ -7786,22 +7749,8 @@ func (v InputRichBlockPhoto) MarshalJSON() ([]byte, error) {
 }
 
 func (v InputRichBlockPhoto) Attach(mediaName string, w *multipart.Writer) error {
-	err := v.Photo.Attach(mediaName, w)
-	if err != nil {
-		return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
-	}
-
-	return nil
-}
-
-type InputRichBlockPhotos []InputRichBlockPhoto
-
-func (ts InputRichBlockPhotos) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
-		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
-		}
+	if err := v.Photo.Attach(mediaName, w); err != nil {
+		return fmt.Errorf("failed to attach 'photo' input file for %s: %w", mediaName, err)
 	}
 
 	return nil
@@ -7947,23 +7896,13 @@ func (v InputRichBlockSlideshow) MarshalJSON() ([]byte, error) {
 }
 
 func (v InputRichBlockSlideshow) Attach(mediaName string, w *multipart.Writer) error {
-	if v.Blocks != nil {
-		err := InputRichBlocks(v.Blocks).Attach(mediaName, w)
-		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+	for idx, item := range v.Blocks {
+		if item == nil {
+			continue
 		}
-	}
-
-	return nil
-}
-
-type InputRichBlockSlideshows []InputRichBlockSlideshow
-
-func (ts InputRichBlockSlideshows) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		err := item.Attach(mediaName+"_"+strconv.Itoa(idx), w)
 		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
+			return fmt.Errorf("failed to attach 'blocks' input file %d for %s: %w", idx, mediaName, err)
 		}
 	}
 
@@ -8078,22 +8017,8 @@ func (v InputRichBlockVideo) MarshalJSON() ([]byte, error) {
 }
 
 func (v InputRichBlockVideo) Attach(mediaName string, w *multipart.Writer) error {
-	err := v.Video.Attach(mediaName, w)
-	if err != nil {
-		return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
-	}
-
-	return nil
-}
-
-type InputRichBlockVideos []InputRichBlockVideo
-
-func (ts InputRichBlockVideos) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
-		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
-		}
+	if err := v.Video.Attach(mediaName, w); err != nil {
+		return fmt.Errorf("failed to attach 'video' input file for %s: %w", mediaName, err)
 	}
 
 	return nil
@@ -8131,22 +8056,8 @@ func (v InputRichBlockVoiceNote) MarshalJSON() ([]byte, error) {
 }
 
 func (v InputRichBlockVoiceNote) Attach(mediaName string, w *multipart.Writer) error {
-	err := v.VoiceNote.Attach(mediaName, w)
-	if err != nil {
-		return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
-	}
-
-	return nil
-}
-
-type InputRichBlockVoiceNotes []InputRichBlockVoiceNote
-
-func (ts InputRichBlockVoiceNotes) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
-		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
-		}
+	if err := v.VoiceNote.Attach(mediaName, w); err != nil {
+		return fmt.Errorf("failed to attach 'voice_note' input file for %s: %w", mediaName, err)
 	}
 
 	return nil
@@ -8171,23 +8082,20 @@ type InputRichMessage struct {
 }
 
 func (v InputRichMessage) Attach(mediaName string, w *multipart.Writer) error {
-	if v.Blocks != nil {
-		err := InputRichBlocks(v.Blocks).Attach(mediaName, w)
+	for idx, item := range v.Blocks {
+		if item == nil {
+			continue
+		}
+		err := item.Attach(mediaName+"_"+strconv.Itoa(idx), w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'blocks' input file %d for %s: %w", idx, mediaName, err)
 		}
 	}
 
-	return nil
-}
-
-type InputRichMessages []InputRichMessage
-
-func (ts InputRichMessages) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+	for idx, item := range v.Media {
+		err := item.Attach(mediaName+"-media_"+strconv.Itoa(idx), w)
 		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
+			return fmt.Errorf("failed to attach 'media' input file %d for %s: %w", idx, mediaName, err)
 		}
 	}
 
@@ -8206,22 +8114,8 @@ type InputRichMessageContent struct {
 func (v InputRichMessageContent) inputMessageContent() {}
 
 func (v InputRichMessageContent) Attach(mediaName string, w *multipart.Writer) error {
-	err := v.RichMessage.Attach(mediaName, w)
-	if err != nil {
-		return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
-	}
-
-	return nil
-}
-
-type InputRichMessageContents []InputRichMessageContent
-
-func (ts InputRichMessageContents) Attach(k string, w *multipart.Writer) error {
-	for idx, item := range ts {
-		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
-		if err != nil {
-			return fmt.Errorf("failed to attach to multipart field: %w", err)
-		}
+	if err := v.RichMessage.Attach(mediaName, w); err != nil {
+		return fmt.Errorf("failed to attach 'rich_message' input file for %s: %w", mediaName, err)
 	}
 
 	return nil
@@ -8235,6 +8129,17 @@ type InputRichMessageMedia struct {
 	Id string `json:"id"`
 	// The media to be sent. Everything except the media itself and its properties is ignored.
 	Media InputMedia `json:"media"`
+}
+
+func (v InputRichMessageMedia) Attach(mediaName string, w *multipart.Writer) error {
+	if v.Media != nil {
+		err := v.Media.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InputSharedWidgetMessageContent (https://core.telegram.org/bots/api#inputsharedwidgetmessagecontent)
@@ -8283,7 +8188,7 @@ func (v InputSticker) Attach(mediaName string, w *multipart.Writer) error {
 	if v.Sticker != nil {
 		err := v.Sticker.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'sticker' input file for %s: %w", mediaName, err)
 		}
 	}
 
