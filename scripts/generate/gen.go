@@ -457,11 +457,42 @@ func (m MethodDescription) getPreferredFieldType(d APIDescription, f Field) (str
 	return fieldType, nil
 }
 
+// isUploadOnly returns true if the field's description states that the file can't be reused (ie, no file_ids or
+// URLs); it must be uploaded as a new file.
+// eg: thumbnails, profile photos, story contents.
+func (f Field) isUploadOnly() bool {
+	return strings.Contains(f.Description, "can't be reused")
+}
+
+// acceptsUpload returns true if the field can be used to upload a file, as determined from the field description.
+// Some fields are typed as "String" in the spec, but accept "attach://<file_attach_name>" values to reference
+// files uploaded in the same multipart request (eg InputMedia.media, InputProfilePhotoStatic.photo).
+func (f Field) acceptsUpload() bool {
+	return strings.Contains(f.Description, "attach://")
+}
+
+// getFileType returns the go type to use for fields which can contain files, and false if this isn't such a field.
+func (f Field) getFileType() (string, bool) {
+	isFileField := slices.Equal(f.Types, []string{tgTypeInputFile}) ||
+		slices.Equal(f.Types, []string{tgTypeInputFile, tgTypeString}) ||
+		(slices.Equal(f.Types, []string{tgTypeString}) && f.acceptsUpload())
+	if !isFileField {
+		return "", false
+	}
+
+	if f.isUploadOnly() || slices.Equal(f.Types, []string{tgTypeInputFile}) {
+		// Upload-only fields don't support file_ids or URLs: https://t.me/tdlibchat/146804
+		return tgTypeInputFile, true
+	}
+	return typeInputFileOrString, true
+}
+
 func (f Field) getPreferredType(d APIDescription) (string, error) {
+	if fileType, ok := f.getFileType(); ok {
+		return fileType, nil
+	}
+
 	if f.Name == "media" {
-		if len(f.Types) == 1 && f.Types[0] == "String" {
-			return typeInputFileOrString, nil
-		}
 		var arrayType bool
 		mediaType := tgTypeInputMedia
 		// TODO: check against API description type
@@ -484,14 +515,6 @@ func (f Field) getPreferredType(d APIDescription) (string, error) {
 		}
 
 		return mediaType, nil
-	}
-
-	if f.Name == "thumbnail" && len(f.Types) == 1 && f.Types[0] == "String" {
-		return tgTypeInputFile, nil
-	}
-
-	if f.Name == "sticker" && len(f.Types) == 1 && f.Types[0] == "String" {
-		return typeInputFileOrString, nil
 	}
 
 	if f.Name == "reply_markup" {
@@ -558,14 +581,7 @@ func (f Field) getPreferredType(d APIDescription) (string, error) {
 	}
 
 	if len(f.Types) == 2 {
-		if f.Types[0] == tgTypeInputFile && f.Types[1] == tgTypeString {
-			if f.Name == "thumbnail" {
-				// thumbnails don't support URLs or file_ids; only directly uploaded data: https://t.me/tdlibchat/146804
-				return tgTypeInputFile, nil
-			}
-
-			return typeInputFileOrString, nil
-		} else if f.Types[0] == tgTypeInteger && f.Types[1] == tgTypeString {
+		if f.Types[0] == tgTypeInteger && f.Types[1] == tgTypeString {
 			return toGoType(f.Types[0]), nil
 		}
 	}
