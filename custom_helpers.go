@@ -21,11 +21,21 @@ func (m Message) GetLink() string {
 }
 
 // GetText returns the message text, for both text messages and media messages. (Why is this not the telegram default!)
+// NOTE: Does NOT handle RichMessage text - use GetRawText() for this.
 func (m Message) GetText() string {
 	if m.Caption != "" {
 		return m.Caption
 	}
 	return m.Text
+}
+
+// GetRawText returns any text content from a message; be it text, media, or rich.
+// Note: output depends on the rich message structure and so may not be stable.
+func (m Message) GetRawText() string {
+	if m.RichMessage != nil {
+		return m.RichMessage.PlainText()
+	}
+	return m.GetText()
 }
 
 // GetEntities returns the message entities, for both text messages and media messages. (Why is this not the telegram default!)
@@ -36,20 +46,24 @@ func (m Message) GetEntities() []MessageEntity {
 	return m.Entities
 }
 
+// replyTo modifies a ReplyParameters by making it reply to a Message if it isn't reply to one yet.
+// In the event of the ReplyParameters being nil, it instantiates one.
+func (r *ReplyParameters) replyTo(m Message) *ReplyParameters {
+	if r == nil {
+		r = &ReplyParameters{}
+	}
+
+	if r.MessageId != 0 {
+		return r
+	}
+
+	r.MessageId = m.MessageId
+	return r
+}
+
 // Reply is a helper function to easily call Bot.SendMessage as a reply to an existing Message.
 func (m Message) Reply(b *Bot, text string, opts *SendMessageOpts) (*Message, error) {
-	if opts == nil {
-		opts = &SendMessageOpts{}
-	}
-
-	if opts.ReplyParameters == nil || opts.ReplyParameters.MessageId == 0 {
-		if opts.ReplyParameters == nil {
-			opts.ReplyParameters = &ReplyParameters{}
-		}
-		opts.ReplyParameters.MessageId = m.MessageId
-	}
-
-	return b.SendMessage(m.Chat.Id, text, opts)
+	return m.ReplyMessage(b, text, opts)
 }
 
 // Reply is a helper function to easily call Bot.SendMessage as a reply to an existing InaccessibleMessage.
@@ -149,4 +163,95 @@ func unmarshalMaybeInaccessibleMessage(d json.RawMessage) (MaybeInaccessibleMess
 		return nil, err
 	}
 	return s, nil
+}
+
+// addIfValueNotZero is a helper method to avoid having thousands of if checks for each optional value.
+func addIfValueNotZero[T any](m map[string]any, k string, v T, isZero bool) {
+	if isZero {
+		return
+	}
+
+	m[k] = v
+}
+
+// GetInaccessibleMessage creates an InaccessibleMessage from the available reaction data.
+func (mru MessageReactionUpdated) GetInaccessibleMessage() InaccessibleMessage {
+	return InaccessibleMessage{
+		Chat:      mru.Chat,
+		MessageId: mru.MessageId,
+		Date:      0, // We don't have the message date, and cannot convert this to an "accessible" message.
+	}
+}
+
+func (mru MessageReactionUpdated) DeleteReaction(b *Bot, opts *DeleteMessageReactionOpts) (bool, error) {
+	if opts == nil {
+		opts = &DeleteMessageReactionOpts{}
+	}
+
+	if opts.UserId == 0 && opts.ActorChatId == 0 {
+		if mru.User != nil {
+			opts.UserId = mru.User.Id
+		} else if mru.ActorChat != nil {
+			opts.ActorChatId = mru.ActorChat.Id
+		}
+	}
+
+	return b.DeleteMessageReaction(mru.Chat.Id, mru.MessageId, opts)
+}
+
+func (cp ChatPermissions) GetCanReactToMessages() bool {
+	if cp.CanReactToMessages == nil {
+		return cp.CanSendMessages
+	}
+
+	return *cp.CanReactToMessages
+}
+
+func (cp ChatPermissions) GetCanEditTag() bool {
+	if cp.CanEditTag == nil {
+		return cp.CanPinMessages
+	}
+
+	return *cp.CanEditTag
+}
+
+func (cp ChatPermissions) GetCanManageTopics() bool {
+	if cp.CanManageTopics == nil {
+		return cp.CanPinMessages
+	}
+
+	return *cp.CanManageTopics
+}
+
+func (m RichMessage) PlainText() string {
+	var sb strings.Builder
+	for _, block := range m.Blocks {
+		sb.WriteString(RichBlockContent(block))
+	}
+	return sb.String()
+}
+
+func (m RichMessage) HTML() (string, []InputRichMessageMedia) {
+	var r renderCtx
+	for _, block := range m.Blocks {
+		r.renderBlockHTML(block)
+	}
+	return r.sb.String(), r.media
+}
+
+func (m RichMessage) Markdown() (string, []InputRichMessageMedia) {
+	var r renderCtx
+	for _, block := range m.Blocks {
+		r.renderBlockMarkdown(block, 0)
+	}
+	return r.sb.String(), r.media
+}
+
+func (bfi BotFullInfo) ToUser() User {
+	return User{
+		Id:        bfi.Id,
+		IsBot:     bfi.IsBot,
+		FirstName: bfi.FirstName,
+		Username:  bfi.Username,
+	}
 }

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -24,9 +25,13 @@ type Bot struct {
 	Token string
 
 	// The bot's User info, as returned by Bot.GetMe. Populated when created through the NewBot method.
-	User
+	BotFullInfo
 	// The bot client to use to make requests
 	BotClient
+
+	// Any extra usernames that might be useful in command handler resolution.
+	additionalUsernames map[string]struct{}
+	usernamesMu         sync.RWMutex
 }
 
 // BotOpts declares all optional parameters for the NewBot function.
@@ -82,24 +87,23 @@ func NewBot(token string, opts *BotOpts) (*Bot, error) {
 		if err != nil {
 			return nil, fmt.Errorf("failed to check bot token: %w", err)
 		}
-		b.User = *botUser
+		b.BotFullInfo = *botUser
 	} else {
 		// If token checks are disabled, we populate the bot's ID from the token.
-		split := strings.Split(token, ":")
-		if len(split) != 2 {
+		idStr, secret, ok := strings.Cut(token, ":")
+		if !ok || strings.Contains(secret, ":") {
 			return nil, fmt.Errorf("%w: expected '123:abcd', got %s", ErrInvalidTokenFormat, token)
 		}
 
-		id, err := strconv.ParseInt(split[0], 10, 64)
+		id, err := strconv.ParseInt(idStr, 10, 64)
 		if err != nil {
 			return nil, fmt.Errorf("failed to parse bot ID from token: %w", err)
 		}
-		b.User = User{
+		b.BotFullInfo = BotFullInfo{
 			Id:    id,
 			IsBot: true,
-			// We mark these fields as missing so we can know why they're not available
-			FirstName: "<missing>",
-			Username:  "<missing>",
+			// We mark this field as empty for context.
+			FirstName: "token-validity disabled",
 		}
 	}
 
@@ -114,14 +118,57 @@ func (bot *Bot) UseMiddleware(mw func(client BotClient) BotClient) *Bot {
 	return bot
 }
 
-func (bot *Bot) Request(method string, params map[string]string, data map[string]FileReader, opts *RequestOpts) (json.RawMessage, error) {
-	return bot.RequestWithContext(context.Background(), method, params, data, opts)
+func (bot *Bot) Request(method string, params map[string]any, opts *RequestOpts) (json.RawMessage, error) {
+	return bot.RequestWithContext(context.Background(), method, params, opts)
 }
 
-func (bot *Bot) RequestWithContext(ctx context.Context, method string, params map[string]string, data map[string]FileReader, opts *RequestOpts) (json.RawMessage, error) {
+func (bot *Bot) RequestWithContext(ctx context.Context, method string, params map[string]any, opts *RequestOpts) (json.RawMessage, error) {
 	if bot.BotClient == nil {
 		return nil, ErrNilBotClient
 	}
 
-	return bot.BotClient.RequestWithContext(ctx, bot.Token, method, params, data, opts)
+	return bot.BotClient.RequestWithContext(ctx, bot.Token, method, params, opts)
+}
+
+// UpdateAdditionalUsernames replaces the usernames currently set for this bot.
+// This is relevant for any features which rely on Bot.MatchesUsername, such as command handlers.
+// Safe to call concurrently.
+func (bot *Bot) UpdateAdditionalUsernames(us []string) {
+	newUsernames := map[string]struct{}{}
+	for _, u := range us {
+		clean := strings.ToLower(strings.TrimPrefix(u, "@"))
+		if clean == "" {
+			continue
+		}
+
+		newUsernames[clean] = struct{}{}
+	}
+
+	bot.usernamesMu.Lock()
+	defer bot.usernamesMu.Unlock()
+	bot.additionalUsernames = newUsernames
+}
+
+// MatchesUsername assumes u does not include the @ prefix.
+// Safe to call concurrently.
+func (bot *Bot) MatchesUsername(u string) bool {
+	if u == "" {
+		return false
+	}
+
+	if strings.EqualFold(u, bot.BotFullInfo.Username) {
+		return true
+	}
+
+	for _, uName := range bot.BotFullInfo.ActiveUsernames {
+		if strings.EqualFold(u, uName) {
+			return true
+		}
+	}
+
+	bot.usernamesMu.RLock()
+	defer bot.usernamesMu.RUnlock()
+
+	_, ok := bot.additionalUsernames[strings.ToLower(u)]
+	return ok
 }

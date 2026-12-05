@@ -1,15 +1,16 @@
 package gotgbot
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -23,7 +24,7 @@ const (
 
 type BotClient interface {
 	// RequestWithContext submits a POST HTTP request a bot API instance.
-	RequestWithContext(ctx context.Context, token string, method string, params map[string]string, data map[string]FileReader, opts *RequestOpts) (json.RawMessage, error)
+	RequestWithContext(ctx context.Context, token string, method string, params map[string]any, opts *RequestOpts) (json.RawMessage, error)
 	// GetAPIURL gets the URL of the API either in use by the bot or defined in the request opts.
 	GetAPIURL(opts *RequestOpts) string
 	// FileURL gets the URL of a file at the API address that the bot is interacting with.
@@ -61,7 +62,7 @@ type TelegramError struct {
 	// The telegram method which raised the error.
 	Method string
 	// The HTTP parameters which raised the error.
-	Params map[string]string
+	Params map[string]any
 	// The error code returned by telegram.
 	Code int
 	// The error description returned by telegram.
@@ -81,7 +82,7 @@ type RequestOpts struct {
 	// Custom API URL to use for requests.
 	APIURL string
 	// OverrideParams can be used to override existing parameters, or override existing ones.
-	OverrideParams map[string]string
+	OverrideParams map[string]any
 }
 
 // getTimeoutContext returns the appropriate context for the current settings.
@@ -104,7 +105,7 @@ func (bot *BaseBotClient) getTimeoutContext(parentCtx context.Context, opts *Req
 		}
 	}
 
-	return context.WithTimeout(parentCtx, DefaultTimeout)
+	return context.WithTimeout(parentCtx, DefaultTimeout) //nolint:gosec
 }
 
 func timeoutFromOpts(parentCtx context.Context, opts *RequestOpts) (context.Context, context.CancelFunc) {
@@ -118,7 +119,7 @@ func timeoutFromOpts(parentCtx context.Context, opts *RequestOpts) (context.Cont
 	}
 
 	if opts.Timeout > 0 {
-		return context.WithTimeout(parentCtx, opts.Timeout)
+		return context.WithTimeout(parentCtx, opts.Timeout) //nolint:gosec
 
 	} else if opts.Timeout < 0 {
 		// < 0  no timeout; infinite.
@@ -134,49 +135,21 @@ func timeoutFromOpts(parentCtx context.Context, opts *RequestOpts) (context.Cont
 //   - params: map of parameters to be sending to the telegram API. eg: chat_id, user_id, etc.
 //   - data: map of any files to be sending to the telegram API.
 //   - opts: request opts to use.
-func (bot *BaseBotClient) RequestWithContext(parentCtx context.Context, token string, method string, params map[string]string, data map[string]FileReader, opts *RequestOpts) (json.RawMessage, error) {
+func (bot *BaseBotClient) RequestWithContext(parentCtx context.Context, token string, method string, params map[string]any, opts *RequestOpts) (json.RawMessage, error) {
 	ctx, cancel := bot.getTimeoutContext(parentCtx, opts)
 	defer cancel()
 
-	if opts != nil {
-		for k, v := range opts.OverrideParams {
-			params[k] = v
-		}
+	if params == nil {
+		params = make(map[string]any)
 	}
 
-	var bodyData []byte
-	var contentType string
-	var err error
-
-	// Check if there are any files to upload. If yes, use multipart; else, use JSON.
-	if len(data) > 0 {
-		// For multipart, we need to buffer the entire body for retries
-		var buf bytes.Buffer
-		contentType, err = fillBuffer(&buf, params, data)
-		if err != nil {
-			return nil, fmt.Errorf("failed to write multipart data: %w", err)
-		}
-
-		bodyData = buf.Bytes()
-
-	} else {
-		contentType = "application/json"
-		bodyData, err = json.Marshal(params)
-		if err != nil {
-			return nil, fmt.Errorf("failed to encode parameters as JSON: %w", err)
-		}
+	if opts != nil && opts.OverrideParams != nil {
+		maps.Copy(params, opts.OverrideParams)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, bot.methodEndpoint(token, method, opts), bytes.NewReader(bodyData))
+	req, err := bot.buildRequest(ctx, params, token, method, opts)
 	if err != nil {
-		return nil, fmt.Errorf("failed to build POST request to %s: %w", method, err)
-	}
-
-	req.Header.Set("Content-Type", contentType)
-	// Setup GetBody such that the request can be replayed and automatically retried by the HTTP client if necessary.
-	// This should handle HTTP2 GO_AWAY errors.
-	req.GetBody = func() (io.ReadCloser, error) {
-		return io.NopCloser(bytes.NewReader(bodyData)), nil
+		return nil, err
 	}
 
 	resp, err := bot.Client.Do(req)
@@ -203,6 +176,88 @@ func (bot *BaseBotClient) RequestWithContext(parentCtx context.Context, token st
 	return r.Result, nil
 }
 
+func allFilesSeekable(params map[string]any) bool {
+	for _, v := range params {
+		if f, ok := v.(*FileReader); ok && f.Data != nil {
+			if _, ok := f.Data.(io.Seeker); !ok {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func (bot *BaseBotClient) buildRequest(ctx context.Context, params map[string]any, token string, method string, opts *RequestOpts) (*http.Request, error) {
+	body, contentType := buildMultipart(ctx, params)
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, bot.methodEndpoint(token, method, opts), body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to build POST request to %s: %w", method, err)
+	}
+
+	req.Header.Set("Content-Type", contentType)
+
+	if allFilesSeekable(params) {
+		req.GetBody = func() (io.ReadCloser, error) {
+			retryBody, contentType := buildMultipart(ctx, params)
+			req.Header.Set("Content-Type", contentType)
+			return io.NopCloser(retryBody), nil
+		}
+	}
+	return req, nil
+}
+
+// buildMultipart creates a lazy multipart reader/writer which only writes while it gets read.
+// If the ctx gets closed, so does this.
+func buildMultipart(ctx context.Context, params map[string]any) (io.Reader, string) {
+	pr, pw := io.Pipe()
+	w := multipart.NewWriter(pw)
+
+	go func() {
+		done := make(chan struct{})
+
+		go func() {
+			select {
+			case <-ctx.Done():
+				// If the context is done before we finish writing, abort the pipe.
+				// This unblocks any pw.Write() call and lets the goroutine exit.
+				pw.CloseWithError(ctx.Err())
+			case <-done:
+				// writer finished cleanly, nothing to do
+			}
+		}()
+		defer close(done)
+
+		if len(params) == 0 {
+			if err := w.WriteField("_empty", ""); err != nil {
+				pw.CloseWithError(fmt.Errorf("failed to write empty multipart field: %w", err))
+				return
+			}
+		}
+
+		for k, v := range params {
+			contents, err := getFieldContents(v, k, w)
+			if err != nil {
+				pw.CloseWithError(err)
+				return
+			}
+
+			if err := w.WriteField(k, contents); err != nil {
+				pw.CloseWithError(fmt.Errorf("failed to write multipart field %s with value %v: %w", k, v, err))
+				return
+			}
+		}
+
+		if err := w.Close(); err != nil {
+			pw.CloseWithError(fmt.Errorf("failed to close multipart form writer: %w", err))
+			return
+		}
+		pw.Close()
+	}()
+
+	return pr, w.FormDataContentType()
+}
+
 // Sanitize the error to avoid token leak.
 func sanitizeError(token string, err error) error {
 	var urlErr *url.Error
@@ -214,39 +269,71 @@ func sanitizeError(token string, err error) error {
 	return err
 }
 
-// fillBuffer fills a byte buffer with data which is going to be sent.
-func fillBuffer(buf *bytes.Buffer, params map[string]string, data map[string]FileReader) (string, error) {
-	w := multipart.NewWriter(buf)
+func getFieldContents(v any, k string, w *multipart.Writer) (string, error) {
+	// Check if the value is a simple type that can be converted directly
+	switch val := v.(type) {
+	case string:
+		return val, nil
 
-	for k, v := range params {
-		err := w.WriteField(k, v)
+	case *string:
+		if val == nil {
+			return "", nil
+		}
+		return *val, nil
+
+	case int:
+		return strconv.Itoa(val), nil
+	case int8:
+		return strconv.FormatInt(int64(val), 10), nil
+	case int16:
+		return strconv.FormatInt(int64(val), 10), nil
+	case int32:
+		return strconv.FormatInt(int64(val), 10), nil
+	case int64:
+		return strconv.FormatInt(val, 10), nil
+	case uint:
+		return strconv.FormatUint(uint64(val), 10), nil
+	case uint8:
+		return strconv.FormatUint(uint64(val), 10), nil
+	case uint16:
+		return strconv.FormatUint(uint64(val), 10), nil
+	case uint32:
+		return strconv.FormatUint(uint64(val), 10), nil
+	case uint64:
+		return strconv.FormatUint(val, 10), nil
+	case float32:
+		return strconv.FormatFloat(float64(val), 'f', -1, 32), nil
+	case float64:
+		return strconv.FormatFloat(val, 'f', -1, 64), nil
+	case bool:
+		return strconv.FormatBool(val), nil
+
+	case Attach:
+		err := val.Attach(k, w)
 		if err != nil {
-			return "", fmt.Errorf("failed to write multipart field %s with value %s: %w", k, v, err)
-		}
-	}
-
-	for field, file := range data {
-		fileName := file.Name
-		if fileName == "" {
-			fileName = field
+			return "", fmt.Errorf("failed to read input multipart field: %w", err)
 		}
 
-		part, err := w.CreateFormFile(field, fileName)
+		// In case of a simple inputfile attachment, rely on files
+		if inputFile, ok := val.(InputFile); ok {
+			return inputFile.getValue(), nil
+		}
+
+		// For complex types (structs, maps, slices, etc.), marshal as JSON
+		bs, err := json.Marshal(val)
 		if err != nil {
-			return "", fmt.Errorf("failed to create form file for field %s and fileName %s: %w", field, fileName, err)
+			return "", fmt.Errorf("failed to marshal field %s to JSON: %w", k, err)
 		}
+		return string(bs), nil
 
-		_, err = io.Copy(part, file.Data)
+	default:
+		// For complex types (structs, maps, slices, etc.), marshal as JSON
+		bs, err := json.Marshal(val)
 		if err != nil {
-			return "", fmt.Errorf("failed to copy file contents of field %s to form: %w", field, err)
+			return "", fmt.Errorf("failed to marshal field %s to JSON: %w", k, err)
 		}
+		return string(bs), nil
 	}
-
-	if err := w.Close(); err != nil {
-		return "", fmt.Errorf("failed to close multipart form writer: %w", err)
-	}
-
-	return w.FormDataContentType(), nil
 }
 
 // GetAPIURL returns the currently used API endpoint.

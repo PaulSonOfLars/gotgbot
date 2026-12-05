@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -22,7 +23,6 @@ import (
 
 func TestUpdaterThrowsErrorWhenSameWebhookAddedTwice(t *testing.T) {
 	b := &gotgbot.Bot{
-		User:      gotgbot.User{},
 		Token:     "SOME_TOKEN",
 		BotClient: &gotgbot.BaseBotClient{},
 	}
@@ -46,7 +46,6 @@ func TestUpdaterThrowsErrorWhenSameWebhookAddedTwice(t *testing.T) {
 
 func TestUpdaterSupportsWebhookReAdding(t *testing.T) {
 	b := &gotgbot.Bot{
-		User:      gotgbot.User{},
 		Token:     "SOME_TOKEN",
 		BotClient: &gotgbot.BaseBotClient{},
 	}
@@ -87,7 +86,7 @@ func TestUpdaterSupportsWebhookReAdding(t *testing.T) {
 //
 // NOTE: IF THIS FAILS, IT IS NOT A FLAKE! Investigate!
 func TestUpdaterPollingConcurrency(t *testing.T) {
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		t.Run(fmt.Sprintf("run_%d", i), func(t *testing.T) {
 			concurrentTest(t)
 		})
@@ -117,7 +116,6 @@ func concurrentTest(t *testing.T) {
 	}
 
 	b := &gotgbot.Bot{
-		User:      gotgbot.User{},
 		Token:     "SOME_TOKEN",
 		BotClient: &gotgbot.BaseBotClient{},
 	}
@@ -167,7 +165,6 @@ func TestUpdater_StopBot(t *testing.T) {
 	}
 
 	b := &gotgbot.Bot{
-		User:      gotgbot.User{},
 		Token:     "SOME_TOKEN",
 		BotClient: &gotgbot.BaseBotClient{},
 	}
@@ -496,7 +493,6 @@ func TestUpdaterSupportsLongPollReAdding(t *testing.T) {
 	}
 
 	b := &gotgbot.Bot{
-		User:  gotgbot.User{},
 		Token: "SOME_TOKEN",
 		BotClient: &gotgbot.BaseBotClient{
 			DefaultRequestOpts: reqOpts,
@@ -610,7 +606,7 @@ func benchmarkUpdaterWithNBots(b *testing.B, numBot int) {
 		return nil
 	}})
 
-	for i := 0; i < numBot; i++ {
+	for i := range numBot {
 		token := strconv.Itoa(i)
 		err := u.AddWebhook(&gotgbot.Bot{
 			Token:     token,
@@ -636,4 +632,47 @@ func benchmarkUpdaterWithNBots(b *testing.B, numBot int) {
 
 	wg.Wait()
 	d.Stop()
+}
+
+func freeLocalAddr(t *testing.T) string {
+	t.Helper()
+
+	var lc net.ListenConfig
+	ln, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("failed to find a free port: %v", err)
+	}
+	addr := ln.Addr().String()
+	if err := ln.Close(); err != nil {
+		t.Fatalf("failed to release port: %v", err)
+	}
+	return addr
+}
+
+func TestUpdaterStartServerTwiceDoesNotLeakListener(t *testing.T) {
+	d := ext.NewDispatcher(&ext.DispatcherOpts{})
+	u := ext.NewUpdater(d, nil)
+
+	if err := u.StartServer(ext.WebhookOpts{ListenAddr: freeLocalAddr(t)}); err != nil {
+		t.Fatalf("failed to start first server: %v", err)
+	}
+	defer func() {
+		if err := u.Stop(); err != nil {
+			t.Errorf("failed to stop updater: %v", err)
+		}
+	}()
+
+	secondAddr := freeLocalAddr(t)
+	err := u.StartServer(ext.WebhookOpts{ListenAddr: secondAddr})
+	if !errors.Is(err, ext.ErrExpectedEmptyServer) {
+		t.Fatalf("expected ErrExpectedEmptyServer, got: %v", err)
+	}
+
+	// The rejected call must not leave its listener open.
+	var lc net.ListenConfig
+	ln, err := lc.Listen(t.Context(), "tcp", secondAddr)
+	if err != nil {
+		t.Fatalf("rejected StartServer call left %s bound: %v", secondAddr, err)
+	}
+	_ = ln.Close()
 }

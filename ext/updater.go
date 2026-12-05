@@ -104,7 +104,7 @@ func (u *Updater) StartPolling(b *gotgbot.Bot, opts *PollingOpts) error {
 	//  - needing to re-allocate new url.values structs.
 	//  - needing to convert the 'opt' values to strings.
 	//  - unnecessary unmarshalling of multiple full Update structs.
-	v := map[string]string{}
+	v := map[string]any{}
 	var reqOpts *gotgbot.RequestOpts
 
 	if opts != nil {
@@ -164,7 +164,7 @@ func (u *Updater) StartPolling(b *gotgbot.Bot, opts *PollingOpts) error {
 	return nil
 }
 
-func (u *Updater) pollingLoop(ctx context.Context, bData *botData, opts *gotgbot.RequestOpts, v map[string]string) {
+func (u *Updater) pollingLoop(ctx context.Context, bData *botData, opts *gotgbot.RequestOpts, v map[string]any) {
 	for {
 		// Check if updater loop has been terminated.
 		if bData.shouldStopUpdates() {
@@ -173,7 +173,7 @@ func (u *Updater) pollingLoop(ctx context.Context, bData *botData, opts *gotgbot
 
 		// Manually craft the getUpdate calls to improve memory management, reduce json parsing overheads, and
 		// unnecessary reallocation of url.Values in the polling loop.
-		r, err := bData.bot.RequestWithContext(ctx, "getUpdates", v, nil, opts)
+		r, err := bData.bot.RequestWithContext(ctx, "getUpdates", v, opts)
 		if err != nil {
 			if errors.Is(err, context.Canceled) {
 				// context cancelled; means the bot was stopped gracefully through Updater.StopBot
@@ -336,7 +336,7 @@ func (u *Updater) SetAllBotWebhooks(domain string, opts *gotgbot.SetWebhookOpts)
 		_, err := data.bot.SetWebhook(strings.Join([]string{strings.TrimSuffix(domain, "/"), data.urlPath}, "/"), opts)
 		if err != nil {
 			// Extract the botID, so we don't intentionally log the token
-			botId := strings.Split(data.bot.Token, ":")[0]
+			botId, _, _ := strings.Cut(data.bot.Token, ":")
 			return fmt.Errorf("failed to set webhook for %s: %w", botId, err)
 		}
 	}
@@ -363,15 +363,16 @@ func (u *Updater) StartServer(opts WebhookOpts) error {
 		return ErrMissingCertOrKeyFile
 	}
 
+	// Check this before listening, so a rejected call doesn't leave a listener open.
+	if u.webhookServer != nil {
+		return ErrExpectedEmptyServer
+	}
+
 	var lc net.ListenConfig
 	// TODO: Expose Listen context
 	ln, err := lc.Listen(context.Background(), opts.GetListenNet(), opts.ListenAddr)
 	if err != nil {
-		return fmt.Errorf("failed to listen on %s:%s: %w", opts.ListenNet, opts.ListenAddr, err)
-	}
-
-	if u.webhookServer != nil {
-		return ErrExpectedEmptyServer
+		return fmt.Errorf("failed to listen on %s:%s: %w", opts.GetListenNet(), opts.ListenAddr, err)
 	}
 
 	u.webhookServer = &http.Server{

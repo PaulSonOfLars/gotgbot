@@ -9,19 +9,12 @@ import (
 	"strings"
 )
 
-func contains(s string, ss []string) bool {
-	for _, str := range ss {
-		if s == str {
-			return true
-		}
-	}
-	return false
-}
+const internalTypeRef = "GOTGBOT INTERNAL"
 
 func snakeToTitle(s string) string {
 	bd := strings.Builder{}
 
-	for _, split := range strings.Split(s, "_") {
+	for split := range strings.SplitSeq(s, "_") {
 		bd.WriteString(strings.Title(split))
 	}
 
@@ -57,11 +50,20 @@ var tgToGoTypeMap = map[string]string{
 	tgTypeString:  "string",
 }
 
+func isCoreTGType(t string) bool {
+	return t == tgTypeString || t == tgTypeBoolean || t == tgTypeInteger || t == tgTypeFloat
+}
+
+func isRichTextType(t string) bool {
+	return t == tgTypeRichText || t == tgTypeRichBlock ||
+		strings.HasPrefix(t, tgTypeRichText) || strings.HasPrefix(t, tgTypeRichBlock)
+}
+
 func toGoType(s string) string {
 	pref := ""
 	for isTgArray(s) {
 		pref += "[]"
-		s = strings.TrimPrefix(s, "Array of ")
+		_, s = typeOfTgArray(s)
 	}
 
 	if t, ok := tgToGoTypeMap[s]; ok {
@@ -71,26 +73,37 @@ func toGoType(s string) string {
 }
 
 func stripPointersAndArrays(retType string) string {
-	for isPointer(retType) {
+	// Note: Not using isPointer() or isArray() here, since those also match types without a prefix to trim (eg
+	// InputFile, RichTextArray), which would loop forever.
+	for strings.HasPrefix(retType, "*") {
 		retType = strings.TrimPrefix(retType, "*")
 	}
 
-	for isArray(retType) {
+	for strings.HasPrefix(retType, "[]") {
 		retType = strings.TrimPrefix(retType, "[]")
 	}
 	return retType
 }
 
+const tgArrayOfPrefix = "Array of "
+
 func isTgArray(s string) bool {
-	return strings.HasPrefix(s, "Array of ")
+	return strings.HasPrefix(s, tgArrayOfPrefix)
+}
+
+func typeOfTgArray(s string) (bool, string) {
+	return isTgArray(s), strings.TrimPrefix(s, tgArrayOfPrefix)
 }
 
 func isPointer(s string) bool {
-	return strings.HasPrefix(s, "*")
+	return strings.HasPrefix(s, "*") ||
+		s == tgTypeInputFile || s == typeInputFileOrString || s == typeInputString ||
+		s == tgTypeInputMedia || s == tgTypeInputPaidMedia ||
+		s == typeReplyMarkup
 }
 
 func isArray(s string) bool {
-	return strings.HasPrefix(s, "[]")
+	return strings.HasPrefix(s, "[]") || s == "RichTextArray"
 }
 
 func getDefaultTypeVal(d APIDescription, s string) string {
@@ -108,12 +121,12 @@ func getDefaultTypeVal(d APIDescription, s string) string {
 	case "string":
 		return "\"\""
 	default:
-		if _, ok := d.Types[s]; ok {
+		if t, ok := d.Types[s]; ok && len(t.Subtypes) > 0 {
 			return "nil"
 		}
 
-		// this isnt great
-		return s
+		// this isn't great
+		return s + "{}"
 	}
 }
 
@@ -125,34 +138,15 @@ func getDefaultReturnVals(d APIDescription, types []string) []string {
 	return retVals
 }
 
-// goTypeStringer provides us with the fmt strings that allow us to convert basic types into strings.
-// For example, we define how to handle ints, bools, and strings.
-// More complicated types should be handled separately.
-func goTypeStringer(t string) string {
-	switch t {
-	case "int64":
-		return "strconv.FormatInt(%s, 10)"
-	case "*int64":
-		return "strconv.FormatInt(*%s, 10)"
-	case "float64":
-		return "strconv.FormatFloat(%s, 'f', -1, 64)"
-	case "bool":
-		return "strconv.FormatBool(%s)"
-	case "*bool":
-		return "strconv.FormatBool(*%s)"
-	case "string":
-		return "%s"
-	case "*string":
-		return "*%s"
-	default:
-		return ""
-	}
-}
-
 // getAllFields merges all the fields from list of types.
 func getAllFields(d APIDescription, types []TypeDescription, parentType string) ([]Field, error) {
 	if len(types) == 0 {
 		return nil, nil
+	}
+
+	constantType, err := d.Types[parentType].getConstantFieldFromParent(d)
+	if err != nil {
+		return nil, fmt.Errorf("error getting field %s: %w", parentType, err)
 	}
 
 	var fieldNames []string            // Ordered, unique list of names for all fields across all types
@@ -160,18 +154,22 @@ func getAllFields(d APIDescription, types []TypeDescription, parentType string) 
 	fields := map[string]Field{}       // Map of fieldnames -> fields to use (using correct pointers)
 
 	for _, t := range types {
+		shortName, err := t.getTypeNameFromParent(constantType.Name)
+		if err != nil {
+			return nil, fmt.Errorf("error getting shortname %s: %w", t.Name, err)
+		}
+
 		for _, f := range t.Fields {
-			typeName := t.getTypeNameFromParent(parentType)
-			presentIn[f.Name] = append(presentIn[f.Name], typeName)
+			presentIn[f.Name] = append(presentIn[f.Name], shortName)
 
 			// Some fields need to be cleaned up to be agnostic across all fields.
 			// eg: 	The BotCommandScopeDefault has a "Type" field saying 'Scope type, must be default'
 			// This is clearly only valid for the "default" scope; not the others - hence, clean it.
-			for _, replace := range []string{
-				fmt.Sprintf(", must be %s", typeName),
-				fmt.Sprintf(", always \"%s\"", typeName),
+			for _, replace := range []*regexp.Regexp{
+				typeAlwaysMatcher, // always "x"
+				typeMustBeMatcher, // must be x
 			} {
-				f.Description = strings.Replace(f.Description, replace, "", 1)
+				f.Description = replace.ReplaceAllString(f.Description, "")
 			}
 
 			// If this is the first time a field is found, add it to the list of field names
@@ -265,14 +263,6 @@ func getCommonFields(types []TypeDescription) []Field {
 	return fields
 }
 
-// getFieldNames turns a list of fields into a list of the field's names, as described.
-func getFieldNames(fs []Field) (out []string) {
-	for _, t := range fs {
-		out = append(out, t.Name)
-	}
-	return out
-}
-
 // getReplyMarkupTypes gets all the different types which are used in "reply_markup" fields.
 func getReplyMarkupTypes(d APIDescription) []TypeDescription {
 	typesMap := map[string]struct{}{}
@@ -308,10 +298,21 @@ func getTypeByName(d APIDescription, typeName string) (TypeDescription, error) {
 	return t, nil
 }
 
-func getTypesByName(d APIDescription, typeNames []string) ([]TypeDescription, error) {
+func getTypesByName(d APIDescription, parentType string, typeNames []string) ([]TypeDescription, error) {
 	var types []TypeDescription
 
 	for _, typeName := range typeNames {
+		if isCoreTGType(typeName) {
+			newTypeName := parentType + typeName
+			d.Types[newTypeName] = newTypeDescription(newTypeName, typeName, parentType)
+			typeName = newTypeName
+
+		} else if isTgArray(typeName) {
+			newTypeName := parentType + "Array"
+			d.Types[newTypeName] = newTypeDescription(newTypeName, typeName, parentType)
+			typeName = newTypeName
+		}
+
 		t, err := getTypeByName(d, typeName)
 		if err != nil {
 			return nil, err
@@ -320,6 +321,20 @@ func getTypesByName(d APIDescription, typeNames []string) ([]TypeDescription, er
 	}
 
 	return types, nil
+}
+
+func newTypeDescription(newTypeName string, typeName string, parentType string) TypeDescription {
+	return TypeDescription{
+		Name: newTypeName,
+		Fields: []Field{{
+			Name:        "type",
+			Types:       []string{tgTypeString},
+			Required:    true,
+			Description: fmt.Sprintf("Type of the %s, always \"%s\"", parentType, strings.ToLower(typeName)),
+		}},
+		Href:      internalTypeRef,
+		SubtypeOf: unique(typeName, parentType),
+	}
 }
 
 // extractQuotedValues is a very basic quote extraction method. It only works on normal double quotes ("), it does not
@@ -358,7 +373,7 @@ func checkAllChildrenFieldTypes(d APIDescription, parentType string, subtypes []
 }
 
 func childFieldTypesMatch(d APIDescription, parentType string, fields []Field) bool {
-	subTypes, err := getTypesByName(d, d.Types[parentType].Subtypes)
+	subTypes, err := getTypesByName(d, parentType, d.Types[parentType].Subtypes)
 	if err != nil {
 		return false
 	}
@@ -377,4 +392,16 @@ func childFieldTypesMatch(d APIDescription, parentType string, fields []Field) b
 	}
 
 	return true
+}
+
+func unique(ss ...string) []string {
+	seen := make(map[string]struct{})
+	unique := make([]string, 0, len(ss))
+	for _, s := range ss {
+		if _, ok := seen[s]; !ok {
+			seen[s] = struct{}{}
+			unique = append(unique, s)
+		}
+	}
+	return unique
 }

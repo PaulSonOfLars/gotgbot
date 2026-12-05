@@ -1,10 +1,12 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"go/format"
 	"os"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -28,6 +30,10 @@ func (td TypeDescription) receiverName() string {
 	return receiver(td.Name)
 }
 
+func (td TypeDescription) pluralisedName() string {
+	return td.Name + "s"
+}
+
 func receiver(n string) string {
 	var rs []rune
 	for _, r := range n {
@@ -39,13 +45,32 @@ func receiver(n string) string {
 	return strings.ToLower(string(rs))
 }
 
-func (td TypeDescription) sentByAPI(d APIDescription) bool {
+func (td TypeDescription) sentAsArray(d APIDescription) bool {
+	for _, v := range d.Methods {
+		for _, f := range v.Fields {
+			t, err := f.getPreferredType(d)
+			if err != nil {
+				return false
+			}
+			s, ok := strings.CutPrefix(t, "[]")
+			if !ok {
+				continue
+			}
+			if s == toGoType(td.Name) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (td TypeDescription) receivedFromAPI(d APIDescription) bool {
 	checked := map[string]bool{}
 
 	for _, m := range d.Methods {
 		for _, r := range m.Returns {
-			if isTgArray(r) {
-				r = strings.TrimPrefix(r, "Array of ")
+			for isTgArray(r) {
+				_, r = typeOfTgArray(r)
 			}
 
 			if r == td.Name {
@@ -69,8 +94,8 @@ func (td TypeDescription) sentByAPI(d APIDescription) bool {
 func (td TypeDescription) usesChildType(d APIDescription, typeName string, skip []string) bool {
 	for _, f := range td.Fields {
 		for _, t := range f.Types {
-			if isTgArray(t) {
-				t = strings.TrimPrefix(t, "Array of ")
+			for isTgArray(t) {
+				_, t = typeOfTgArray(t)
 			}
 
 			if td.isChildType(d, t, typeName, skip) {
@@ -92,7 +117,7 @@ func (td TypeDescription) isChildType(d APIDescription, t string, typeName strin
 		return true
 	}
 
-	if contains(t, skip) {
+	if slices.Contains(skip, t) {
 		return false
 	}
 
@@ -104,54 +129,80 @@ func (td TypeDescription) isChildType(d APIDescription, t string, typeName strin
 	return false
 }
 
-func (td TypeDescription) getTypeNameFromParent(parentType string) string {
-	// Telegram inconsistencies
-	if td.Name == "ChatMemberOwner" {
-		return "creator"
-	} else if td.Name == "ChatMemberBanned" {
-		return "kicked"
+var typeMustBeMatcher = regexp.MustCompile(`, must be (\S+)$`)
+var typeAlwaysMatcher = regexp.MustCompile(`, always "(.+)"$`)
+
+func (td TypeDescription) getTypeNameFromParent(typeField string) (string, error) {
+	if td.Name == "" {
+		return "", fmt.Errorf("called on invalid type '%s'", td.Name)
 	}
 
-	typeName := strings.TrimPrefix(td.Name, parentType)
-	typeName = strings.TrimPrefix(typeName, "Cached") // some of them are "Cached"
-	typeName = strings.TrimSuffix(typeName, "Field")  // some of them are "Field"
-	return titleToSnake(typeName)
+	for _, f := range td.Fields {
+		if f.Name != typeField {
+			continue
+		}
+
+		m := typeAlwaysMatcher.FindStringSubmatch(f.Description)
+		if len(m) > 0 {
+			return m[1], nil
+		}
+
+		m = typeMustBeMatcher.FindStringSubmatch(f.Description)
+		if len(m) > 0 {
+			return m[1], nil
+		}
+		return "", errors.New("unable to determine type name")
+	}
+
+	if td.Href == internalTypeRef {
+		return td.SubtypeOf[0], nil
+	}
+	return "", errors.New("unable to determine type field")
 }
 
-func (td TypeDescription) getConstantFieldFromParent(d APIDescription) (string, error) {
+func (td TypeDescription) getConstantFieldFromParent(d APIDescription) (*Field, error) {
 	if len(td.Subtypes) == 0 {
-		return "", fmt.Errorf("expected %s to be a parent", td.Name)
+		return nil, fmt.Errorf("expected %s to be a parent", td.Name)
 	}
 
-	subTypes, err := getTypesByName(d, td.Subtypes)
+	subTypes, err := getTypesByName(d, td.Name, td.Subtypes)
 	if err != nil {
-		return "", fmt.Errorf("failed to get parent type %s: %w", td.Name, err)
+		return nil, fmt.Errorf("failed to get parent type %s: %w", td.Name, err)
 	}
 
 	common := getCommonFields(subTypes)
 	if len(common) == 0 {
-		return "", fmt.Errorf("no common fields for parenttype %s", td.Name)
+		return nil, fmt.Errorf("no common fields for parenttype %s", td.Name)
 	}
 
 	return getConstantFieldFromCommons(d, common)
 }
 
-func getConstantFieldFromCommons(d APIDescription, common []Field) (string, error) {
+func getConstantFieldFromCommons(d APIDescription, common []Field) (*Field, error) {
 	for _, v := range common {
 		s, err := v.getPreferredType(d)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		// These may be better as hand-picked fields by name (type/status/source) rather than type
 		if s == "string" {
-			return v.Name, nil
+			return &v, nil
 		}
 	}
-	return "", nil
+	return nil, nil
 }
 
 func (m MethodDescription) docs() string {
 	return docs(strings.Title(m.Name), m.Href, m.Description)
+}
+
+func (m MethodDescription) hasField(f string) bool {
+	for _, ff := range m.Fields {
+		if ff.Name == f {
+			return true
+		}
+	}
+	return false
 }
 
 func (td TypeDescription) docs() string {
@@ -190,6 +241,53 @@ type Field struct {
 	Description string   `json:"description"`
 }
 
+func (f *Field) ConstantName(parentName string, shortName string) string {
+	return ConstantName(parentName, f.Name, shortName)
+}
+
+func ConstantName(parentName string, fieldName string, shortName string) string {
+	return snakeToTitle(parentName) + snakeToTitle(fieldName) + snakeToTitle(shortName)
+}
+
+// Default matcher for cases where:
+// - we have true/false, floats, or numbers.
+// - at the end of a sentence, line, or followed by a comma.
+var defaultsMatcher = regexp.MustCompile(`(?i)defaults to (true|false|\d+.\d+|\d+)(?:\.|,|$)`)
+
+func (f Field) requiresExplicitDefault(d APIDescription, goType string) bool {
+	desc := strings.ToLower(f.Description)
+	if !strings.Contains(desc, "defaults to") {
+		return false
+	}
+
+	if strings.Contains(desc, "defaults to the value of") {
+		// Needs special handling.
+		return true
+	}
+
+	if goType == "string" {
+		// empty strings handled as defaults
+		return false
+	}
+
+	expectedDefault := getDefaultTypeVal(d, goType)
+	ms := defaultsMatcher.FindStringSubmatch(f.Description)
+	if len(ms) == 0 {
+		return expectedDefault != "nil"
+	}
+
+	if strings.ToLower(ms[1]) == expectedDefault {
+		return false
+	}
+
+	if goType == "int64" && strings.Contains(f.Description, "1-") {
+		// 1-X means that the go default of 0 will get ignored by the server. Can ignore.
+		return false
+	}
+
+	return true
+}
+
 var usernameDocsMatcher = regexp.MustCompile(` +(or username.*)?\(.+ @[a-z]+\)`)
 
 func (f Field) GetDescription() string {
@@ -202,10 +300,10 @@ func (f Field) GetDescription() string {
 func (f Field) isConstantField(d APIDescription, tgType TypeDescription) bool {
 	for _, parent := range tgType.SubtypeOf {
 		constantField, err := d.Types[parent].getConstantFieldFromParent(d)
-		if err != nil || constantField == "" {
+		if err != nil || constantField == nil {
 			continue
 		}
-		if constantField == f.Name {
+		if constantField.Name == f.Name {
 			return true
 		}
 	}
@@ -225,14 +323,21 @@ const (
 	tgTypeInputFile      = "InputFile"
 	tgTypeInputMedia     = "InputMedia"
 	tgTypeInputPaidMedia = "InputPaidMedia"
+	tgTypeRichText       = "RichText"
+	tgTypeRichBlock      = "RichBlock"
 
 	// Custom types for this lib.
 	typeReplyMarkup       = "ReplyMarkup"
 	typeInputFileOrString = "InputFileOrString"
 	typeInputString       = "InputString"
+	typeSuffixMedia       = "Media"
 )
 
 func generate(d APIDescription) error {
+	// Bot API 10.4 marks chat ids as optional.
+	// I disagree; they're required for most cases, EXCEPT ephemeral callbacks.
+	d = enforceChatIDs(d)
+
 	// TODO: Use golang templates instead of string builders
 	if err := generateTypes(d); err != nil {
 		return fmt.Errorf("failed to generate types: %w", err)
@@ -251,6 +356,24 @@ func generate(d APIDescription) error {
 	}
 
 	return nil
+}
+
+func enforceChatIDs(d APIDescription) APIDescription {
+	for _, m := range orderedMethods(d) {
+		if !strings.HasPrefix(m, "send") || m == "sendGift" {
+			// only apply chatId edits to sendX methods
+			continue
+		}
+
+		for idx, f := range d.Methods[m].Fields {
+			if f.Name == "chat_id" && !f.Required {
+				// enforce requirement
+				d.Methods[m].Fields[idx].Required = true
+			}
+		}
+	}
+
+	return d
 }
 
 func writeGenToFile(file strings.Builder, filename string) error {
@@ -320,6 +443,20 @@ func isTgStructType(d APIDescription, goType string) bool {
 	return len(t.Fields) != 0 && len(t.Subtypes) == 0
 }
 
+func (m MethodDescription) getPreferredFieldType(d APIDescription, f Field) (string, error) {
+	desc := strings.Join(m.Description, "\n")
+
+	fieldType, err := f.getPreferredType(d)
+	if err != nil {
+		return "", fmt.Errorf("failed to get preferred type: %w", err)
+	}
+
+	if !strings.HasPrefix(fieldType, "*") && strings.Contains(desc, "Settings that aren't specified remain unchanged.") {
+		return "*" + fieldType, nil
+	}
+	return fieldType, nil
+}
+
 func (f Field) getPreferredType(d APIDescription) (string, error) {
 	if f.Name == "media" {
 		if len(f.Types) == 1 && f.Types[0] == "String" {
@@ -329,12 +466,14 @@ func (f Field) getPreferredType(d APIDescription) (string, error) {
 		mediaType := tgTypeInputMedia
 		// TODO: check against API description type
 		for _, t := range f.Types {
-			arrayType = arrayType || isTgArray(t)
+			arrayType, t = typeOfTgArray(t)
 
-			if strings.Contains(t, tgTypeInputMedia) {
+			if strings.HasPrefix(t, tgTypeInputMedia) {
 				mediaType = tgTypeInputMedia
-			} else if strings.Contains(t, tgTypeInputPaidMedia) {
+			} else if strings.HasPrefix(t, tgTypeInputPaidMedia) {
 				mediaType = tgTypeInputPaidMedia
+			} else if strings.HasSuffix(t, typeSuffixMedia) {
+				mediaType = t
 			} else {
 				return "", fmt.Errorf("mediatype %s is not of kind InputMedia/InputPaidMedia for field %s", t, f.Name)
 			}
@@ -374,7 +513,16 @@ func (f Field) getPreferredType(d APIDescription) (string, error) {
 	}
 
 	if len(f.Types) == 1 {
+		if ok, fTypeName := typeOfTgArray(f.Types[0]); ok && isRichTextType(fTypeName) {
+			newTypeName := fTypeName + "Array"
+			d.Types[newTypeName] = newTypeDescription(newTypeName, fTypeName, fTypeName)
+			return newTypeName, nil
+		}
+
 		goType := toGoType(f.Types[0])
+		if goType == "int64" && strings.Contains(f.Description, "Signed 32-bit") {
+			goType = "int32"
+		}
 
 		// Optional TG types should be pointers, unless they're already an interface type.
 		if !f.Required && isTgType(d, f.Types[0]) && !isArray(goType) && goType != tgTypeInputFile {
@@ -400,6 +548,9 @@ func (f Field) getPreferredType(d APIDescription) (string, error) {
 			if f.Name == "text" && strings.Contains(f.Description, "nothing will be shown") {
 				return goType, nil
 			}
+			return "*" + goType, nil
+
+		} else if f.requiresExplicitDefault(d, goType) {
 			return "*" + goType, nil
 		}
 

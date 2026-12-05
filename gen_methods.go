@@ -6,8 +6,6 @@ package gotgbot
 import (
 	"context"
 	"encoding/json"
-	"fmt"
-	"strconv"
 )
 
 // AddStickerToSetOpts is the set of optional fields for Bot.AddStickerToSet and Bot.AddStickerToSetWithContext.
@@ -29,22 +27,17 @@ func (bot *Bot) AddStickerToSet(userId int64, name string, sticker InputSticker,
 
 // AddStickerToSetWithContext is the same as Bot.AddStickerToSet, but with a context.Context parameter
 func (bot *Bot) AddStickerToSetWithContext(ctx context.Context, userId int64, name string, sticker InputSticker, opts *AddStickerToSetOpts) (bool, error) {
-	v := map[string]string{}
-	data := map[string]FileReader{}
-	v["user_id"] = strconv.FormatInt(userId, 10)
+	v := map[string]any{}
+	v["user_id"] = userId
 	v["name"] = name
-	inputBs, err := sticker.InputParams("sticker", data)
-	if err != nil {
-		return false, fmt.Errorf("failed to marshal field sticker: %w", err)
-	}
-	v["sticker"] = string(inputBs)
+	v["sticker"] = sticker
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "addStickerToSet", v, data, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "addStickerToSet", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -55,13 +48,13 @@ func (bot *Bot) AddStickerToSetWithContext(ctx context.Context, userId int64, na
 
 // AnswerCallbackQueryOpts is the set of optional fields for Bot.AnswerCallbackQuery and Bot.AnswerCallbackQueryWithContext.
 type AnswerCallbackQueryOpts struct {
-	// Text of the notification. If not specified, nothing will be shown to the user, 0-200 characters
+	// Text of the notification. If not specified, nothing will be shown to the user, 0-200 characters.
 	Text string
-	// If True, an alert will be shown by the client instead of a notification at the top of the chat screen. Defaults to false.
+	// If True, an alert will be shown by the client instead of a notification at the top of the chat screen. Defaults to False.
 	ShowAlert bool
 	// URL that will be opened by the user's client. If you have created a Game and accepted the conditions via @BotFather, specify the URL that opens your game - note that this will only work if the query comes from a callback_game button. Otherwise, you may use links like t.me/your_bot?start=XXXX that open your bot with a parameter.
 	Url string
-	// The maximum amount of time in seconds that the result of the callback query may be cached client-side. Telegram apps will support caching starting in version 3.14. Defaults to 0.
+	// The maximum amount of time in seconds that the result of the callback query may be cached client-side. Defaults to 0.
 	CacheTime int64
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -69,7 +62,7 @@ type AnswerCallbackQueryOpts struct {
 
 // AnswerCallbackQuery (https://core.telegram.org/bots/api#answercallbackquery)
 //
-// Use this method to send answers to callback queries sent from inline keyboards. The answer will be displayed to the user as a notification at the top of the chat screen or as an alert. On success, True is returned.
+// Use this method to send answers to callback queries sent from inline keyboards or rich messages. The answer will be displayed to the user as a notification at the top of the chat screen or as an alert. On success, True is returned.
 //   - callbackQueryId (type string): Unique identifier for the query to be answered
 //   - opts (type AnswerCallbackQueryOpts): All optional parameters.
 func (bot *Bot) AnswerCallbackQuery(callbackQueryId string, opts *AnswerCallbackQueryOpts) (bool, error) {
@@ -78,15 +71,13 @@ func (bot *Bot) AnswerCallbackQuery(callbackQueryId string, opts *AnswerCallback
 
 // AnswerCallbackQueryWithContext is the same as Bot.AnswerCallbackQuery, but with a context.Context parameter
 func (bot *Bot) AnswerCallbackQueryWithContext(ctx context.Context, callbackQueryId string, opts *AnswerCallbackQueryOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["callback_query_id"] = callbackQueryId
 	if opts != nil {
-		v["text"] = opts.Text
-		v["show_alert"] = strconv.FormatBool(opts.ShowAlert)
-		v["url"] = opts.Url
-		if opts.CacheTime != 0 {
-			v["cache_time"] = strconv.FormatInt(opts.CacheTime, 10)
-		}
+		addIfValueNotZero(v, "text", opts.Text, opts.Text == "")
+		addIfValueNotZero(v, "show_alert", opts.ShowAlert, opts.ShowAlert == false)
+		addIfValueNotZero(v, "url", opts.Url, opts.Url == "")
+		addIfValueNotZero(v, "cache_time", opts.CacheTime, opts.CacheTime == 0)
 	}
 
 	var reqOpts *RequestOpts
@@ -94,7 +85,7 @@ func (bot *Bot) AnswerCallbackQueryWithContext(ctx context.Context, callbackQuer
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "answerCallbackQuery", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "answerCallbackQuery", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -103,10 +94,82 @@ func (bot *Bot) AnswerCallbackQueryWithContext(ctx context.Context, callbackQuer
 	return b, json.Unmarshal(r, &b)
 }
 
+// AnswerChatJoinRequestQueryOpts is the set of optional fields for Bot.AnswerChatJoinRequestQuery and Bot.AnswerChatJoinRequestQueryWithContext.
+type AnswerChatJoinRequestQueryOpts struct {
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// AnswerChatJoinRequestQuery (https://core.telegram.org/bots/api#answerchatjoinrequestquery)
+//
+// Use this method to process a received chat join request query. Returns True on success.
+//   - chatJoinRequestQueryId (type string): Unique identifier of the join request query
+//   - result (type string): Result of the query. Must be either "approve" to allow the user to join the chat, "decline" to disallow the user to join the chat, or "queue" to leave the decision to other administrators.
+//   - opts (type AnswerChatJoinRequestQueryOpts): All optional parameters.
+func (bot *Bot) AnswerChatJoinRequestQuery(chatJoinRequestQueryId string, result string, opts *AnswerChatJoinRequestQueryOpts) (bool, error) {
+	return bot.AnswerChatJoinRequestQueryWithContext(context.Background(), chatJoinRequestQueryId, result, opts)
+}
+
+// AnswerChatJoinRequestQueryWithContext is the same as Bot.AnswerChatJoinRequestQuery, but with a context.Context parameter
+func (bot *Bot) AnswerChatJoinRequestQueryWithContext(ctx context.Context, chatJoinRequestQueryId string, result string, opts *AnswerChatJoinRequestQueryOpts) (bool, error) {
+	v := map[string]any{}
+	v["chat_join_request_query_id"] = chatJoinRequestQueryId
+	v["result"] = result
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "answerChatJoinRequestQuery", v, reqOpts)
+	if err != nil {
+		return false, err
+	}
+
+	var b bool
+	return b, json.Unmarshal(r, &b)
+}
+
+// AnswerGuestQueryOpts is the set of optional fields for Bot.AnswerGuestQuery and Bot.AnswerGuestQueryWithContext.
+type AnswerGuestQueryOpts struct {
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// AnswerGuestQuery (https://core.telegram.org/bots/api#answerguestquery)
+//
+// Use this method to reply to a received guest message. On success, a SentGuestMessage object is returned.
+//   - guestQueryId (type string): Unique identifier for the query to be answered
+//   - result (type InlineQueryResult): A JSON-serialized object describing the message to be sent
+//   - opts (type AnswerGuestQueryOpts): All optional parameters.
+func (bot *Bot) AnswerGuestQuery(guestQueryId string, result InlineQueryResult, opts *AnswerGuestQueryOpts) (*SentGuestMessage, error) {
+	return bot.AnswerGuestQueryWithContext(context.Background(), guestQueryId, result, opts)
+}
+
+// AnswerGuestQueryWithContext is the same as Bot.AnswerGuestQuery, but with a context.Context parameter
+func (bot *Bot) AnswerGuestQueryWithContext(ctx context.Context, guestQueryId string, result InlineQueryResult, opts *AnswerGuestQueryOpts) (*SentGuestMessage, error) {
+	v := map[string]any{}
+	v["guest_query_id"] = guestQueryId
+	v["result"] = result
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "answerGuestQuery", v, reqOpts)
+	if err != nil {
+		return nil, err
+	}
+
+	var s *SentGuestMessage
+	return s, json.Unmarshal(r, &s)
+}
+
 // AnswerInlineQueryOpts is the set of optional fields for Bot.AnswerInlineQuery and Bot.AnswerInlineQueryWithContext.
 type AnswerInlineQueryOpts struct {
 	// The maximum amount of time in seconds that the result of the inline query may be cached on the server. Defaults to 300.
-	CacheTime int64
+	CacheTime *int64
 	// Pass True if results may be cached on the server side only for the user that sent the query. By default, results may be returned to any user who sends the same query.
 	IsPersonal bool
 	// Pass the offset that a client should send in the next query with the same text to receive more results. Pass an empty string if there are no more results or if you don't support pagination. Offset length can't exceed 64 bytes.
@@ -122,36 +185,22 @@ type AnswerInlineQueryOpts struct {
 // Use this method to send answers to an inline query. On success, True is returned.
 // No more than 50 results per query are allowed.
 //   - inlineQueryId (type string): Unique identifier for the answered query
-//   - results (type []InlineQueryResult): A JSON-serialized array of results for the inline query
+//   - results (type []InlineQueryResult): A JSON-serialized Array of results for the inline query
 //   - opts (type AnswerInlineQueryOpts): All optional parameters.
-func (bot *Bot) AnswerInlineQuery(inlineQueryId string, results []InlineQueryResult, opts *AnswerInlineQueryOpts) (bool, error) {
+func (bot *Bot) AnswerInlineQuery(inlineQueryId string, results InlineQueryResults, opts *AnswerInlineQueryOpts) (bool, error) {
 	return bot.AnswerInlineQueryWithContext(context.Background(), inlineQueryId, results, opts)
 }
 
 // AnswerInlineQueryWithContext is the same as Bot.AnswerInlineQuery, but with a context.Context parameter
-func (bot *Bot) AnswerInlineQueryWithContext(ctx context.Context, inlineQueryId string, results []InlineQueryResult, opts *AnswerInlineQueryOpts) (bool, error) {
-	v := map[string]string{}
+func (bot *Bot) AnswerInlineQueryWithContext(ctx context.Context, inlineQueryId string, results InlineQueryResults, opts *AnswerInlineQueryOpts) (bool, error) {
+	v := map[string]any{}
 	v["inline_query_id"] = inlineQueryId
-	if results != nil {
-		bs, err := json.Marshal(results)
-		if err != nil {
-			return false, fmt.Errorf("failed to marshal field results: %w", err)
-		}
-		v["results"] = string(bs)
-	}
+	v["results"] = results
 	if opts != nil {
-		if opts.CacheTime != 0 {
-			v["cache_time"] = strconv.FormatInt(opts.CacheTime, 10)
-		}
-		v["is_personal"] = strconv.FormatBool(opts.IsPersonal)
-		v["next_offset"] = opts.NextOffset
-		if opts.Button != nil {
-			bs, err := json.Marshal(opts.Button)
-			if err != nil {
-				return false, fmt.Errorf("failed to marshal field button: %w", err)
-			}
-			v["button"] = string(bs)
-		}
+		addIfValueNotZero(v, "cache_time", opts.CacheTime, opts.CacheTime == nil)
+		addIfValueNotZero(v, "is_personal", opts.IsPersonal, opts.IsPersonal == false)
+		addIfValueNotZero(v, "next_offset", opts.NextOffset, opts.NextOffset == "")
+		addIfValueNotZero(v, "button", opts.Button, opts.Button == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -159,7 +208,7 @@ func (bot *Bot) AnswerInlineQueryWithContext(ctx context.Context, inlineQueryId 
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "answerInlineQuery", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "answerInlineQuery", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -188,11 +237,11 @@ func (bot *Bot) AnswerPreCheckoutQuery(preCheckoutQueryId string, ok bool, opts 
 
 // AnswerPreCheckoutQueryWithContext is the same as Bot.AnswerPreCheckoutQuery, but with a context.Context parameter
 func (bot *Bot) AnswerPreCheckoutQueryWithContext(ctx context.Context, preCheckoutQueryId string, ok bool, opts *AnswerPreCheckoutQueryOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["pre_checkout_query_id"] = preCheckoutQueryId
-	v["ok"] = strconv.FormatBool(ok)
+	v["ok"] = ok
 	if opts != nil {
-		v["error_message"] = opts.ErrorMessage
+		addIfValueNotZero(v, "error_message", opts.ErrorMessage, opts.ErrorMessage == "")
 	}
 
 	var reqOpts *RequestOpts
@@ -200,7 +249,7 @@ func (bot *Bot) AnswerPreCheckoutQueryWithContext(ctx context.Context, preChecko
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "answerPreCheckoutQuery", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "answerPreCheckoutQuery", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -211,7 +260,7 @@ func (bot *Bot) AnswerPreCheckoutQueryWithContext(ctx context.Context, preChecko
 
 // AnswerShippingQueryOpts is the set of optional fields for Bot.AnswerShippingQuery and Bot.AnswerShippingQueryWithContext.
 type AnswerShippingQueryOpts struct {
-	// Required if ok is True. A JSON-serialized array of available shipping options.
+	// Required if ok is True. A JSON-serialized Array of available shipping options.
 	ShippingOptions []ShippingOption
 	// Required if ok is False. Error message in human readable form that explains why it is impossible to complete the order (e.g. "Sorry, delivery to your desired address is unavailable"). Telegram will display this message to the user.
 	ErrorMessage string
@@ -231,18 +280,12 @@ func (bot *Bot) AnswerShippingQuery(shippingQueryId string, ok bool, opts *Answe
 
 // AnswerShippingQueryWithContext is the same as Bot.AnswerShippingQuery, but with a context.Context parameter
 func (bot *Bot) AnswerShippingQueryWithContext(ctx context.Context, shippingQueryId string, ok bool, opts *AnswerShippingQueryOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["shipping_query_id"] = shippingQueryId
-	v["ok"] = strconv.FormatBool(ok)
+	v["ok"] = ok
 	if opts != nil {
-		if opts.ShippingOptions != nil {
-			bs, err := json.Marshal(opts.ShippingOptions)
-			if err != nil {
-				return false, fmt.Errorf("failed to marshal field shipping_options: %w", err)
-			}
-			v["shipping_options"] = string(bs)
-		}
-		v["error_message"] = opts.ErrorMessage
+		addIfValueNotZero(v, "shipping_options", opts.ShippingOptions, opts.ShippingOptions == nil)
+		addIfValueNotZero(v, "error_message", opts.ErrorMessage, opts.ErrorMessage == "")
 	}
 
 	var reqOpts *RequestOpts
@@ -250,7 +293,7 @@ func (bot *Bot) AnswerShippingQueryWithContext(ctx context.Context, shippingQuer
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "answerShippingQuery", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "answerShippingQuery", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -277,26 +320,61 @@ func (bot *Bot) AnswerWebAppQuery(webAppQueryId string, result InlineQueryResult
 
 // AnswerWebAppQueryWithContext is the same as Bot.AnswerWebAppQuery, but with a context.Context parameter
 func (bot *Bot) AnswerWebAppQueryWithContext(ctx context.Context, webAppQueryId string, result InlineQueryResult, opts *AnswerWebAppQueryOpts) (*SentWebAppMessage, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["web_app_query_id"] = webAppQueryId
-	bs, err := json.Marshal(result)
-	if err != nil {
-		return nil, fmt.Errorf("failed to marshal field result: %w", err)
-	}
-	v["result"] = string(bs)
+	v["result"] = result
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "answerWebAppQuery", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "answerWebAppQuery", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var s SentWebAppMessage
-	return &s, json.Unmarshal(r, &s)
+	var s *SentWebAppMessage
+	return s, json.Unmarshal(r, &s)
+}
+
+// AnswerWidgetQueryOpts is the set of optional fields for Bot.AnswerWidgetQuery and Bot.AnswerWidgetQueryWithContext.
+type AnswerWidgetQueryOpts struct {
+	// Data to be returned to the widget, 0-1024 bytes
+	Data string
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// AnswerWidgetQuery (https://core.telegram.org/bots/api#answerwidgetquery)
+//
+// Use this method to send an answer to a query from a widget. The query must be answered within 15 seconds. The answer is received only by the widget that sent the query and doesn't change data of the widget; use editMessageWidgetData or editSharedWidgetData to change it. On success, True is returned.
+//   - widgetQueryId (type string): Unique identifier for the query to be answered
+//   - opts (type AnswerWidgetQueryOpts): All optional parameters.
+func (bot *Bot) AnswerWidgetQuery(widgetQueryId string, opts *AnswerWidgetQueryOpts) (bool, error) {
+	return bot.AnswerWidgetQueryWithContext(context.Background(), widgetQueryId, opts)
+}
+
+// AnswerWidgetQueryWithContext is the same as Bot.AnswerWidgetQuery, but with a context.Context parameter
+func (bot *Bot) AnswerWidgetQueryWithContext(ctx context.Context, widgetQueryId string, opts *AnswerWidgetQueryOpts) (bool, error) {
+	v := map[string]any{}
+	v["widget_query_id"] = widgetQueryId
+	if opts != nil {
+		addIfValueNotZero(v, "data", opts.Data, opts.Data == "")
+	}
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "answerWidgetQuery", v, reqOpts)
+	if err != nil {
+		return false, err
+	}
+
+	var b bool
+	return b, json.Unmarshal(r, &b)
 }
 
 // ApproveChatJoinRequestOpts is the set of optional fields for Bot.ApproveChatJoinRequest and Bot.ApproveChatJoinRequestWithContext.
@@ -308,7 +386,7 @@ type ApproveChatJoinRequestOpts struct {
 // ApproveChatJoinRequest (https://core.telegram.org/bots/api#approvechatjoinrequest)
 //
 // Use this method to approve a chat join request. The bot must be an administrator in the chat for this to work and must have the can_invite_users administrator right. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target channel in the format @username
 //   - userId (type int64): Unique identifier of the target user
 //   - opts (type ApproveChatJoinRequestOpts): All optional parameters.
 func (bot *Bot) ApproveChatJoinRequest(chatId int64, userId int64, opts *ApproveChatJoinRequestOpts) (bool, error) {
@@ -317,16 +395,16 @@ func (bot *Bot) ApproveChatJoinRequest(chatId int64, userId int64, opts *Approve
 
 // ApproveChatJoinRequestWithContext is the same as Bot.ApproveChatJoinRequest, but with a context.Context parameter
 func (bot *Bot) ApproveChatJoinRequestWithContext(ctx context.Context, chatId int64, userId int64, opts *ApproveChatJoinRequestOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["user_id"] = strconv.FormatInt(userId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["user_id"] = userId
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "approveChatJoinRequest", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "approveChatJoinRequest", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -337,7 +415,7 @@ func (bot *Bot) ApproveChatJoinRequestWithContext(ctx context.Context, chatId in
 
 // ApproveSuggestedPostOpts is the set of optional fields for Bot.ApproveSuggestedPost and Bot.ApproveSuggestedPostWithContext.
 type ApproveSuggestedPostOpts struct {
-	// Point in time (Unix timestamp) when the post is expected to be published; omit if the date has already been specified when the suggested post was created. If specified, then the date must be not more than 2678400 seconds (30 days) in the future
+	// Point in time (Unix timestamp) when the post is expected to be published; omit if the date has already been specified when the suggested post was created. If specified, then the date must be not more than 2678400 seconds (30 days) in the future.
 	SendDate int64
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -355,13 +433,11 @@ func (bot *Bot) ApproveSuggestedPost(chatId int64, messageId int64, opts *Approv
 
 // ApproveSuggestedPostWithContext is the same as Bot.ApproveSuggestedPost, but with a context.Context parameter
 func (bot *Bot) ApproveSuggestedPostWithContext(ctx context.Context, chatId int64, messageId int64, opts *ApproveSuggestedPostOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["message_id"] = strconv.FormatInt(messageId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["message_id"] = messageId
 	if opts != nil {
-		if opts.SendDate != 0 {
-			v["send_date"] = strconv.FormatInt(opts.SendDate, 10)
-		}
+		addIfValueNotZero(v, "send_date", opts.SendDate, opts.SendDate == 0)
 	}
 
 	var reqOpts *RequestOpts
@@ -369,7 +445,7 @@ func (bot *Bot) ApproveSuggestedPostWithContext(ctx context.Context, chatId int6
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "approveSuggestedPost", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "approveSuggestedPost", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -391,7 +467,7 @@ type BanChatMemberOpts struct {
 // BanChatMember (https://core.telegram.org/bots/api#banchatmember)
 //
 // Use this method to ban a user in a group, a supergroup or a channel. In the case of supergroups and channels, the user will not be able to return to the chat on their own using invite links, etc., unless unbanned first. The bot must be an administrator in the chat for this to work and must have the appropriate administrator rights. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target group
+//   - chatId (type int64): Unique identifier for the target group or username of the target supergroup or channel in the format @username
 //   - userId (type int64): Unique identifier of the target user
 //   - opts (type BanChatMemberOpts): All optional parameters.
 func (bot *Bot) BanChatMember(chatId int64, userId int64, opts *BanChatMemberOpts) (bool, error) {
@@ -400,14 +476,12 @@ func (bot *Bot) BanChatMember(chatId int64, userId int64, opts *BanChatMemberOpt
 
 // BanChatMemberWithContext is the same as Bot.BanChatMember, but with a context.Context parameter
 func (bot *Bot) BanChatMemberWithContext(ctx context.Context, chatId int64, userId int64, opts *BanChatMemberOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["user_id"] = strconv.FormatInt(userId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["user_id"] = userId
 	if opts != nil {
-		if opts.UntilDate != 0 {
-			v["until_date"] = strconv.FormatInt(opts.UntilDate, 10)
-		}
-		v["revoke_messages"] = strconv.FormatBool(opts.RevokeMessages)
+		addIfValueNotZero(v, "until_date", opts.UntilDate, opts.UntilDate == 0)
+		addIfValueNotZero(v, "revoke_messages", opts.RevokeMessages, opts.RevokeMessages == false)
 	}
 
 	var reqOpts *RequestOpts
@@ -415,7 +489,7 @@ func (bot *Bot) BanChatMemberWithContext(ctx context.Context, chatId int64, user
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "banChatMember", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "banChatMember", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -433,7 +507,7 @@ type BanChatSenderChatOpts struct {
 // BanChatSenderChat (https://core.telegram.org/bots/api#banchatsenderchat)
 //
 // Use this method to ban a channel chat in a supergroup or a channel. Until the chat is unbanned, the owner of the banned chat won't be able to send messages on behalf of any of their channels. The bot must be an administrator in the supergroup or channel for this to work and must have the appropriate administrator rights. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target channel in the format @username
 //   - senderChatId (type int64): Unique identifier of the target sender chat
 //   - opts (type BanChatSenderChatOpts): All optional parameters.
 func (bot *Bot) BanChatSenderChat(chatId int64, senderChatId int64, opts *BanChatSenderChatOpts) (bool, error) {
@@ -442,16 +516,16 @@ func (bot *Bot) BanChatSenderChat(chatId int64, senderChatId int64, opts *BanCha
 
 // BanChatSenderChatWithContext is the same as Bot.BanChatSenderChat, but with a context.Context parameter
 func (bot *Bot) BanChatSenderChatWithContext(ctx context.Context, chatId int64, senderChatId int64, opts *BanChatSenderChatOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["sender_chat_id"] = strconv.FormatInt(senderChatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["sender_chat_id"] = senderChatId
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "banChatSenderChat", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "banChatSenderChat", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -476,14 +550,14 @@ func (bot *Bot) Close(opts *CloseOpts) (bool, error) {
 
 // CloseWithContext is the same as Bot.Close, but with a context.Context parameter
 func (bot *Bot) CloseWithContext(ctx context.Context, opts *CloseOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "close", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "close", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -501,7 +575,7 @@ type CloseForumTopicOpts struct {
 // CloseForumTopic (https://core.telegram.org/bots/api#closeforumtopic)
 //
 // Use this method to close an open topic in a forum supergroup chat. The bot must be an administrator in the chat for this to work and must have the can_manage_topics administrator rights, unless it is the creator of the topic. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
 //   - messageThreadId (type int64): Unique identifier for the target message thread of the forum topic
 //   - opts (type CloseForumTopicOpts): All optional parameters.
 func (bot *Bot) CloseForumTopic(chatId int64, messageThreadId int64, opts *CloseForumTopicOpts) (bool, error) {
@@ -510,16 +584,16 @@ func (bot *Bot) CloseForumTopic(chatId int64, messageThreadId int64, opts *Close
 
 // CloseForumTopicWithContext is the same as Bot.CloseForumTopic, but with a context.Context parameter
 func (bot *Bot) CloseForumTopicWithContext(ctx context.Context, chatId int64, messageThreadId int64, opts *CloseForumTopicOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["message_thread_id"] = strconv.FormatInt(messageThreadId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["message_thread_id"] = messageThreadId
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "closeForumTopic", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "closeForumTopic", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -537,7 +611,7 @@ type CloseGeneralForumTopicOpts struct {
 // CloseGeneralForumTopic (https://core.telegram.org/bots/api#closegeneralforumtopic)
 //
 // Use this method to close an open 'General' topic in a forum supergroup chat. The bot must be an administrator in the chat for this to work and must have the can_manage_topics administrator rights. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
 //   - opts (type CloseGeneralForumTopicOpts): All optional parameters.
 func (bot *Bot) CloseGeneralForumTopic(chatId int64, opts *CloseGeneralForumTopicOpts) (bool, error) {
 	return bot.CloseGeneralForumTopicWithContext(context.Background(), chatId, opts)
@@ -545,15 +619,15 @@ func (bot *Bot) CloseGeneralForumTopic(chatId int64, opts *CloseGeneralForumTopi
 
 // CloseGeneralForumTopicWithContext is the same as Bot.CloseGeneralForumTopic, but with a context.Context parameter
 func (bot *Bot) CloseGeneralForumTopicWithContext(ctx context.Context, chatId int64, opts *CloseGeneralForumTopicOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "closeGeneralForumTopic", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "closeGeneralForumTopic", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -580,7 +654,7 @@ func (bot *Bot) ConvertGiftToStars(businessConnectionId string, ownedGiftId stri
 
 // ConvertGiftToStarsWithContext is the same as Bot.ConvertGiftToStars, but with a context.Context parameter
 func (bot *Bot) ConvertGiftToStarsWithContext(ctx context.Context, businessConnectionId string, ownedGiftId string, opts *ConvertGiftToStarsOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["business_connection_id"] = businessConnectionId
 	v["owned_gift_id"] = ownedGiftId
 
@@ -589,7 +663,7 @@ func (bot *Bot) ConvertGiftToStarsWithContext(ctx context.Context, businessConne
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "convertGiftToStars", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "convertGiftToStars", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -600,31 +674,33 @@ func (bot *Bot) ConvertGiftToStarsWithContext(ctx context.Context, businessConne
 
 // CopyMessageOpts is the set of optional fields for Bot.CopyMessage and Bot.CopyMessageWithContext.
 type CopyMessageOpts struct {
-	// Unique identifier for the target message thread (topic) of the forum; for forum supergroups only
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
 	MessageThreadId int64
 	// Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat
 	DirectMessagesTopicId int64
 	// New start timestamp for the copied video in the message
 	VideoStartTimestamp int64
-	// New caption for media, 0-1024 characters after entities parsing. If not specified, the original caption is kept
+	// New caption for media, 0-1024 characters after entities parsing. If not specified, the original caption is kept.
 	Caption *string
 	// Mode for parsing entities in the new caption. See formatting options for more details.
 	ParseMode string
 	// A JSON-serialized list of special entities that appear in the new caption, which can be specified instead of parse_mode
 	CaptionEntities []MessageEntity
-	// Pass True, if the caption must be shown above the message media. Ignored if a new caption isn't specified.
+	// Pass True if the caption must be shown above the message media. Ignored if a new caption isn't specified.
 	ShowCaptionAboveMedia bool
 	// Sends the message silently. Users will receive a notification with no sound.
 	DisableNotification bool
 	// Protects the contents of the sent message from forwarding and saving
 	ProtectContent bool
-	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance
+	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance.
 	AllowPaidBroadcast bool
+	// Unique identifier of the message effect to be added to the message; only available when copying to private chats
+	MessageEffectId string
 	// A JSON-serialized object containing the parameters of the suggested post to send; for direct messages chats only. If the message is sent as a reply to another suggested post, then that suggested post is automatically declined.
 	SuggestedPostParameters *SuggestedPostParameters
 	// Description of the message to reply to
 	ReplyParameters *ReplyParameters
-	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user
+	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user.
 	ReplyMarkup ReplyMarkup
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -632,8 +708,8 @@ type CopyMessageOpts struct {
 
 // CopyMessage (https://core.telegram.org/bots/api#copymessage)
 //
-// Use this method to copy messages of any kind. Service messages, paid media messages, giveaway messages, giveaway winners messages, and invoice messages can't be copied. A quiz poll can be copied only if the value of the field correct_option_id is known to the bot. The method is analogous to the method forwardMessage, but the copied message doesn't have a link to the original message. Returns the MessageId of the sent message on success.
-//   - chatId (type int64): Unique identifier for the target chat
+// Use this method to copy messages of any kind. Service messages, paid media messages, giveaway messages, giveaway winners messages, invoice messages, and widget messages can't be copied. A quiz poll can be copied only if the value of the field correct_option_ids is known to the bot. The method is analogous to the method forwardMessage, but the copied message doesn't have a link to the original message. Returns the MessageId of the sent message on success.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username
 //   - fromChatId (type int64): Unique identifier for the chat where the original message was sent
 //   - messageId (type int64): Message identifier in the chat specified in from_chat_id
 //   - opts (type CopyMessageOpts): All optional parameters.
@@ -643,56 +719,25 @@ func (bot *Bot) CopyMessage(chatId int64, fromChatId int64, messageId int64, opt
 
 // CopyMessageWithContext is the same as Bot.CopyMessage, but with a context.Context parameter
 func (bot *Bot) CopyMessageWithContext(ctx context.Context, chatId int64, fromChatId int64, messageId int64, opts *CopyMessageOpts) (*MessageId, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["from_chat_id"] = strconv.FormatInt(fromChatId, 10)
-	v["message_id"] = strconv.FormatInt(messageId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["from_chat_id"] = fromChatId
+	v["message_id"] = messageId
 	if opts != nil {
-		if opts.MessageThreadId != 0 {
-			v["message_thread_id"] = strconv.FormatInt(opts.MessageThreadId, 10)
-		}
-		if opts.DirectMessagesTopicId != 0 {
-			v["direct_messages_topic_id"] = strconv.FormatInt(opts.DirectMessagesTopicId, 10)
-		}
-		if opts.VideoStartTimestamp != 0 {
-			v["video_start_timestamp"] = strconv.FormatInt(opts.VideoStartTimestamp, 10)
-		}
-		if opts.Caption != nil {
-			v["caption"] = *opts.Caption
-		}
-		v["parse_mode"] = opts.ParseMode
-		if opts.CaptionEntities != nil {
-			bs, err := json.Marshal(opts.CaptionEntities)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field caption_entities: %w", err)
-			}
-			v["caption_entities"] = string(bs)
-		}
-		v["show_caption_above_media"] = strconv.FormatBool(opts.ShowCaptionAboveMedia)
-		v["disable_notification"] = strconv.FormatBool(opts.DisableNotification)
-		v["protect_content"] = strconv.FormatBool(opts.ProtectContent)
-		v["allow_paid_broadcast"] = strconv.FormatBool(opts.AllowPaidBroadcast)
-		if opts.SuggestedPostParameters != nil {
-			bs, err := json.Marshal(opts.SuggestedPostParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field suggested_post_parameters: %w", err)
-			}
-			v["suggested_post_parameters"] = string(bs)
-		}
-		if opts.ReplyParameters != nil {
-			bs, err := json.Marshal(opts.ReplyParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_parameters: %w", err)
-			}
-			v["reply_parameters"] = string(bs)
-		}
-		if opts.ReplyMarkup != nil {
-			bs, err := json.Marshal(opts.ReplyMarkup)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-			}
-			v["reply_markup"] = string(bs)
-		}
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "direct_messages_topic_id", opts.DirectMessagesTopicId, opts.DirectMessagesTopicId == 0)
+		addIfValueNotZero(v, "video_start_timestamp", opts.VideoStartTimestamp, opts.VideoStartTimestamp == 0)
+		addIfValueNotZero(v, "caption", opts.Caption, opts.Caption == nil)
+		addIfValueNotZero(v, "parse_mode", opts.ParseMode, opts.ParseMode == "")
+		addIfValueNotZero(v, "caption_entities", opts.CaptionEntities, opts.CaptionEntities == nil)
+		addIfValueNotZero(v, "show_caption_above_media", opts.ShowCaptionAboveMedia, opts.ShowCaptionAboveMedia == false)
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
+		addIfValueNotZero(v, "message_effect_id", opts.MessageEffectId, opts.MessageEffectId == "")
+		addIfValueNotZero(v, "suggested_post_parameters", opts.SuggestedPostParameters, opts.SuggestedPostParameters == nil)
+		addIfValueNotZero(v, "reply_parameters", opts.ReplyParameters, opts.ReplyParameters == nil)
+		addIfValueNotZero(v, "reply_markup", opts.ReplyMarkup, opts.ReplyMarkup == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -700,18 +745,18 @@ func (bot *Bot) CopyMessageWithContext(ctx context.Context, chatId int64, fromCh
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "copyMessage", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "copyMessage", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var m MessageId
-	return &m, json.Unmarshal(r, &m)
+	var m *MessageId
+	return m, json.Unmarshal(r, &m)
 }
 
 // CopyMessagesOpts is the set of optional fields for Bot.CopyMessages and Bot.CopyMessagesWithContext.
 type CopyMessagesOpts struct {
-	// Unique identifier for the target message thread (topic) of the forum; for forum supergroups only
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
 	MessageThreadId int64
 	// Identifier of the direct messages topic to which the messages will be sent; required if the messages are sent to a direct messages chat
 	DirectMessagesTopicId int64
@@ -727,8 +772,8 @@ type CopyMessagesOpts struct {
 
 // CopyMessages (https://core.telegram.org/bots/api#copymessages)
 //
-// Use this method to copy messages of any kind. If some of the specified messages can't be found or copied, they are skipped. Service messages, paid media messages, giveaway messages, giveaway winners messages, and invoice messages can't be copied. A quiz poll can be copied only if the value of the field correct_option_id is known to the bot. The method is analogous to the method forwardMessages, but the copied messages don't have a link to the original message. Album grouping is kept for copied messages. On success, an array of MessageId of the sent messages is returned.
-//   - chatId (type int64): Unique identifier for the target chat
+// Use this method to copy messages of any kind. If some of the specified messages can't be found or copied, they are skipped. Service messages, paid media messages, giveaway messages, giveaway winners messages, invoice messages, and widget messages can't be copied. A quiz poll can be copied only if the value of the field correct_option_ids is known to the bot. The method is analogous to the method forwardMessages, but the copied messages don't have a link to the original message. Album grouping is kept for copied messages. On success, an Array of MessageId of the sent messages is returned.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username
 //   - fromChatId (type int64): Unique identifier for the chat where the original messages were sent
 //   - messageIds (type []int64): A JSON-serialized list of 1-100 identifiers of messages in the chat from_chat_id to copy. The identifiers must be specified in a strictly increasing order.
 //   - opts (type CopyMessagesOpts): All optional parameters.
@@ -738,26 +783,16 @@ func (bot *Bot) CopyMessages(chatId int64, fromChatId int64, messageIds []int64,
 
 // CopyMessagesWithContext is the same as Bot.CopyMessages, but with a context.Context parameter
 func (bot *Bot) CopyMessagesWithContext(ctx context.Context, chatId int64, fromChatId int64, messageIds []int64, opts *CopyMessagesOpts) ([]MessageId, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["from_chat_id"] = strconv.FormatInt(fromChatId, 10)
-	if messageIds != nil {
-		bs, err := json.Marshal(messageIds)
-		if err != nil {
-			return nil, fmt.Errorf("failed to marshal field message_ids: %w", err)
-		}
-		v["message_ids"] = string(bs)
-	}
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["from_chat_id"] = fromChatId
+	v["message_ids"] = messageIds
 	if opts != nil {
-		if opts.MessageThreadId != 0 {
-			v["message_thread_id"] = strconv.FormatInt(opts.MessageThreadId, 10)
-		}
-		if opts.DirectMessagesTopicId != 0 {
-			v["direct_messages_topic_id"] = strconv.FormatInt(opts.DirectMessagesTopicId, 10)
-		}
-		v["disable_notification"] = strconv.FormatBool(opts.DisableNotification)
-		v["protect_content"] = strconv.FormatBool(opts.ProtectContent)
-		v["remove_caption"] = strconv.FormatBool(opts.RemoveCaption)
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "direct_messages_topic_id", opts.DirectMessagesTopicId, opts.DirectMessagesTopicId == 0)
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "remove_caption", opts.RemoveCaption, opts.RemoveCaption == false)
 	}
 
 	var reqOpts *RequestOpts
@@ -765,7 +800,7 @@ func (bot *Bot) CopyMessagesWithContext(ctx context.Context, chatId int64, fromC
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "copyMessages", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "copyMessages", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
@@ -782,7 +817,7 @@ type CreateChatInviteLinkOpts struct {
 	ExpireDate int64
 	// The maximum number of users that can be members of the chat simultaneously after joining the chat via this invite link; 1-99999
 	MemberLimit int64
-	// True, if users joining the chat via the link need to be approved by chat administrators. If True, member_limit can't be specified
+	// True, if users joining the chat via the link need to be approved by chat administrators. If True, member_limit can't be specified.
 	CreatesJoinRequest bool
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -791,7 +826,7 @@ type CreateChatInviteLinkOpts struct {
 // CreateChatInviteLink (https://core.telegram.org/bots/api#createchatinvitelink)
 //
 // Use this method to create an additional invite link for a chat. The bot must be an administrator in the chat for this to work and must have the appropriate administrator rights. The link can be revoked using the method revokeChatInviteLink. Returns the new invite link as ChatInviteLink object.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target channel in the format @username
 //   - opts (type CreateChatInviteLinkOpts): All optional parameters.
 func (bot *Bot) CreateChatInviteLink(chatId int64, opts *CreateChatInviteLinkOpts) (*ChatInviteLink, error) {
 	return bot.CreateChatInviteLinkWithContext(context.Background(), chatId, opts)
@@ -799,17 +834,13 @@ func (bot *Bot) CreateChatInviteLink(chatId int64, opts *CreateChatInviteLinkOpt
 
 // CreateChatInviteLinkWithContext is the same as Bot.CreateChatInviteLink, but with a context.Context parameter
 func (bot *Bot) CreateChatInviteLinkWithContext(ctx context.Context, chatId int64, opts *CreateChatInviteLinkOpts) (*ChatInviteLink, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 	if opts != nil {
-		v["name"] = opts.Name
-		if opts.ExpireDate != 0 {
-			v["expire_date"] = strconv.FormatInt(opts.ExpireDate, 10)
-		}
-		if opts.MemberLimit != 0 {
-			v["member_limit"] = strconv.FormatInt(opts.MemberLimit, 10)
-		}
-		v["creates_join_request"] = strconv.FormatBool(opts.CreatesJoinRequest)
+		addIfValueNotZero(v, "name", opts.Name, opts.Name == "")
+		addIfValueNotZero(v, "expire_date", opts.ExpireDate, opts.ExpireDate == 0)
+		addIfValueNotZero(v, "member_limit", opts.MemberLimit, opts.MemberLimit == 0)
+		addIfValueNotZero(v, "creates_join_request", opts.CreatesJoinRequest, opts.CreatesJoinRequest == false)
 	}
 
 	var reqOpts *RequestOpts
@@ -817,13 +848,13 @@ func (bot *Bot) CreateChatInviteLinkWithContext(ctx context.Context, chatId int6
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "createChatInviteLink", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "createChatInviteLink", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var c ChatInviteLink
-	return &c, json.Unmarshal(r, &c)
+	var c *ChatInviteLink
+	return c, json.Unmarshal(r, &c)
 }
 
 // CreateChatSubscriptionInviteLinkOpts is the set of optional fields for Bot.CreateChatSubscriptionInviteLink and Bot.CreateChatSubscriptionInviteLinkWithContext.
@@ -837,7 +868,7 @@ type CreateChatSubscriptionInviteLinkOpts struct {
 // CreateChatSubscriptionInviteLink (https://core.telegram.org/bots/api#createchatsubscriptioninvitelink)
 //
 // Use this method to create a subscription invite link for a channel chat. The bot must have the can_invite_users administrator rights. The link can be edited using the method editChatSubscriptionInviteLink or revoked using the method revokeChatInviteLink. Returns the new invite link as a ChatInviteLink object.
-//   - chatId (type int64): Unique identifier for the target channel chat
+//   - chatId (type int64): Unique identifier for the target channel chat or username of the target channel in the format @username
 //   - subscriptionPeriod (type int64): The number of seconds the subscription will be active for before the next payment. Currently, it must always be 2592000 (30 days).
 //   - subscriptionPrice (type int64): The amount of Telegram Stars a user must pay initially and after each subsequent subscription period to be a member of the chat; 1-10000
 //   - opts (type CreateChatSubscriptionInviteLinkOpts): All optional parameters.
@@ -847,12 +878,12 @@ func (bot *Bot) CreateChatSubscriptionInviteLink(chatId int64, subscriptionPerio
 
 // CreateChatSubscriptionInviteLinkWithContext is the same as Bot.CreateChatSubscriptionInviteLink, but with a context.Context parameter
 func (bot *Bot) CreateChatSubscriptionInviteLinkWithContext(ctx context.Context, chatId int64, subscriptionPeriod int64, subscriptionPrice int64, opts *CreateChatSubscriptionInviteLinkOpts) (*ChatInviteLink, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["subscription_period"] = strconv.FormatInt(subscriptionPeriod, 10)
-	v["subscription_price"] = strconv.FormatInt(subscriptionPrice, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["subscription_period"] = subscriptionPeriod
+	v["subscription_price"] = subscriptionPrice
 	if opts != nil {
-		v["name"] = opts.Name
+		addIfValueNotZero(v, "name", opts.Name, opts.Name == "")
 	}
 
 	var reqOpts *RequestOpts
@@ -860,18 +891,18 @@ func (bot *Bot) CreateChatSubscriptionInviteLinkWithContext(ctx context.Context,
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "createChatSubscriptionInviteLink", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "createChatSubscriptionInviteLink", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var c ChatInviteLink
-	return &c, json.Unmarshal(r, &c)
+	var c *ChatInviteLink
+	return c, json.Unmarshal(r, &c)
 }
 
 // CreateForumTopicOpts is the set of optional fields for Bot.CreateForumTopic and Bot.CreateForumTopicWithContext.
 type CreateForumTopicOpts struct {
-	// Color of the topic icon in RGB format. Currently, must be one of 7322096 (0x6FB9F0), 16766590 (0xFFD67E), 13338331 (0xCB86DB), 9367192 (0x8EEE98), 16749490 (0xFF93B2), or 16478047 (0xFB6F5F)
+	// Color of the topic icon in RGB format. Currently, must be one of 7322096 (0x6FB9F0), 16766590 (0xFFD67E), 13338331 (0xCB86DB), 9367192 (0x8EEE98), 16749490 (0xFF93B2), or 16478047 (0xFB6F5F).
 	IconColor int64
 	// Unique identifier of the custom emoji shown as the topic icon. Use getForumTopicIconStickers to get all allowed custom emoji identifiers.
 	IconCustomEmojiId string
@@ -881,8 +912,8 @@ type CreateForumTopicOpts struct {
 
 // CreateForumTopic (https://core.telegram.org/bots/api#createforumtopic)
 //
-// Use this method to create a topic in a forum supergroup chat. The bot must be an administrator in the chat for this to work and must have the can_manage_topics administrator rights. Returns information about the created topic as a ForumTopic object.
-//   - chatId (type int64): Unique identifier for the target chat
+// Use this method to create a topic in a forum supergroup chat or a private chat with a user. In the case of a supergroup chat the bot must be an administrator in the chat for this to work and must have the can_manage_topics administrator right. In the case of a private chat, a link to the topic can be created in the format https://t.me/<bot_username>/<message_thread_id>; the link opens the topic only for the user. Returns information about the created topic as a ForumTopic object.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
 //   - name (type string): Topic name, 1-128 characters
 //   - opts (type CreateForumTopicOpts): All optional parameters.
 func (bot *Bot) CreateForumTopic(chatId int64, name string, opts *CreateForumTopicOpts) (*ForumTopic, error) {
@@ -891,14 +922,12 @@ func (bot *Bot) CreateForumTopic(chatId int64, name string, opts *CreateForumTop
 
 // CreateForumTopicWithContext is the same as Bot.CreateForumTopic, but with a context.Context parameter
 func (bot *Bot) CreateForumTopicWithContext(ctx context.Context, chatId int64, name string, opts *CreateForumTopicOpts) (*ForumTopic, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 	v["name"] = name
 	if opts != nil {
-		if opts.IconColor != 0 {
-			v["icon_color"] = strconv.FormatInt(opts.IconColor, 10)
-		}
-		v["icon_custom_emoji_id"] = opts.IconCustomEmojiId
+		addIfValueNotZero(v, "icon_color", opts.IconColor, opts.IconColor == 0)
+		addIfValueNotZero(v, "icon_custom_emoji_id", opts.IconCustomEmojiId, opts.IconCustomEmojiId == "")
 	}
 
 	var reqOpts *RequestOpts
@@ -906,13 +935,13 @@ func (bot *Bot) CreateForumTopicWithContext(ctx context.Context, chatId int64, n
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "createForumTopic", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "createForumTopic", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var f ForumTopic
-	return &f, json.Unmarshal(r, &f)
+	var f *ForumTopic
+	return f, json.Unmarshal(r, &f)
 }
 
 // CreateInvoiceLinkOpts is the set of optional fields for Bot.CreateInvoiceLink and Bot.CreateInvoiceLinkWithContext.
@@ -925,7 +954,7 @@ type CreateInvoiceLinkOpts struct {
 	SubscriptionPeriod int64
 	// The maximum accepted amount for tips in the smallest units of the currency (integer, not float/double). For example, for a maximum tip of US$ 1.45 pass max_tip_amount = 145. See the exp parameter in currencies.json, it shows the number of digits past the decimal point for each currency (2 for the majority of currencies). Defaults to 0. Not supported for payments in Telegram Stars.
 	MaxTipAmount int64
-	// A JSON-serialized array of suggested amounts of tips in the smallest units of the currency (integer, not float/double). At most 4 suggested tip amounts can be specified. The suggested tip amounts must be positive, passed in a strictly increased order and must not exceed max_tip_amount.
+	// A JSON-serialized Array of suggested amounts of tips in the smallest units of the currency (integer, not float/double). At most 4 suggested tip amounts can be specified. The suggested tip amounts must be positive, passed in a strictly increased order and must not exceed max_tip_amount.
 	SuggestedTipAmounts []int64
 	// JSON-serialized data about the invoice, which will be shared with the payment provider. A detailed description of required fields should be provided by the payment provider.
 	ProviderData string
@@ -970,52 +999,30 @@ func (bot *Bot) CreateInvoiceLink(title string, description string, payload stri
 
 // CreateInvoiceLinkWithContext is the same as Bot.CreateInvoiceLink, but with a context.Context parameter
 func (bot *Bot) CreateInvoiceLinkWithContext(ctx context.Context, title string, description string, payload string, currency string, prices []LabeledPrice, opts *CreateInvoiceLinkOpts) (string, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["title"] = title
 	v["description"] = description
 	v["payload"] = payload
 	v["currency"] = currency
-	if prices != nil {
-		bs, err := json.Marshal(prices)
-		if err != nil {
-			return "", fmt.Errorf("failed to marshal field prices: %w", err)
-		}
-		v["prices"] = string(bs)
-	}
+	v["prices"] = prices
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		v["provider_token"] = opts.ProviderToken
-		if opts.SubscriptionPeriod != 0 {
-			v["subscription_period"] = strconv.FormatInt(opts.SubscriptionPeriod, 10)
-		}
-		if opts.MaxTipAmount != 0 {
-			v["max_tip_amount"] = strconv.FormatInt(opts.MaxTipAmount, 10)
-		}
-		if opts.SuggestedTipAmounts != nil {
-			bs, err := json.Marshal(opts.SuggestedTipAmounts)
-			if err != nil {
-				return "", fmt.Errorf("failed to marshal field suggested_tip_amounts: %w", err)
-			}
-			v["suggested_tip_amounts"] = string(bs)
-		}
-		v["provider_data"] = opts.ProviderData
-		v["photo_url"] = opts.PhotoUrl
-		if opts.PhotoSize != 0 {
-			v["photo_size"] = strconv.FormatInt(opts.PhotoSize, 10)
-		}
-		if opts.PhotoWidth != 0 {
-			v["photo_width"] = strconv.FormatInt(opts.PhotoWidth, 10)
-		}
-		if opts.PhotoHeight != 0 {
-			v["photo_height"] = strconv.FormatInt(opts.PhotoHeight, 10)
-		}
-		v["need_name"] = strconv.FormatBool(opts.NeedName)
-		v["need_phone_number"] = strconv.FormatBool(opts.NeedPhoneNumber)
-		v["need_email"] = strconv.FormatBool(opts.NeedEmail)
-		v["need_shipping_address"] = strconv.FormatBool(opts.NeedShippingAddress)
-		v["send_phone_number_to_provider"] = strconv.FormatBool(opts.SendPhoneNumberToProvider)
-		v["send_email_to_provider"] = strconv.FormatBool(opts.SendEmailToProvider)
-		v["is_flexible"] = strconv.FormatBool(opts.IsFlexible)
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "provider_token", opts.ProviderToken, opts.ProviderToken == "")
+		addIfValueNotZero(v, "subscription_period", opts.SubscriptionPeriod, opts.SubscriptionPeriod == 0)
+		addIfValueNotZero(v, "max_tip_amount", opts.MaxTipAmount, opts.MaxTipAmount == 0)
+		addIfValueNotZero(v, "suggested_tip_amounts", opts.SuggestedTipAmounts, opts.SuggestedTipAmounts == nil)
+		addIfValueNotZero(v, "provider_data", opts.ProviderData, opts.ProviderData == "")
+		addIfValueNotZero(v, "photo_url", opts.PhotoUrl, opts.PhotoUrl == "")
+		addIfValueNotZero(v, "photo_size", opts.PhotoSize, opts.PhotoSize == 0)
+		addIfValueNotZero(v, "photo_width", opts.PhotoWidth, opts.PhotoWidth == 0)
+		addIfValueNotZero(v, "photo_height", opts.PhotoHeight, opts.PhotoHeight == 0)
+		addIfValueNotZero(v, "need_name", opts.NeedName, opts.NeedName == false)
+		addIfValueNotZero(v, "need_phone_number", opts.NeedPhoneNumber, opts.NeedPhoneNumber == false)
+		addIfValueNotZero(v, "need_email", opts.NeedEmail, opts.NeedEmail == false)
+		addIfValueNotZero(v, "need_shipping_address", opts.NeedShippingAddress, opts.NeedShippingAddress == false)
+		addIfValueNotZero(v, "send_phone_number_to_provider", opts.SendPhoneNumberToProvider, opts.SendPhoneNumberToProvider == false)
+		addIfValueNotZero(v, "send_email_to_provider", opts.SendEmailToProvider, opts.SendEmailToProvider == false)
+		addIfValueNotZero(v, "is_flexible", opts.IsFlexible, opts.IsFlexible == false)
 	}
 
 	var reqOpts *RequestOpts
@@ -1023,7 +1030,7 @@ func (bot *Bot) CreateInvoiceLinkWithContext(ctx context.Context, title string, 
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "createInvoiceLink", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "createInvoiceLink", v, reqOpts)
 	if err != nil {
 		return "", err
 	}
@@ -1050,35 +1057,20 @@ type CreateNewStickerSetOpts struct {
 //   - title (type string): Sticker set title, 1-64 characters
 //   - stickers (type []InputSticker): A JSON-serialized list of 1-50 initial stickers to be added to the sticker set
 //   - opts (type CreateNewStickerSetOpts): All optional parameters.
-func (bot *Bot) CreateNewStickerSet(userId int64, name string, title string, stickers []InputSticker, opts *CreateNewStickerSetOpts) (bool, error) {
+func (bot *Bot) CreateNewStickerSet(userId int64, name string, title string, stickers InputStickers, opts *CreateNewStickerSetOpts) (bool, error) {
 	return bot.CreateNewStickerSetWithContext(context.Background(), userId, name, title, stickers, opts)
 }
 
 // CreateNewStickerSetWithContext is the same as Bot.CreateNewStickerSet, but with a context.Context parameter
-func (bot *Bot) CreateNewStickerSetWithContext(ctx context.Context, userId int64, name string, title string, stickers []InputSticker, opts *CreateNewStickerSetOpts) (bool, error) {
-	v := map[string]string{}
-	data := map[string]FileReader{}
-	v["user_id"] = strconv.FormatInt(userId, 10)
+func (bot *Bot) CreateNewStickerSetWithContext(ctx context.Context, userId int64, name string, title string, stickers InputStickers, opts *CreateNewStickerSetOpts) (bool, error) {
+	v := map[string]any{}
+	v["user_id"] = userId
 	v["name"] = name
 	v["title"] = title
-	if stickers != nil {
-		var rawList []json.RawMessage
-		for idx, im := range stickers {
-			inputBs, err := im.InputParams("stickers"+strconv.Itoa(idx), data)
-			if err != nil {
-				return false, fmt.Errorf("failed to marshal list item %d for field stickers: %w", idx, err)
-			}
-			rawList = append(rawList, inputBs)
-		}
-		bs, err := json.Marshal(rawList)
-		if err != nil {
-			return false, fmt.Errorf("failed to marshal raw json list for field: stickers %w", err)
-		}
-		v["stickers"] = string(bs)
-	}
+	v["stickers"] = stickers
 	if opts != nil {
-		v["sticker_type"] = opts.StickerType
-		v["needs_repainting"] = strconv.FormatBool(opts.NeedsRepainting)
+		addIfValueNotZero(v, "sticker_type", opts.StickerType, opts.StickerType == "")
+		addIfValueNotZero(v, "needs_repainting", opts.NeedsRepainting, opts.NeedsRepainting == false)
 	}
 
 	var reqOpts *RequestOpts
@@ -1086,7 +1078,7 @@ func (bot *Bot) CreateNewStickerSetWithContext(ctx context.Context, userId int64
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "createNewStickerSet", v, data, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "createNewStickerSet", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -1104,7 +1096,7 @@ type DeclineChatJoinRequestOpts struct {
 // DeclineChatJoinRequest (https://core.telegram.org/bots/api#declinechatjoinrequest)
 //
 // Use this method to decline a chat join request. The bot must be an administrator in the chat for this to work and must have the can_invite_users administrator right. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target channel in the format @username
 //   - userId (type int64): Unique identifier of the target user
 //   - opts (type DeclineChatJoinRequestOpts): All optional parameters.
 func (bot *Bot) DeclineChatJoinRequest(chatId int64, userId int64, opts *DeclineChatJoinRequestOpts) (bool, error) {
@@ -1113,16 +1105,16 @@ func (bot *Bot) DeclineChatJoinRequest(chatId int64, userId int64, opts *Decline
 
 // DeclineChatJoinRequestWithContext is the same as Bot.DeclineChatJoinRequest, but with a context.Context parameter
 func (bot *Bot) DeclineChatJoinRequestWithContext(ctx context.Context, chatId int64, userId int64, opts *DeclineChatJoinRequestOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["user_id"] = strconv.FormatInt(userId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["user_id"] = userId
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "declineChatJoinRequest", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "declineChatJoinRequest", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -1151,11 +1143,11 @@ func (bot *Bot) DeclineSuggestedPost(chatId int64, messageId int64, opts *Declin
 
 // DeclineSuggestedPostWithContext is the same as Bot.DeclineSuggestedPost, but with a context.Context parameter
 func (bot *Bot) DeclineSuggestedPostWithContext(ctx context.Context, chatId int64, messageId int64, opts *DeclineSuggestedPostOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["message_id"] = strconv.FormatInt(messageId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["message_id"] = messageId
 	if opts != nil {
-		v["comment"] = opts.Comment
+		addIfValueNotZero(v, "comment", opts.Comment, opts.Comment == "")
 	}
 
 	var reqOpts *RequestOpts
@@ -1163,7 +1155,85 @@ func (bot *Bot) DeclineSuggestedPostWithContext(ctx context.Context, chatId int6
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "declineSuggestedPost", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "declineSuggestedPost", v, reqOpts)
+	if err != nil {
+		return false, err
+	}
+
+	var b bool
+	return b, json.Unmarshal(r, &b)
+}
+
+// DeleteAllMessageReactionsOpts is the set of optional fields for Bot.DeleteAllMessageReactions and Bot.DeleteAllMessageReactionsWithContext.
+type DeleteAllMessageReactionsOpts struct {
+	// Identifier of the user whose reactions will be removed, if the reactions were added by a user
+	UserId int64
+	// Identifier of the chat whose reactions will be removed, if the reactions were added by a chat
+	ActorChatId int64
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// DeleteAllMessageReactions (https://core.telegram.org/bots/api#deleteallmessagereactions)
+//
+// Use this method to remove up to 10000 recent reactions in a group or a supergroup chat added by a given user or chat. The bot must have the 'can_delete_messages' administrator right in the chat. Returns True on success.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
+//   - opts (type DeleteAllMessageReactionsOpts): All optional parameters.
+func (bot *Bot) DeleteAllMessageReactions(chatId int64, opts *DeleteAllMessageReactionsOpts) (bool, error) {
+	return bot.DeleteAllMessageReactionsWithContext(context.Background(), chatId, opts)
+}
+
+// DeleteAllMessageReactionsWithContext is the same as Bot.DeleteAllMessageReactions, but with a context.Context parameter
+func (bot *Bot) DeleteAllMessageReactionsWithContext(ctx context.Context, chatId int64, opts *DeleteAllMessageReactionsOpts) (bool, error) {
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	if opts != nil {
+		addIfValueNotZero(v, "user_id", opts.UserId, opts.UserId == 0)
+		addIfValueNotZero(v, "actor_chat_id", opts.ActorChatId, opts.ActorChatId == 0)
+	}
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "deleteAllMessageReactions", v, reqOpts)
+	if err != nil {
+		return false, err
+	}
+
+	var b bool
+	return b, json.Unmarshal(r, &b)
+}
+
+// DeleteBusinessAccountGiftOpts is the set of optional fields for Bot.DeleteBusinessAccountGift and Bot.DeleteBusinessAccountGiftWithContext.
+type DeleteBusinessAccountGiftOpts struct {
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// DeleteBusinessAccountGift (https://core.telegram.org/bots/api#deletebusinessaccountgift)
+//
+// Deletes a regular gift owned by a managed business account without receiving Telegram Stars for it. Requires the can_convert_gifts_to_stars business bot right. The gift can be deleted only if it isn't limited (the field total_count of the Gift is omitted) and wasn't refunded. Returns True on success.
+//   - businessConnectionId (type string): Unique identifier of the business connection
+//   - ownedGiftId (type string): Unique identifier of the regular gift that should be deleted
+//   - opts (type DeleteBusinessAccountGiftOpts): All optional parameters.
+func (bot *Bot) DeleteBusinessAccountGift(businessConnectionId string, ownedGiftId string, opts *DeleteBusinessAccountGiftOpts) (bool, error) {
+	return bot.DeleteBusinessAccountGiftWithContext(context.Background(), businessConnectionId, ownedGiftId, opts)
+}
+
+// DeleteBusinessAccountGiftWithContext is the same as Bot.DeleteBusinessAccountGift, but with a context.Context parameter
+func (bot *Bot) DeleteBusinessAccountGiftWithContext(ctx context.Context, businessConnectionId string, ownedGiftId string, opts *DeleteBusinessAccountGiftOpts) (bool, error) {
+	v := map[string]any{}
+	v["business_connection_id"] = businessConnectionId
+	v["owned_gift_id"] = ownedGiftId
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "deleteBusinessAccountGift", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -1182,7 +1252,7 @@ type DeleteBusinessMessagesOpts struct {
 //
 // Delete messages on behalf of a business account. Requires the can_delete_sent_messages business bot right to delete messages sent by the bot itself, or the can_delete_all_messages business bot right to delete any message. Returns True on success.
 //   - businessConnectionId (type string): Unique identifier of the business connection on behalf of which to delete the messages
-//   - messageIds (type []int64): A JSON-serialized list of 1-100 identifiers of messages to delete. All messages must be from the same chat. See deleteMessage for limitations on which messages can be deleted
+//   - messageIds (type []int64): A JSON-serialized list of 1-100 identifiers of messages to delete. All messages must be from the same chat. See deleteMessage for limitations on which messages can be deleted.
 //   - opts (type DeleteBusinessMessagesOpts): All optional parameters.
 func (bot *Bot) DeleteBusinessMessages(businessConnectionId string, messageIds []int64, opts *DeleteBusinessMessagesOpts) (bool, error) {
 	return bot.DeleteBusinessMessagesWithContext(context.Background(), businessConnectionId, messageIds, opts)
@@ -1190,22 +1260,16 @@ func (bot *Bot) DeleteBusinessMessages(businessConnectionId string, messageIds [
 
 // DeleteBusinessMessagesWithContext is the same as Bot.DeleteBusinessMessages, but with a context.Context parameter
 func (bot *Bot) DeleteBusinessMessagesWithContext(ctx context.Context, businessConnectionId string, messageIds []int64, opts *DeleteBusinessMessagesOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["business_connection_id"] = businessConnectionId
-	if messageIds != nil {
-		bs, err := json.Marshal(messageIds)
-		if err != nil {
-			return false, fmt.Errorf("failed to marshal field message_ids: %w", err)
-		}
-		v["message_ids"] = string(bs)
-	}
+	v["message_ids"] = messageIds
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "deleteBusinessMessages", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "deleteBusinessMessages", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -1223,7 +1287,7 @@ type DeleteChatPhotoOpts struct {
 // DeleteChatPhoto (https://core.telegram.org/bots/api#deletechatphoto)
 //
 // Use this method to delete a chat photo. Photos can't be changed for private chats. The bot must be an administrator in the chat for this to work and must have the appropriate administrator rights. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target channel in the format @username
 //   - opts (type DeleteChatPhotoOpts): All optional parameters.
 func (bot *Bot) DeleteChatPhoto(chatId int64, opts *DeleteChatPhotoOpts) (bool, error) {
 	return bot.DeleteChatPhotoWithContext(context.Background(), chatId, opts)
@@ -1231,15 +1295,15 @@ func (bot *Bot) DeleteChatPhoto(chatId int64, opts *DeleteChatPhotoOpts) (bool, 
 
 // DeleteChatPhotoWithContext is the same as Bot.DeleteChatPhoto, but with a context.Context parameter
 func (bot *Bot) DeleteChatPhotoWithContext(ctx context.Context, chatId int64, opts *DeleteChatPhotoOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "deleteChatPhoto", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "deleteChatPhoto", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -1257,7 +1321,7 @@ type DeleteChatStickerSetOpts struct {
 // DeleteChatStickerSet (https://core.telegram.org/bots/api#deletechatstickerset)
 //
 // Use this method to delete a group sticker set from a supergroup. The bot must be an administrator in the chat for this to work and must have the appropriate administrator rights. Use the field can_set_sticker_set optionally returned in getChat requests to check if the bot can use this method. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
 //   - opts (type DeleteChatStickerSetOpts): All optional parameters.
 func (bot *Bot) DeleteChatStickerSet(chatId int64, opts *DeleteChatStickerSetOpts) (bool, error) {
 	return bot.DeleteChatStickerSetWithContext(context.Background(), chatId, opts)
@@ -1265,15 +1329,53 @@ func (bot *Bot) DeleteChatStickerSet(chatId int64, opts *DeleteChatStickerSetOpt
 
 // DeleteChatStickerSetWithContext is the same as Bot.DeleteChatStickerSet, but with a context.Context parameter
 func (bot *Bot) DeleteChatStickerSetWithContext(ctx context.Context, chatId int64, opts *DeleteChatStickerSetOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "deleteChatStickerSet", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "deleteChatStickerSet", v, reqOpts)
+	if err != nil {
+		return false, err
+	}
+
+	var b bool
+	return b, json.Unmarshal(r, &b)
+}
+
+// DeleteEphemeralMessageOpts is the set of optional fields for Bot.DeleteEphemeralMessage and Bot.DeleteEphemeralMessageWithContext.
+type DeleteEphemeralMessageOpts struct {
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// DeleteEphemeralMessage (https://core.telegram.org/bots/api#deleteephemeralmessage)
+//
+// Use this method to delete an ephemeral message. Note that it is not guaranteed that the user will receive the message deletion event, especially if they are offline. Returns True on success.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
+//   - receiverUserId (type int64): Identifier of the user who received the message
+//   - ephemeralMessageId (type int64): Identifier of the ephemeral message to delete
+//   - opts (type DeleteEphemeralMessageOpts): All optional parameters.
+func (bot *Bot) DeleteEphemeralMessage(chatId int64, receiverUserId int64, ephemeralMessageId int64, opts *DeleteEphemeralMessageOpts) (bool, error) {
+	return bot.DeleteEphemeralMessageWithContext(context.Background(), chatId, receiverUserId, ephemeralMessageId, opts)
+}
+
+// DeleteEphemeralMessageWithContext is the same as Bot.DeleteEphemeralMessage, but with a context.Context parameter
+func (bot *Bot) DeleteEphemeralMessageWithContext(ctx context.Context, chatId int64, receiverUserId int64, ephemeralMessageId int64, opts *DeleteEphemeralMessageOpts) (bool, error) {
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["receiver_user_id"] = receiverUserId
+	v["ephemeral_message_id"] = ephemeralMessageId
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "deleteEphemeralMessage", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -1290,8 +1392,8 @@ type DeleteForumTopicOpts struct {
 
 // DeleteForumTopic (https://core.telegram.org/bots/api#deleteforumtopic)
 //
-// Use this method to delete a forum topic along with all its messages in a forum supergroup chat. The bot must be an administrator in the chat for this to work and must have the can_delete_messages administrator rights. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+// Use this method to delete a forum topic along with all its messages in a forum supergroup chat or a private chat with a user. In the case of a supergroup chat the bot must be an administrator in the chat for this to work and must have the can_delete_messages administrator rights. Returns True on success.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
 //   - messageThreadId (type int64): Unique identifier for the target message thread of the forum topic
 //   - opts (type DeleteForumTopicOpts): All optional parameters.
 func (bot *Bot) DeleteForumTopic(chatId int64, messageThreadId int64, opts *DeleteForumTopicOpts) (bool, error) {
@@ -1300,16 +1402,16 @@ func (bot *Bot) DeleteForumTopic(chatId int64, messageThreadId int64, opts *Dele
 
 // DeleteForumTopicWithContext is the same as Bot.DeleteForumTopic, but with a context.Context parameter
 func (bot *Bot) DeleteForumTopicWithContext(ctx context.Context, chatId int64, messageThreadId int64, opts *DeleteForumTopicOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["message_thread_id"] = strconv.FormatInt(messageThreadId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["message_thread_id"] = messageThreadId
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "deleteForumTopic", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "deleteForumTopic", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -1338,7 +1440,7 @@ type DeleteMessageOpts struct {
 //   - If the bot has can_manage_direct_messages administrator right in a channel, it can delete any message in the corresponding direct messages chat.
 //
 // Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username
 //   - messageId (type int64): Identifier of the message to delete
 //   - opts (type DeleteMessageOpts): All optional parameters.
 func (bot *Bot) DeleteMessage(chatId int64, messageId int64, opts *DeleteMessageOpts) (bool, error) {
@@ -1347,16 +1449,60 @@ func (bot *Bot) DeleteMessage(chatId int64, messageId int64, opts *DeleteMessage
 
 // DeleteMessageWithContext is the same as Bot.DeleteMessage, but with a context.Context parameter
 func (bot *Bot) DeleteMessageWithContext(ctx context.Context, chatId int64, messageId int64, opts *DeleteMessageOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["message_id"] = strconv.FormatInt(messageId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["message_id"] = messageId
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "deleteMessage", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "deleteMessage", v, reqOpts)
+	if err != nil {
+		return false, err
+	}
+
+	var b bool
+	return b, json.Unmarshal(r, &b)
+}
+
+// DeleteMessageReactionOpts is the set of optional fields for Bot.DeleteMessageReaction and Bot.DeleteMessageReactionWithContext.
+type DeleteMessageReactionOpts struct {
+	// Identifier of the user whose reaction will be removed, if the reaction was added by a user
+	UserId int64
+	// Identifier of the chat whose reaction will be removed, if the reaction was added by a chat
+	ActorChatId int64
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// DeleteMessageReaction (https://core.telegram.org/bots/api#deletemessagereaction)
+//
+// Use this method to remove a reaction from a message in a group or a supergroup chat. The bot must have the 'can_delete_messages' administrator right in the chat. Returns True on success.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
+//   - messageId (type int64): Identifier of the target message
+//   - opts (type DeleteMessageReactionOpts): All optional parameters.
+func (bot *Bot) DeleteMessageReaction(chatId int64, messageId int64, opts *DeleteMessageReactionOpts) (bool, error) {
+	return bot.DeleteMessageReactionWithContext(context.Background(), chatId, messageId, opts)
+}
+
+// DeleteMessageReactionWithContext is the same as Bot.DeleteMessageReaction, but with a context.Context parameter
+func (bot *Bot) DeleteMessageReactionWithContext(ctx context.Context, chatId int64, messageId int64, opts *DeleteMessageReactionOpts) (bool, error) {
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["message_id"] = messageId
+	if opts != nil {
+		addIfValueNotZero(v, "user_id", opts.UserId, opts.UserId == 0)
+		addIfValueNotZero(v, "actor_chat_id", opts.ActorChatId, opts.ActorChatId == 0)
+	}
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "deleteMessageReaction", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -1374,8 +1520,8 @@ type DeleteMessagesOpts struct {
 // DeleteMessages (https://core.telegram.org/bots/api#deletemessages)
 //
 // Use this method to delete multiple messages simultaneously. If some of the specified messages can't be found, they are skipped. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
-//   - messageIds (type []int64): A JSON-serialized list of 1-100 identifiers of messages to delete. See deleteMessage for limitations on which messages can be deleted
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username
+//   - messageIds (type []int64): A JSON-serialized list of 1-100 identifiers of messages to delete. See deleteMessage for limitations on which messages can be deleted.
 //   - opts (type DeleteMessagesOpts): All optional parameters.
 func (bot *Bot) DeleteMessages(chatId int64, messageIds []int64, opts *DeleteMessagesOpts) (bool, error) {
 	return bot.DeleteMessagesWithContext(context.Background(), chatId, messageIds, opts)
@@ -1383,22 +1529,16 @@ func (bot *Bot) DeleteMessages(chatId int64, messageIds []int64, opts *DeleteMes
 
 // DeleteMessagesWithContext is the same as Bot.DeleteMessages, but with a context.Context parameter
 func (bot *Bot) DeleteMessagesWithContext(ctx context.Context, chatId int64, messageIds []int64, opts *DeleteMessagesOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	if messageIds != nil {
-		bs, err := json.Marshal(messageIds)
-		if err != nil {
-			return false, fmt.Errorf("failed to marshal field message_ids: %w", err)
-		}
-		v["message_ids"] = string(bs)
-	}
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["message_ids"] = messageIds
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "deleteMessages", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "deleteMessages", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -1411,7 +1551,7 @@ func (bot *Bot) DeleteMessagesWithContext(ctx context.Context, chatId int64, mes
 type DeleteMyCommandsOpts struct {
 	// A JSON-serialized object, describing scope of users for which the commands are relevant. Defaults to BotCommandScopeDefault.
 	Scope BotCommandScope
-	// A two-letter ISO 639-1 language code. If empty, commands will be applied to all users from the given scope, for whose language there are no dedicated commands
+	// A two-letter ISO 639-1 language code. If empty, commands will be applied to all users from the given scope, for whose language there are no dedicated commands.
 	LanguageCode string
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -1427,14 +1567,10 @@ func (bot *Bot) DeleteMyCommands(opts *DeleteMyCommandsOpts) (bool, error) {
 
 // DeleteMyCommandsWithContext is the same as Bot.DeleteMyCommands, but with a context.Context parameter
 func (bot *Bot) DeleteMyCommandsWithContext(ctx context.Context, opts *DeleteMyCommandsOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	if opts != nil {
-		bs, err := json.Marshal(opts.Scope)
-		if err != nil {
-			return false, fmt.Errorf("failed to marshal field scope: %w", err)
-		}
-		v["scope"] = string(bs)
-		v["language_code"] = opts.LanguageCode
+		v["scope"] = opts.Scope
+		addIfValueNotZero(v, "language_code", opts.LanguageCode, opts.LanguageCode == "")
 	}
 
 	var reqOpts *RequestOpts
@@ -1442,7 +1578,7 @@ func (bot *Bot) DeleteMyCommandsWithContext(ctx context.Context, opts *DeleteMyC
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "deleteMyCommands", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "deleteMyCommands", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -1468,22 +1604,15 @@ func (bot *Bot) DeleteStickerFromSet(sticker InputFileOrString, opts *DeleteStic
 
 // DeleteStickerFromSetWithContext is the same as Bot.DeleteStickerFromSet, but with a context.Context parameter
 func (bot *Bot) DeleteStickerFromSetWithContext(ctx context.Context, sticker InputFileOrString, opts *DeleteStickerFromSetOpts) (bool, error) {
-	v := map[string]string{}
-	data := map[string]FileReader{}
-	if sticker != nil {
-		err := sticker.Attach("sticker", data)
-		if err != nil {
-			return false, fmt.Errorf("failed to attach 'sticker' input file: %w", err)
-		}
-		v["sticker"] = sticker.getValue()
-	}
+	v := map[string]any{}
+	v["sticker"] = sticker
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "deleteStickerFromSet", v, data, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "deleteStickerFromSet", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -1509,7 +1638,7 @@ func (bot *Bot) DeleteStickerSet(name string, opts *DeleteStickerSetOpts) (bool,
 
 // DeleteStickerSetWithContext is the same as Bot.DeleteStickerSet, but with a context.Context parameter
 func (bot *Bot) DeleteStickerSetWithContext(ctx context.Context, name string, opts *DeleteStickerSetOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["name"] = name
 
 	var reqOpts *RequestOpts
@@ -1517,7 +1646,7 @@ func (bot *Bot) DeleteStickerSetWithContext(ctx context.Context, name string, op
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "deleteStickerSet", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "deleteStickerSet", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -1544,16 +1673,16 @@ func (bot *Bot) DeleteStory(businessConnectionId string, storyId int64, opts *De
 
 // DeleteStoryWithContext is the same as Bot.DeleteStory, but with a context.Context parameter
 func (bot *Bot) DeleteStoryWithContext(ctx context.Context, businessConnectionId string, storyId int64, opts *DeleteStoryOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["business_connection_id"] = businessConnectionId
-	v["story_id"] = strconv.FormatInt(storyId, 10)
+	v["story_id"] = storyId
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "deleteStory", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "deleteStory", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -1580,9 +1709,9 @@ func (bot *Bot) DeleteWebhook(opts *DeleteWebhookOpts) (bool, error) {
 
 // DeleteWebhookWithContext is the same as Bot.DeleteWebhook, but with a context.Context parameter
 func (bot *Bot) DeleteWebhookWithContext(ctx context.Context, opts *DeleteWebhookOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	if opts != nil {
-		v["drop_pending_updates"] = strconv.FormatBool(opts.DropPendingUpdates)
+		addIfValueNotZero(v, "drop_pending_updates", opts.DropPendingUpdates, opts.DropPendingUpdates == false)
 	}
 
 	var reqOpts *RequestOpts
@@ -1590,7 +1719,7 @@ func (bot *Bot) DeleteWebhookWithContext(ctx context.Context, opts *DeleteWebhoo
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "deleteWebhook", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "deleteWebhook", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -1607,7 +1736,7 @@ type EditChatInviteLinkOpts struct {
 	ExpireDate int64
 	// The maximum number of users that can be members of the chat simultaneously after joining the chat via this invite link; 1-99999
 	MemberLimit int64
-	// True, if users joining the chat via the link need to be approved by chat administrators. If True, member_limit can't be specified
+	// True, if users joining the chat via the link need to be approved by chat administrators. If True, member_limit can't be specified.
 	CreatesJoinRequest bool
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -1616,7 +1745,7 @@ type EditChatInviteLinkOpts struct {
 // EditChatInviteLink (https://core.telegram.org/bots/api#editchatinvitelink)
 //
 // Use this method to edit a non-primary invite link created by the bot. The bot must be an administrator in the chat for this to work and must have the appropriate administrator rights. Returns the edited invite link as a ChatInviteLink object.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target channel in the format @username
 //   - inviteLink (type string): The invite link to edit
 //   - opts (type EditChatInviteLinkOpts): All optional parameters.
 func (bot *Bot) EditChatInviteLink(chatId int64, inviteLink string, opts *EditChatInviteLinkOpts) (*ChatInviteLink, error) {
@@ -1625,18 +1754,14 @@ func (bot *Bot) EditChatInviteLink(chatId int64, inviteLink string, opts *EditCh
 
 // EditChatInviteLinkWithContext is the same as Bot.EditChatInviteLink, but with a context.Context parameter
 func (bot *Bot) EditChatInviteLinkWithContext(ctx context.Context, chatId int64, inviteLink string, opts *EditChatInviteLinkOpts) (*ChatInviteLink, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 	v["invite_link"] = inviteLink
 	if opts != nil {
-		v["name"] = opts.Name
-		if opts.ExpireDate != 0 {
-			v["expire_date"] = strconv.FormatInt(opts.ExpireDate, 10)
-		}
-		if opts.MemberLimit != 0 {
-			v["member_limit"] = strconv.FormatInt(opts.MemberLimit, 10)
-		}
-		v["creates_join_request"] = strconv.FormatBool(opts.CreatesJoinRequest)
+		addIfValueNotZero(v, "name", opts.Name, opts.Name == "")
+		addIfValueNotZero(v, "expire_date", opts.ExpireDate, opts.ExpireDate == 0)
+		addIfValueNotZero(v, "member_limit", opts.MemberLimit, opts.MemberLimit == 0)
+		addIfValueNotZero(v, "creates_join_request", opts.CreatesJoinRequest, opts.CreatesJoinRequest == false)
 	}
 
 	var reqOpts *RequestOpts
@@ -1644,13 +1769,13 @@ func (bot *Bot) EditChatInviteLinkWithContext(ctx context.Context, chatId int64,
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "editChatInviteLink", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "editChatInviteLink", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var c ChatInviteLink
-	return &c, json.Unmarshal(r, &c)
+	var c *ChatInviteLink
+	return c, json.Unmarshal(r, &c)
 }
 
 // EditChatSubscriptionInviteLinkOpts is the set of optional fields for Bot.EditChatSubscriptionInviteLink and Bot.EditChatSubscriptionInviteLinkWithContext.
@@ -1664,7 +1789,7 @@ type EditChatSubscriptionInviteLinkOpts struct {
 // EditChatSubscriptionInviteLink (https://core.telegram.org/bots/api#editchatsubscriptioninvitelink)
 //
 // Use this method to edit a subscription invite link created by the bot. The bot must have the can_invite_users administrator rights. Returns the edited invite link as a ChatInviteLink object.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target channel in the format @username
 //   - inviteLink (type string): The invite link to edit
 //   - opts (type EditChatSubscriptionInviteLinkOpts): All optional parameters.
 func (bot *Bot) EditChatSubscriptionInviteLink(chatId int64, inviteLink string, opts *EditChatSubscriptionInviteLinkOpts) (*ChatInviteLink, error) {
@@ -1673,11 +1798,11 @@ func (bot *Bot) EditChatSubscriptionInviteLink(chatId int64, inviteLink string, 
 
 // EditChatSubscriptionInviteLinkWithContext is the same as Bot.EditChatSubscriptionInviteLink, but with a context.Context parameter
 func (bot *Bot) EditChatSubscriptionInviteLinkWithContext(ctx context.Context, chatId int64, inviteLink string, opts *EditChatSubscriptionInviteLinkOpts) (*ChatInviteLink, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 	v["invite_link"] = inviteLink
 	if opts != nil {
-		v["name"] = opts.Name
+		addIfValueNotZero(v, "name", opts.Name, opts.Name == "")
 	}
 
 	var reqOpts *RequestOpts
@@ -1685,20 +1810,221 @@ func (bot *Bot) EditChatSubscriptionInviteLinkWithContext(ctx context.Context, c
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "editChatSubscriptionInviteLink", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "editChatSubscriptionInviteLink", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var c ChatInviteLink
-	return &c, json.Unmarshal(r, &c)
+	var c *ChatInviteLink
+	return c, json.Unmarshal(r, &c)
+}
+
+// EditEphemeralMessageCaptionOpts is the set of optional fields for Bot.EditEphemeralMessageCaption and Bot.EditEphemeralMessageCaptionWithContext.
+type EditEphemeralMessageCaptionOpts struct {
+	// New caption of the message, 0-1024 characters after entities parsing
+	Caption string
+	// Mode for parsing entities in the message caption. See formatting options for more details.
+	ParseMode string
+	// A JSON-serialized list of special entities that appear in the caption, which can be specified instead of parse_mode
+	CaptionEntities []MessageEntity
+	// Pass True if the caption must be shown above the message media. Supported only for animation, photo and video messages.
+	ShowCaptionAboveMedia bool
+	// A JSON-serialized object for an inline keyboard
+	ReplyMarkup InlineKeyboardMarkup
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// EditEphemeralMessageCaption (https://core.telegram.org/bots/api#editephemeralmessagecaption)
+//
+// Use this method to edit the caption of an ephemeral message. Note that it is not guaranteed that the user will receive the message edit event, especially if they are offline. On success, True is returned.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
+//   - receiverUserId (type int64): Identifier of the user who received the message
+//   - ephemeralMessageId (type int64): Identifier of the ephemeral message to edit
+//   - opts (type EditEphemeralMessageCaptionOpts): All optional parameters.
+func (bot *Bot) EditEphemeralMessageCaption(chatId int64, receiverUserId int64, ephemeralMessageId int64, opts *EditEphemeralMessageCaptionOpts) (bool, error) {
+	return bot.EditEphemeralMessageCaptionWithContext(context.Background(), chatId, receiverUserId, ephemeralMessageId, opts)
+}
+
+// EditEphemeralMessageCaptionWithContext is the same as Bot.EditEphemeralMessageCaption, but with a context.Context parameter
+func (bot *Bot) EditEphemeralMessageCaptionWithContext(ctx context.Context, chatId int64, receiverUserId int64, ephemeralMessageId int64, opts *EditEphemeralMessageCaptionOpts) (bool, error) {
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["receiver_user_id"] = receiverUserId
+	v["ephemeral_message_id"] = ephemeralMessageId
+	if opts != nil {
+		addIfValueNotZero(v, "caption", opts.Caption, opts.Caption == "")
+		addIfValueNotZero(v, "parse_mode", opts.ParseMode, opts.ParseMode == "")
+		addIfValueNotZero(v, "caption_entities", opts.CaptionEntities, opts.CaptionEntities == nil)
+		addIfValueNotZero(v, "show_caption_above_media", opts.ShowCaptionAboveMedia, opts.ShowCaptionAboveMedia == false)
+		v["reply_markup"] = opts.ReplyMarkup
+	}
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "editEphemeralMessageCaption", v, reqOpts)
+	if err != nil {
+		return false, err
+	}
+
+	var b bool
+	return b, json.Unmarshal(r, &b)
+}
+
+// EditEphemeralMessageMediaOpts is the set of optional fields for Bot.EditEphemeralMessageMedia and Bot.EditEphemeralMessageMediaWithContext.
+type EditEphemeralMessageMediaOpts struct {
+	// A JSON-serialized object for an inline keyboard
+	ReplyMarkup InlineKeyboardMarkup
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// EditEphemeralMessageMedia (https://core.telegram.org/bots/api#editephemeralmessagemedia)
+//
+// Use this method to edit the media of an ephemeral message. Note that it is not guaranteed that the user will receive the message edit event, especially if they are offline. On success, True is returned.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
+//   - receiverUserId (type int64): Identifier of the user who received the message
+//   - ephemeralMessageId (type int64): Identifier of the ephemeral message to edit
+//   - media (type InputMedia): A JSON-serialized object for the new media content of the message
+//   - opts (type EditEphemeralMessageMediaOpts): All optional parameters.
+func (bot *Bot) EditEphemeralMessageMedia(chatId int64, receiverUserId int64, ephemeralMessageId int64, media InputMedia, opts *EditEphemeralMessageMediaOpts) (bool, error) {
+	return bot.EditEphemeralMessageMediaWithContext(context.Background(), chatId, receiverUserId, ephemeralMessageId, media, opts)
+}
+
+// EditEphemeralMessageMediaWithContext is the same as Bot.EditEphemeralMessageMedia, but with a context.Context parameter
+func (bot *Bot) EditEphemeralMessageMediaWithContext(ctx context.Context, chatId int64, receiverUserId int64, ephemeralMessageId int64, media InputMedia, opts *EditEphemeralMessageMediaOpts) (bool, error) {
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["receiver_user_id"] = receiverUserId
+	v["ephemeral_message_id"] = ephemeralMessageId
+	v["media"] = media
+	if opts != nil {
+		v["reply_markup"] = opts.ReplyMarkup
+	}
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "editEphemeralMessageMedia", v, reqOpts)
+	if err != nil {
+		return false, err
+	}
+
+	var b bool
+	return b, json.Unmarshal(r, &b)
+}
+
+// EditEphemeralMessageReplyMarkupOpts is the set of optional fields for Bot.EditEphemeralMessageReplyMarkup and Bot.EditEphemeralMessageReplyMarkupWithContext.
+type EditEphemeralMessageReplyMarkupOpts struct {
+	// A JSON-serialized object for an inline keyboard
+	ReplyMarkup InlineKeyboardMarkup
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// EditEphemeralMessageReplyMarkup (https://core.telegram.org/bots/api#editephemeralmessagereplymarkup)
+//
+// Use this method to edit only the reply markup of an ephemeral message. Note that it is not guaranteed that the user will receive the message edit event, especially if they are offline. On success, True is returned.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
+//   - receiverUserId (type int64): Identifier of the user who received the message
+//   - ephemeralMessageId (type int64): Identifier of the ephemeral message to edit
+//   - opts (type EditEphemeralMessageReplyMarkupOpts): All optional parameters.
+func (bot *Bot) EditEphemeralMessageReplyMarkup(chatId int64, receiverUserId int64, ephemeralMessageId int64, opts *EditEphemeralMessageReplyMarkupOpts) (bool, error) {
+	return bot.EditEphemeralMessageReplyMarkupWithContext(context.Background(), chatId, receiverUserId, ephemeralMessageId, opts)
+}
+
+// EditEphemeralMessageReplyMarkupWithContext is the same as Bot.EditEphemeralMessageReplyMarkup, but with a context.Context parameter
+func (bot *Bot) EditEphemeralMessageReplyMarkupWithContext(ctx context.Context, chatId int64, receiverUserId int64, ephemeralMessageId int64, opts *EditEphemeralMessageReplyMarkupOpts) (bool, error) {
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["receiver_user_id"] = receiverUserId
+	v["ephemeral_message_id"] = ephemeralMessageId
+	if opts != nil {
+		v["reply_markup"] = opts.ReplyMarkup
+	}
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "editEphemeralMessageReplyMarkup", v, reqOpts)
+	if err != nil {
+		return false, err
+	}
+
+	var b bool
+	return b, json.Unmarshal(r, &b)
+}
+
+// EditEphemeralMessageTextOpts is the set of optional fields for Bot.EditEphemeralMessageText and Bot.EditEphemeralMessageTextWithContext.
+type EditEphemeralMessageTextOpts struct {
+	// New text of the message, 1-4096 characters after entity parsing; required if rich_message isn't specified
+	Text string
+	// Mode for parsing entities in the message text. See formatting options for more details.
+	ParseMode string
+	// A JSON-serialized list of special entities that appear in message text, which can be specified instead of parse_mode
+	Entities []MessageEntity
+	// New rich content of the message; required if text isn't specified
+	RichMessage *InputRichMessage
+	// Link preview generation options for the message
+	LinkPreviewOptions *LinkPreviewOptions
+	// A JSON-serialized object for an inline keyboard
+	ReplyMarkup InlineKeyboardMarkup
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// EditEphemeralMessageText (https://core.telegram.org/bots/api#editephemeralmessagetext)
+//
+// Use this method to edit an ephemeral text or rich message. Note that it is not guaranteed that the user will receive the message edit event, especially if they are offline. On success, True is returned.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
+//   - receiverUserId (type int64): Identifier of the user who received the message
+//   - ephemeralMessageId (type int64): Identifier of the ephemeral message to edit
+//   - opts (type EditEphemeralMessageTextOpts): All optional parameters.
+func (bot *Bot) EditEphemeralMessageText(chatId int64, receiverUserId int64, ephemeralMessageId int64, opts *EditEphemeralMessageTextOpts) (bool, error) {
+	return bot.EditEphemeralMessageTextWithContext(context.Background(), chatId, receiverUserId, ephemeralMessageId, opts)
+}
+
+// EditEphemeralMessageTextWithContext is the same as Bot.EditEphemeralMessageText, but with a context.Context parameter
+func (bot *Bot) EditEphemeralMessageTextWithContext(ctx context.Context, chatId int64, receiverUserId int64, ephemeralMessageId int64, opts *EditEphemeralMessageTextOpts) (bool, error) {
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["receiver_user_id"] = receiverUserId
+	v["ephemeral_message_id"] = ephemeralMessageId
+	if opts != nil {
+		addIfValueNotZero(v, "text", opts.Text, opts.Text == "")
+		addIfValueNotZero(v, "parse_mode", opts.ParseMode, opts.ParseMode == "")
+		addIfValueNotZero(v, "entities", opts.Entities, opts.Entities == nil)
+		addIfValueNotZero(v, "rich_message", opts.RichMessage, opts.RichMessage == nil)
+		addIfValueNotZero(v, "link_preview_options", opts.LinkPreviewOptions, opts.LinkPreviewOptions == nil)
+		v["reply_markup"] = opts.ReplyMarkup
+	}
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "editEphemeralMessageText", v, reqOpts)
+	if err != nil {
+		return false, err
+	}
+
+	var b bool
+	return b, json.Unmarshal(r, &b)
 }
 
 // EditForumTopicOpts is the set of optional fields for Bot.EditForumTopic and Bot.EditForumTopicWithContext.
 type EditForumTopicOpts struct {
-	// New topic name, 0-128 characters. If not specified or empty, the current name of the topic will be kept
+	// New topic name, 0-128 characters. If not specified or empty, the current name of the topic will be kept.
 	Name string
-	// New unique identifier of the custom emoji shown as the topic icon. Use getForumTopicIconStickers to get all allowed custom emoji identifiers. Pass an empty string to remove the icon. If not specified, the current icon will be kept
+	// New unique identifier of the custom emoji shown as the topic icon. Use getForumTopicIconStickers to get all allowed custom emoji identifiers. Pass an empty string to remove the icon. If not specified, the current icon will be kept.
 	IconCustomEmojiId *string
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -1706,8 +2032,8 @@ type EditForumTopicOpts struct {
 
 // EditForumTopic (https://core.telegram.org/bots/api#editforumtopic)
 //
-// Use this method to edit name and icon of a topic in a forum supergroup chat. The bot must be an administrator in the chat for this to work and must have the can_manage_topics administrator rights, unless it is the creator of the topic. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+// Use this method to edit name and icon of a topic in a forum supergroup chat or a private chat with a user. In the case of a supergroup chat the bot must be an administrator in the chat for this to work and must have the can_manage_topics administrator rights, unless it is the creator of the topic. Returns True on success.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
 //   - messageThreadId (type int64): Unique identifier for the target message thread of the forum topic
 //   - opts (type EditForumTopicOpts): All optional parameters.
 func (bot *Bot) EditForumTopic(chatId int64, messageThreadId int64, opts *EditForumTopicOpts) (bool, error) {
@@ -1716,14 +2042,12 @@ func (bot *Bot) EditForumTopic(chatId int64, messageThreadId int64, opts *EditFo
 
 // EditForumTopicWithContext is the same as Bot.EditForumTopic, but with a context.Context parameter
 func (bot *Bot) EditForumTopicWithContext(ctx context.Context, chatId int64, messageThreadId int64, opts *EditForumTopicOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["message_thread_id"] = strconv.FormatInt(messageThreadId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["message_thread_id"] = messageThreadId
 	if opts != nil {
-		v["name"] = opts.Name
-		if opts.IconCustomEmojiId != nil {
-			v["icon_custom_emoji_id"] = *opts.IconCustomEmojiId
-		}
+		addIfValueNotZero(v, "name", opts.Name, opts.Name == "")
+		addIfValueNotZero(v, "icon_custom_emoji_id", opts.IconCustomEmojiId, opts.IconCustomEmojiId == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -1731,7 +2055,7 @@ func (bot *Bot) EditForumTopicWithContext(ctx context.Context, chatId int64, mes
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "editForumTopic", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "editForumTopic", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -1749,7 +2073,7 @@ type EditGeneralForumTopicOpts struct {
 // EditGeneralForumTopic (https://core.telegram.org/bots/api#editgeneralforumtopic)
 //
 // Use this method to edit the name of the 'General' topic in a forum supergroup chat. The bot must be an administrator in the chat for this to work and must have the can_manage_topics administrator rights. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
 //   - name (type string): New topic name, 1-128 characters
 //   - opts (type EditGeneralForumTopicOpts): All optional parameters.
 func (bot *Bot) EditGeneralForumTopic(chatId int64, name string, opts *EditGeneralForumTopicOpts) (bool, error) {
@@ -1758,8 +2082,8 @@ func (bot *Bot) EditGeneralForumTopic(chatId int64, name string, opts *EditGener
 
 // EditGeneralForumTopicWithContext is the same as Bot.EditGeneralForumTopic, but with a context.Context parameter
 func (bot *Bot) EditGeneralForumTopicWithContext(ctx context.Context, chatId int64, name string, opts *EditGeneralForumTopicOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 	v["name"] = name
 
 	var reqOpts *RequestOpts
@@ -1767,7 +2091,7 @@ func (bot *Bot) EditGeneralForumTopicWithContext(ctx context.Context, chatId int
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "editGeneralForumTopic", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "editGeneralForumTopic", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -1780,11 +2104,11 @@ func (bot *Bot) EditGeneralForumTopicWithContext(ctx context.Context, chatId int
 type EditMessageCaptionOpts struct {
 	// Unique identifier of the business connection on behalf of which the message to be edited was sent
 	BusinessConnectionId string
-	// Required if inline_message_id is not specified. Unique identifier for the target chat
+	// Required if inline_message_id is not specified. Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username.
 	ChatId int64
-	// Required if inline_message_id is not specified. Identifier of the message to edit
+	// Required if inline_message_id is not specified. Identifier of the message to edit.
 	MessageId int64
-	// Required if chat_id and message_id are not specified. Identifier of the inline message
+	// Required if chat_id and message_id are not specified. Identifier of the inline message.
 	InlineMessageId string
 	// New caption of the message, 0-1024 characters after entities parsing
 	Caption string
@@ -1792,9 +2116,9 @@ type EditMessageCaptionOpts struct {
 	ParseMode string
 	// A JSON-serialized list of special entities that appear in the caption, which can be specified instead of parse_mode
 	CaptionEntities []MessageEntity
-	// Pass True, if the caption must be shown above the message media. Supported only for animation, photo and video messages.
+	// Pass True if the caption must be shown above the message media. Supported only for animation, photo and video messages.
 	ShowCaptionAboveMedia bool
-	// A JSON-serialized object for an inline keyboard.
+	// A JSON-serialized object for an inline keyboard
 	ReplyMarkup InlineKeyboardMarkup
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -1810,31 +2134,17 @@ func (bot *Bot) EditMessageCaption(opts *EditMessageCaptionOpts) (*Message, bool
 
 // EditMessageCaptionWithContext is the same as Bot.EditMessageCaption, but with a context.Context parameter
 func (bot *Bot) EditMessageCaptionWithContext(ctx context.Context, opts *EditMessageCaptionOpts) (*Message, bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.ChatId != 0 {
-			v["chat_id"] = strconv.FormatInt(opts.ChatId, 10)
-		}
-		if opts.MessageId != 0 {
-			v["message_id"] = strconv.FormatInt(opts.MessageId, 10)
-		}
-		v["inline_message_id"] = opts.InlineMessageId
-		v["caption"] = opts.Caption
-		v["parse_mode"] = opts.ParseMode
-		if opts.CaptionEntities != nil {
-			bs, err := json.Marshal(opts.CaptionEntities)
-			if err != nil {
-				return nil, false, fmt.Errorf("failed to marshal field caption_entities: %w", err)
-			}
-			v["caption_entities"] = string(bs)
-		}
-		v["show_caption_above_media"] = strconv.FormatBool(opts.ShowCaptionAboveMedia)
-		bs, err := json.Marshal(opts.ReplyMarkup)
-		if err != nil {
-			return nil, false, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-		}
-		v["reply_markup"] = string(bs)
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "chat_id", opts.ChatId, opts.ChatId == 0)
+		addIfValueNotZero(v, "message_id", opts.MessageId, opts.MessageId == 0)
+		addIfValueNotZero(v, "inline_message_id", opts.InlineMessageId, opts.InlineMessageId == "")
+		addIfValueNotZero(v, "caption", opts.Caption, opts.Caption == "")
+		addIfValueNotZero(v, "parse_mode", opts.ParseMode, opts.ParseMode == "")
+		addIfValueNotZero(v, "caption_entities", opts.CaptionEntities, opts.CaptionEntities == nil)
+		addIfValueNotZero(v, "show_caption_above_media", opts.ShowCaptionAboveMedia, opts.ShowCaptionAboveMedia == false)
+		v["reply_markup"] = opts.ReplyMarkup
 	}
 
 	var reqOpts *RequestOpts
@@ -1842,12 +2152,12 @@ func (bot *Bot) EditMessageCaptionWithContext(ctx context.Context, opts *EditMes
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "editMessageCaption", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "editMessageCaption", v, reqOpts)
 	if err != nil {
 		return nil, false, err
 	}
 
-	var m Message
+	var m *Message
 	if err := json.Unmarshal(r, &m); err != nil {
 		var b bool
 		if err := json.Unmarshal(r, &b); err != nil {
@@ -1855,7 +2165,7 @@ func (bot *Bot) EditMessageCaptionWithContext(ctx context.Context, opts *EditMes
 		}
 		return nil, b, nil
 	}
-	return &m, true, nil
+	return m, true, nil
 
 }
 
@@ -1871,7 +2181,7 @@ type EditMessageChecklistOpts struct {
 //
 // Use this method to edit a checklist on behalf of a connected business account. On success, the edited Message is returned.
 //   - businessConnectionId (type string): Unique identifier of the business connection on behalf of which the message will be sent
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot in the format @username
 //   - messageId (type int64): Unique identifier for the target message
 //   - checklist (type InputChecklist): A JSON-serialized object for the new checklist
 //   - opts (type EditMessageChecklistOpts): All optional parameters.
@@ -1881,21 +2191,13 @@ func (bot *Bot) EditMessageChecklist(businessConnectionId string, chatId int64, 
 
 // EditMessageChecklistWithContext is the same as Bot.EditMessageChecklist, but with a context.Context parameter
 func (bot *Bot) EditMessageChecklistWithContext(ctx context.Context, businessConnectionId string, chatId int64, messageId int64, checklist InputChecklist, opts *EditMessageChecklistOpts) (*Message, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["business_connection_id"] = businessConnectionId
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["message_id"] = strconv.FormatInt(messageId, 10)
-	bs, err := json.Marshal(checklist)
-	if err != nil {
-		return nil, fmt.Errorf("failed to marshal field checklist: %w", err)
-	}
-	v["checklist"] = string(bs)
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["message_id"] = messageId
+	v["checklist"] = checklist
 	if opts != nil {
-		bs, err := json.Marshal(opts.ReplyMarkup)
-		if err != nil {
-			return nil, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-		}
-		v["reply_markup"] = string(bs)
+		v["reply_markup"] = opts.ReplyMarkup
 	}
 
 	var reqOpts *RequestOpts
@@ -1903,26 +2205,26 @@ func (bot *Bot) EditMessageChecklistWithContext(ctx context.Context, businessCon
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "editMessageChecklist", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "editMessageChecklist", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var m Message
-	return &m, json.Unmarshal(r, &m)
+	var m *Message
+	return m, json.Unmarshal(r, &m)
 }
 
 // EditMessageLiveLocationOpts is the set of optional fields for Bot.EditMessageLiveLocation and Bot.EditMessageLiveLocationWithContext.
 type EditMessageLiveLocationOpts struct {
 	// Unique identifier of the business connection on behalf of which the message to be edited was sent
 	BusinessConnectionId string
-	// Required if inline_message_id is not specified. Unique identifier for the target chat
+	// Required if inline_message_id is not specified. Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username.
 	ChatId int64
-	// Required if inline_message_id is not specified. Identifier of the message to edit
+	// Required if inline_message_id is not specified. Identifier of the message to edit.
 	MessageId int64
-	// Required if chat_id and message_id are not specified. Identifier of the inline message
+	// Required if chat_id and message_id are not specified. Identifier of the inline message.
 	InlineMessageId string
-	// New period in seconds during which the location can be updated, starting from the message send date. If 0x7FFFFFFF is specified, then the location can be updated forever. Otherwise, the new value must not exceed the current live_period by more than a day, and the live location expiration date must remain within the next 90 days. If not specified, then live_period remains unchanged
+	// New period in seconds during which the location can be updated, starting from the message send date. If 0x7FFFFFFF is specified, then the location can be updated forever. Otherwise, the new value must not exceed the current live_period by more than a day, and the live location expiration date must remain within the next 90 days. If not specified, then live_period remains unchanged.
 	LivePeriod *int64
 	// The radius of uncertainty for the location, measured in meters; 0-1500
 	HorizontalAccuracy float64
@@ -1930,7 +2232,7 @@ type EditMessageLiveLocationOpts struct {
 	Heading int64
 	// The maximum distance for proximity alerts about approaching another chat member, in meters. Must be between 1 and 100000 if specified.
 	ProximityAlertRadius int64
-	// A JSON-serialized object for a new inline keyboard.
+	// A JSON-serialized object for a new inline keyboard
 	ReplyMarkup InlineKeyboardMarkup
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -1948,35 +2250,19 @@ func (bot *Bot) EditMessageLiveLocation(latitude float64, longitude float64, opt
 
 // EditMessageLiveLocationWithContext is the same as Bot.EditMessageLiveLocation, but with a context.Context parameter
 func (bot *Bot) EditMessageLiveLocationWithContext(ctx context.Context, latitude float64, longitude float64, opts *EditMessageLiveLocationOpts) (*Message, bool, error) {
-	v := map[string]string{}
-	v["latitude"] = strconv.FormatFloat(latitude, 'f', -1, 64)
-	v["longitude"] = strconv.FormatFloat(longitude, 'f', -1, 64)
+	v := map[string]any{}
+	v["latitude"] = latitude
+	v["longitude"] = longitude
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.ChatId != 0 {
-			v["chat_id"] = strconv.FormatInt(opts.ChatId, 10)
-		}
-		if opts.MessageId != 0 {
-			v["message_id"] = strconv.FormatInt(opts.MessageId, 10)
-		}
-		v["inline_message_id"] = opts.InlineMessageId
-		if opts.LivePeriod != nil {
-			v["live_period"] = strconv.FormatInt(*opts.LivePeriod, 10)
-		}
-		if opts.HorizontalAccuracy != 0.0 {
-			v["horizontal_accuracy"] = strconv.FormatFloat(opts.HorizontalAccuracy, 'f', -1, 64)
-		}
-		if opts.Heading != 0 {
-			v["heading"] = strconv.FormatInt(opts.Heading, 10)
-		}
-		if opts.ProximityAlertRadius != 0 {
-			v["proximity_alert_radius"] = strconv.FormatInt(opts.ProximityAlertRadius, 10)
-		}
-		bs, err := json.Marshal(opts.ReplyMarkup)
-		if err != nil {
-			return nil, false, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-		}
-		v["reply_markup"] = string(bs)
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "chat_id", opts.ChatId, opts.ChatId == 0)
+		addIfValueNotZero(v, "message_id", opts.MessageId, opts.MessageId == 0)
+		addIfValueNotZero(v, "inline_message_id", opts.InlineMessageId, opts.InlineMessageId == "")
+		addIfValueNotZero(v, "live_period", opts.LivePeriod, opts.LivePeriod == nil)
+		addIfValueNotZero(v, "horizontal_accuracy", opts.HorizontalAccuracy, opts.HorizontalAccuracy == 0.0)
+		addIfValueNotZero(v, "heading", opts.Heading, opts.Heading == 0)
+		addIfValueNotZero(v, "proximity_alert_radius", opts.ProximityAlertRadius, opts.ProximityAlertRadius == 0)
+		v["reply_markup"] = opts.ReplyMarkup
 	}
 
 	var reqOpts *RequestOpts
@@ -1984,12 +2270,12 @@ func (bot *Bot) EditMessageLiveLocationWithContext(ctx context.Context, latitude
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "editMessageLiveLocation", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "editMessageLiveLocation", v, reqOpts)
 	if err != nil {
 		return nil, false, err
 	}
 
-	var m Message
+	var m *Message
 	if err := json.Unmarshal(r, &m); err != nil {
 		var b bool
 		if err := json.Unmarshal(r, &b); err != nil {
@@ -1997,7 +2283,7 @@ func (bot *Bot) EditMessageLiveLocationWithContext(ctx context.Context, latitude
 		}
 		return nil, b, nil
 	}
-	return &m, true, nil
+	return m, true, nil
 
 }
 
@@ -2005,13 +2291,13 @@ func (bot *Bot) EditMessageLiveLocationWithContext(ctx context.Context, latitude
 type EditMessageMediaOpts struct {
 	// Unique identifier of the business connection on behalf of which the message to be edited was sent
 	BusinessConnectionId string
-	// Required if inline_message_id is not specified. Unique identifier for the target chat
+	// Required if inline_message_id is not specified. Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username.
 	ChatId int64
-	// Required if inline_message_id is not specified. Identifier of the message to edit
+	// Required if inline_message_id is not specified. Identifier of the message to edit.
 	MessageId int64
-	// Required if chat_id and message_id are not specified. Identifier of the inline message
+	// Required if chat_id and message_id are not specified. Identifier of the inline message.
 	InlineMessageId string
-	// A JSON-serialized object for a new inline keyboard.
+	// A JSON-serialized object for a new inline keyboard
 	ReplyMarkup InlineKeyboardMarkup
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -2019,8 +2305,8 @@ type EditMessageMediaOpts struct {
 
 // EditMessageMedia (https://core.telegram.org/bots/api#editmessagemedia)
 //
-// Use this method to edit animation, audio, document, photo, or video messages, or to add media to text messages. If a message is part of a message album, then it can be edited only to an audio for audio albums, only to a document for document albums and to a photo or a video otherwise. When an inline message is edited, a new file can't be uploaded; use a previously uploaded file via its file_id or specify a URL. On success, if the edited message is not an inline message, the edited Message is returned, otherwise True is returned. Note that business messages that were not sent by the bot and do not contain an inline keyboard can only be edited within 48 hours from the time they were sent.
-//   - media (type InputMedia): A JSON-serialized object for a new media content of the message
+// Use this method to edit animation, audio, document, live photo, photo, or video messages, or to replace a text or a rich message with a media. If a message is part of a message album, then it can be edited only to an audio for audio albums, only to a document for document albums and to a photo, a live photo, or a video otherwise. When an inline message is edited, a new file can't be uploaded; use a previously uploaded file via its file_id or specify a URL. On success, if the edited message is not an inline message, the edited Message is returned, otherwise True is returned. Note that business messages that were not sent by the bot and do not contain an inline keyboard can only be edited within 48 hours from the time they were sent.
+//   - media (type InputMedia): A JSON-serialized object for the new media content of the message
 //   - opts (type EditMessageMediaOpts): All optional parameters.
 func (bot *Bot) EditMessageMedia(media InputMedia, opts *EditMessageMediaOpts) (*Message, bool, error) {
 	return bot.EditMessageMediaWithContext(context.Background(), media, opts)
@@ -2028,27 +2314,14 @@ func (bot *Bot) EditMessageMedia(media InputMedia, opts *EditMessageMediaOpts) (
 
 // EditMessageMediaWithContext is the same as Bot.EditMessageMedia, but with a context.Context parameter
 func (bot *Bot) EditMessageMediaWithContext(ctx context.Context, media InputMedia, opts *EditMessageMediaOpts) (*Message, bool, error) {
-	v := map[string]string{}
-	data := map[string]FileReader{}
-	inputBs, err := media.InputParams("media", data)
-	if err != nil {
-		return nil, false, fmt.Errorf("failed to marshal field media: %w", err)
-	}
-	v["media"] = string(inputBs)
+	v := map[string]any{}
+	v["media"] = media
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.ChatId != 0 {
-			v["chat_id"] = strconv.FormatInt(opts.ChatId, 10)
-		}
-		if opts.MessageId != 0 {
-			v["message_id"] = strconv.FormatInt(opts.MessageId, 10)
-		}
-		v["inline_message_id"] = opts.InlineMessageId
-		bs, err := json.Marshal(opts.ReplyMarkup)
-		if err != nil {
-			return nil, false, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-		}
-		v["reply_markup"] = string(bs)
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "chat_id", opts.ChatId, opts.ChatId == 0)
+		addIfValueNotZero(v, "message_id", opts.MessageId, opts.MessageId == 0)
+		addIfValueNotZero(v, "inline_message_id", opts.InlineMessageId, opts.InlineMessageId == "")
+		v["reply_markup"] = opts.ReplyMarkup
 	}
 
 	var reqOpts *RequestOpts
@@ -2056,12 +2329,12 @@ func (bot *Bot) EditMessageMediaWithContext(ctx context.Context, media InputMedi
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "editMessageMedia", v, data, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "editMessageMedia", v, reqOpts)
 	if err != nil {
 		return nil, false, err
 	}
 
-	var m Message
+	var m *Message
 	if err := json.Unmarshal(r, &m); err != nil {
 		var b bool
 		if err := json.Unmarshal(r, &b); err != nil {
@@ -2069,7 +2342,7 @@ func (bot *Bot) EditMessageMediaWithContext(ctx context.Context, media InputMedi
 		}
 		return nil, b, nil
 	}
-	return &m, true, nil
+	return m, true, nil
 
 }
 
@@ -2077,13 +2350,13 @@ func (bot *Bot) EditMessageMediaWithContext(ctx context.Context, media InputMedi
 type EditMessageReplyMarkupOpts struct {
 	// Unique identifier of the business connection on behalf of which the message to be edited was sent
 	BusinessConnectionId string
-	// Required if inline_message_id is not specified. Unique identifier for the target chat
+	// Required if inline_message_id is not specified. Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username.
 	ChatId int64
-	// Required if inline_message_id is not specified. Identifier of the message to edit
+	// Required if inline_message_id is not specified. Identifier of the message to edit.
 	MessageId int64
-	// Required if chat_id and message_id are not specified. Identifier of the inline message
+	// Required if chat_id and message_id are not specified. Identifier of the inline message.
 	InlineMessageId string
-	// A JSON-serialized object for an inline keyboard.
+	// A JSON-serialized object for an inline keyboard
 	ReplyMarkup InlineKeyboardMarkup
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -2099,21 +2372,13 @@ func (bot *Bot) EditMessageReplyMarkup(opts *EditMessageReplyMarkupOpts) (*Messa
 
 // EditMessageReplyMarkupWithContext is the same as Bot.EditMessageReplyMarkup, but with a context.Context parameter
 func (bot *Bot) EditMessageReplyMarkupWithContext(ctx context.Context, opts *EditMessageReplyMarkupOpts) (*Message, bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.ChatId != 0 {
-			v["chat_id"] = strconv.FormatInt(opts.ChatId, 10)
-		}
-		if opts.MessageId != 0 {
-			v["message_id"] = strconv.FormatInt(opts.MessageId, 10)
-		}
-		v["inline_message_id"] = opts.InlineMessageId
-		bs, err := json.Marshal(opts.ReplyMarkup)
-		if err != nil {
-			return nil, false, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-		}
-		v["reply_markup"] = string(bs)
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "chat_id", opts.ChatId, opts.ChatId == 0)
+		addIfValueNotZero(v, "message_id", opts.MessageId, opts.MessageId == 0)
+		addIfValueNotZero(v, "inline_message_id", opts.InlineMessageId, opts.InlineMessageId == "")
+		v["reply_markup"] = opts.ReplyMarkup
 	}
 
 	var reqOpts *RequestOpts
@@ -2121,12 +2386,12 @@ func (bot *Bot) EditMessageReplyMarkupWithContext(ctx context.Context, opts *Edi
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "editMessageReplyMarkup", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "editMessageReplyMarkup", v, reqOpts)
 	if err != nil {
 		return nil, false, err
 	}
 
-	var m Message
+	var m *Message
 	if err := json.Unmarshal(r, &m); err != nil {
 		var b bool
 		if err := json.Unmarshal(r, &b); err != nil {
@@ -2134,7 +2399,7 @@ func (bot *Bot) EditMessageReplyMarkupWithContext(ctx context.Context, opts *Edi
 		}
 		return nil, b, nil
 	}
-	return &m, true, nil
+	return m, true, nil
 
 }
 
@@ -2142,19 +2407,23 @@ func (bot *Bot) EditMessageReplyMarkupWithContext(ctx context.Context, opts *Edi
 type EditMessageTextOpts struct {
 	// Unique identifier of the business connection on behalf of which the message to be edited was sent
 	BusinessConnectionId string
-	// Required if inline_message_id is not specified. Unique identifier for the target chat
+	// Required if inline_message_id is not specified. Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username.
 	ChatId int64
-	// Required if inline_message_id is not specified. Identifier of the message to edit
+	// Required if inline_message_id is not specified. Identifier of the message to edit.
 	MessageId int64
-	// Required if chat_id and message_id are not specified. Identifier of the inline message
+	// Required if chat_id and message_id are not specified. Identifier of the inline message.
 	InlineMessageId string
+	// New text of the message, 1-4096 characters after entity parsing; required if rich_message isn't specified
+	Text string
 	// Mode for parsing entities in the message text. See formatting options for more details.
 	ParseMode string
 	// A JSON-serialized list of special entities that appear in message text, which can be specified instead of parse_mode
 	Entities []MessageEntity
 	// Link preview generation options for the message
 	LinkPreviewOptions *LinkPreviewOptions
-	// A JSON-serialized object for an inline keyboard.
+	// New rich content of the message; required if text isn't specified. Direct upload of new files and explicit upload of files by a URL isn't supported when an inline message is edited.
+	RichMessage *InputRichMessage
+	// A JSON-serialized object for an inline keyboard
 	ReplyMarkup InlineKeyboardMarkup
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -2162,46 +2431,26 @@ type EditMessageTextOpts struct {
 
 // EditMessageText (https://core.telegram.org/bots/api#editmessagetext)
 //
-// Use this method to edit text and game messages. On success, if the edited message is not an inline message, the edited Message is returned, otherwise True is returned. Note that business messages that were not sent by the bot and do not contain an inline keyboard can only be edited within 48 hours from the time they were sent.
-//   - text (type string): New text of the message, 1-4096 characters after entities parsing
+// Use this method to edit text, rich and game messages. On success, if the edited message is not an inline message, the edited Message is returned, otherwise True is returned. Note that business messages that were not sent by the bot and do not contain an inline keyboard can only be edited within 48 hours from the time they were sent.
 //   - opts (type EditMessageTextOpts): All optional parameters.
-func (bot *Bot) EditMessageText(text string, opts *EditMessageTextOpts) (*Message, bool, error) {
-	return bot.EditMessageTextWithContext(context.Background(), text, opts)
+func (bot *Bot) EditMessageText(opts *EditMessageTextOpts) (*Message, bool, error) {
+	return bot.EditMessageTextWithContext(context.Background(), opts)
 }
 
 // EditMessageTextWithContext is the same as Bot.EditMessageText, but with a context.Context parameter
-func (bot *Bot) EditMessageTextWithContext(ctx context.Context, text string, opts *EditMessageTextOpts) (*Message, bool, error) {
-	v := map[string]string{}
-	v["text"] = text
+func (bot *Bot) EditMessageTextWithContext(ctx context.Context, opts *EditMessageTextOpts) (*Message, bool, error) {
+	v := map[string]any{}
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.ChatId != 0 {
-			v["chat_id"] = strconv.FormatInt(opts.ChatId, 10)
-		}
-		if opts.MessageId != 0 {
-			v["message_id"] = strconv.FormatInt(opts.MessageId, 10)
-		}
-		v["inline_message_id"] = opts.InlineMessageId
-		v["parse_mode"] = opts.ParseMode
-		if opts.Entities != nil {
-			bs, err := json.Marshal(opts.Entities)
-			if err != nil {
-				return nil, false, fmt.Errorf("failed to marshal field entities: %w", err)
-			}
-			v["entities"] = string(bs)
-		}
-		if opts.LinkPreviewOptions != nil {
-			bs, err := json.Marshal(opts.LinkPreviewOptions)
-			if err != nil {
-				return nil, false, fmt.Errorf("failed to marshal field link_preview_options: %w", err)
-			}
-			v["link_preview_options"] = string(bs)
-		}
-		bs, err := json.Marshal(opts.ReplyMarkup)
-		if err != nil {
-			return nil, false, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-		}
-		v["reply_markup"] = string(bs)
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "chat_id", opts.ChatId, opts.ChatId == 0)
+		addIfValueNotZero(v, "message_id", opts.MessageId, opts.MessageId == 0)
+		addIfValueNotZero(v, "inline_message_id", opts.InlineMessageId, opts.InlineMessageId == "")
+		addIfValueNotZero(v, "text", opts.Text, opts.Text == "")
+		addIfValueNotZero(v, "parse_mode", opts.ParseMode, opts.ParseMode == "")
+		addIfValueNotZero(v, "entities", opts.Entities, opts.Entities == nil)
+		addIfValueNotZero(v, "link_preview_options", opts.LinkPreviewOptions, opts.LinkPreviewOptions == nil)
+		addIfValueNotZero(v, "rich_message", opts.RichMessage, opts.RichMessage == nil)
+		v["reply_markup"] = opts.ReplyMarkup
 	}
 
 	var reqOpts *RequestOpts
@@ -2209,12 +2458,12 @@ func (bot *Bot) EditMessageTextWithContext(ctx context.Context, text string, opt
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "editMessageText", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "editMessageText", v, reqOpts)
 	if err != nil {
 		return nil, false, err
 	}
 
-	var m Message
+	var m *Message
 	if err := json.Unmarshal(r, &m); err != nil {
 		var b bool
 		if err := json.Unmarshal(r, &b); err != nil {
@@ -2222,8 +2471,98 @@ func (bot *Bot) EditMessageTextWithContext(ctx context.Context, text string, opt
 		}
 		return nil, b, nil
 	}
-	return &m, true, nil
+	return m, true, nil
 
+}
+
+// EditMessageWidgetDataOpts is the set of optional fields for Bot.EditMessageWidgetData and Bot.EditMessageWidgetDataWithContext.
+type EditMessageWidgetDataOpts struct {
+	// Required if inline_message_id is not specified. Unique identifier for the target chat or username of the target supergroup in the format @username.
+	ChatId int64
+	// Required if inline_message_id is not specified. Identifier of the message with the widget.
+	MessageId int64
+	// Required if chat_id and message_id are not specified. Identifier of the inline message.
+	InlineMessageId string
+	// New public data of the widget, 0-1024 bytes; pass an empty string to remove the public data. If omitted, then the public data isn't changed.
+	PublicData string
+	// New data of the widget, which is specific to the message, 0-1024 bytes; pass an empty string to remove the data. If omitted, then the data isn't changed.
+	ChatData string
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// EditMessageWidgetData (https://core.telegram.org/bots/api#editmessagewidgetdata)
+//
+// Use this method to edit data of a widget in a message sent by the bot or via the bot (for inline bots). Public data of a shared widget can be changed at most once per second. On success, True is returned.
+//   - opts (type EditMessageWidgetDataOpts): All optional parameters.
+func (bot *Bot) EditMessageWidgetData(opts *EditMessageWidgetDataOpts) (bool, error) {
+	return bot.EditMessageWidgetDataWithContext(context.Background(), opts)
+}
+
+// EditMessageWidgetDataWithContext is the same as Bot.EditMessageWidgetData, but with a context.Context parameter
+func (bot *Bot) EditMessageWidgetDataWithContext(ctx context.Context, opts *EditMessageWidgetDataOpts) (bool, error) {
+	v := map[string]any{}
+	if opts != nil {
+		addIfValueNotZero(v, "chat_id", opts.ChatId, opts.ChatId == 0)
+		addIfValueNotZero(v, "message_id", opts.MessageId, opts.MessageId == 0)
+		addIfValueNotZero(v, "inline_message_id", opts.InlineMessageId, opts.InlineMessageId == "")
+		addIfValueNotZero(v, "public_data", opts.PublicData, opts.PublicData == "")
+		addIfValueNotZero(v, "chat_data", opts.ChatData, opts.ChatData == "")
+	}
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "editMessageWidgetData", v, reqOpts)
+	if err != nil {
+		return false, err
+	}
+
+	var b bool
+	return b, json.Unmarshal(r, &b)
+}
+
+// EditSharedWidgetDataOpts is the set of optional fields for Bot.EditSharedWidgetData and Bot.EditSharedWidgetDataWithContext.
+type EditSharedWidgetDataOpts struct {
+	// The maximum amount of time in seconds that the public data of the widget may be cached client-side; 5-3600. If omitted, then the current value is kept, which is 30 by default.
+	CacheTime int64
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// EditSharedWidgetData (https://core.telegram.org/bots/api#editsharedwidgetdata)
+//
+// Use this method to edit public data of a shared widget created by the bot. A shared widget can be edited at most once per second. On success, True is returned.
+//   - widgetId (type string): Unique identifier of the shared widget
+//   - publicData (type string): New public data of the widget, 0-1024 bytes; pass an empty string to remove the public data
+//   - opts (type EditSharedWidgetDataOpts): All optional parameters.
+func (bot *Bot) EditSharedWidgetData(widgetId string, publicData string, opts *EditSharedWidgetDataOpts) (bool, error) {
+	return bot.EditSharedWidgetDataWithContext(context.Background(), widgetId, publicData, opts)
+}
+
+// EditSharedWidgetDataWithContext is the same as Bot.EditSharedWidgetData, but with a context.Context parameter
+func (bot *Bot) EditSharedWidgetDataWithContext(ctx context.Context, widgetId string, publicData string, opts *EditSharedWidgetDataOpts) (bool, error) {
+	v := map[string]any{}
+	v["widget_id"] = widgetId
+	v["public_data"] = publicData
+	if opts != nil {
+		addIfValueNotZero(v, "cache_time", opts.CacheTime, opts.CacheTime == 0)
+	}
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "editSharedWidgetData", v, reqOpts)
+	if err != nil {
+		return false, err
+	}
+
+	var b bool
+	return b, json.Unmarshal(r, &b)
 }
 
 // EditStoryOpts is the set of optional fields for Bot.EditStory and Bot.EditStoryWithContext.
@@ -2253,31 +2592,15 @@ func (bot *Bot) EditStory(businessConnectionId string, storyId int64, content In
 
 // EditStoryWithContext is the same as Bot.EditStory, but with a context.Context parameter
 func (bot *Bot) EditStoryWithContext(ctx context.Context, businessConnectionId string, storyId int64, content InputStoryContent, opts *EditStoryOpts) (*Story, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["business_connection_id"] = businessConnectionId
-	v["story_id"] = strconv.FormatInt(storyId, 10)
-	bs, err := json.Marshal(content)
-	if err != nil {
-		return nil, fmt.Errorf("failed to marshal field content: %w", err)
-	}
-	v["content"] = string(bs)
+	v["story_id"] = storyId
+	v["content"] = content
 	if opts != nil {
-		v["caption"] = opts.Caption
-		v["parse_mode"] = opts.ParseMode
-		if opts.CaptionEntities != nil {
-			bs, err := json.Marshal(opts.CaptionEntities)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field caption_entities: %w", err)
-			}
-			v["caption_entities"] = string(bs)
-		}
-		if opts.Areas != nil {
-			bs, err := json.Marshal(opts.Areas)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field areas: %w", err)
-			}
-			v["areas"] = string(bs)
-		}
+		addIfValueNotZero(v, "caption", opts.Caption, opts.Caption == "")
+		addIfValueNotZero(v, "parse_mode", opts.ParseMode, opts.ParseMode == "")
+		addIfValueNotZero(v, "caption_entities", opts.CaptionEntities, opts.CaptionEntities == nil)
+		addIfValueNotZero(v, "areas", opts.Areas, opts.Areas == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -2285,13 +2608,13 @@ func (bot *Bot) EditStoryWithContext(ctx context.Context, businessConnectionId s
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "editStory", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "editStory", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var s Story
-	return &s, json.Unmarshal(r, &s)
+	var s *Story
+	return s, json.Unmarshal(r, &s)
 }
 
 // EditUserStarSubscriptionOpts is the set of optional fields for Bot.EditUserStarSubscription and Bot.EditUserStarSubscriptionWithContext.
@@ -2313,17 +2636,17 @@ func (bot *Bot) EditUserStarSubscription(userId int64, telegramPaymentChargeId s
 
 // EditUserStarSubscriptionWithContext is the same as Bot.EditUserStarSubscription, but with a context.Context parameter
 func (bot *Bot) EditUserStarSubscriptionWithContext(ctx context.Context, userId int64, telegramPaymentChargeId string, isCanceled bool, opts *EditUserStarSubscriptionOpts) (bool, error) {
-	v := map[string]string{}
-	v["user_id"] = strconv.FormatInt(userId, 10)
+	v := map[string]any{}
+	v["user_id"] = userId
 	v["telegram_payment_charge_id"] = telegramPaymentChargeId
-	v["is_canceled"] = strconv.FormatBool(isCanceled)
+	v["is_canceled"] = isCanceled
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "editUserStarSubscription", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "editUserStarSubscription", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -2341,7 +2664,7 @@ type ExportChatInviteLinkOpts struct {
 // ExportChatInviteLink (https://core.telegram.org/bots/api#exportchatinvitelink)
 //
 // Use this method to generate a new primary invite link for a chat; any previously generated primary link is revoked. The bot must be an administrator in the chat for this to work and must have the appropriate administrator rights. Returns the new invite link as String on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target channel in the format @username
 //   - opts (type ExportChatInviteLinkOpts): All optional parameters.
 func (bot *Bot) ExportChatInviteLink(chatId int64, opts *ExportChatInviteLinkOpts) (string, error) {
 	return bot.ExportChatInviteLinkWithContext(context.Background(), chatId, opts)
@@ -2349,15 +2672,15 @@ func (bot *Bot) ExportChatInviteLink(chatId int64, opts *ExportChatInviteLinkOpt
 
 // ExportChatInviteLinkWithContext is the same as Bot.ExportChatInviteLink, but with a context.Context parameter
 func (bot *Bot) ExportChatInviteLinkWithContext(ctx context.Context, chatId int64, opts *ExportChatInviteLinkOpts) (string, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "exportChatInviteLink", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "exportChatInviteLink", v, reqOpts)
 	if err != nil {
 		return "", err
 	}
@@ -2368,7 +2691,7 @@ func (bot *Bot) ExportChatInviteLinkWithContext(ctx context.Context, chatId int6
 
 // ForwardMessageOpts is the set of optional fields for Bot.ForwardMessage and Bot.ForwardMessageWithContext.
 type ForwardMessageOpts struct {
-	// Unique identifier for the target message thread (topic) of the forum; for forum supergroups only
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
 	MessageThreadId int64
 	// Identifier of the direct messages topic to which the message will be forwarded; required if the message is forwarded to a direct messages chat
 	DirectMessagesTopicId int64
@@ -2378,6 +2701,8 @@ type ForwardMessageOpts struct {
 	DisableNotification bool
 	// Protects the contents of the forwarded message from forwarding and saving
 	ProtectContent bool
+	// Unique identifier of the message effect to be added to the message; only available when forwarding to private chats
+	MessageEffectId string
 	// A JSON-serialized object containing the parameters of the suggested post to send; for direct messages chats only
 	SuggestedPostParameters *SuggestedPostParameters
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
@@ -2387,7 +2712,7 @@ type ForwardMessageOpts struct {
 // ForwardMessage (https://core.telegram.org/bots/api#forwardmessage)
 //
 // Use this method to forward messages of any kind. Service messages and messages with protected content can't be forwarded. On success, the sent Message is returned.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username
 //   - fromChatId (type int64): Unique identifier for the chat where the original message was sent
 //   - messageId (type int64): Message identifier in the chat specified in from_chat_id
 //   - opts (type ForwardMessageOpts): All optional parameters.
@@ -2397,29 +2722,18 @@ func (bot *Bot) ForwardMessage(chatId int64, fromChatId int64, messageId int64, 
 
 // ForwardMessageWithContext is the same as Bot.ForwardMessage, but with a context.Context parameter
 func (bot *Bot) ForwardMessageWithContext(ctx context.Context, chatId int64, fromChatId int64, messageId int64, opts *ForwardMessageOpts) (*Message, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["from_chat_id"] = strconv.FormatInt(fromChatId, 10)
-	v["message_id"] = strconv.FormatInt(messageId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["from_chat_id"] = fromChatId
+	v["message_id"] = messageId
 	if opts != nil {
-		if opts.MessageThreadId != 0 {
-			v["message_thread_id"] = strconv.FormatInt(opts.MessageThreadId, 10)
-		}
-		if opts.DirectMessagesTopicId != 0 {
-			v["direct_messages_topic_id"] = strconv.FormatInt(opts.DirectMessagesTopicId, 10)
-		}
-		if opts.VideoStartTimestamp != 0 {
-			v["video_start_timestamp"] = strconv.FormatInt(opts.VideoStartTimestamp, 10)
-		}
-		v["disable_notification"] = strconv.FormatBool(opts.DisableNotification)
-		v["protect_content"] = strconv.FormatBool(opts.ProtectContent)
-		if opts.SuggestedPostParameters != nil {
-			bs, err := json.Marshal(opts.SuggestedPostParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field suggested_post_parameters: %w", err)
-			}
-			v["suggested_post_parameters"] = string(bs)
-		}
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "direct_messages_topic_id", opts.DirectMessagesTopicId, opts.DirectMessagesTopicId == 0)
+		addIfValueNotZero(v, "video_start_timestamp", opts.VideoStartTimestamp, opts.VideoStartTimestamp == 0)
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "message_effect_id", opts.MessageEffectId, opts.MessageEffectId == "")
+		addIfValueNotZero(v, "suggested_post_parameters", opts.SuggestedPostParameters, opts.SuggestedPostParameters == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -2427,18 +2741,18 @@ func (bot *Bot) ForwardMessageWithContext(ctx context.Context, chatId int64, fro
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "forwardMessage", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "forwardMessage", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var m Message
-	return &m, json.Unmarshal(r, &m)
+	var m *Message
+	return m, json.Unmarshal(r, &m)
 }
 
 // ForwardMessagesOpts is the set of optional fields for Bot.ForwardMessages and Bot.ForwardMessagesWithContext.
 type ForwardMessagesOpts struct {
-	// Unique identifier for the target message thread (topic) of the forum; for forum supergroups only
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
 	MessageThreadId int64
 	// Identifier of the direct messages topic to which the messages will be forwarded; required if the messages are forwarded to a direct messages chat
 	DirectMessagesTopicId int64
@@ -2452,8 +2766,8 @@ type ForwardMessagesOpts struct {
 
 // ForwardMessages (https://core.telegram.org/bots/api#forwardmessages)
 //
-// Use this method to forward multiple messages of any kind. If some of the specified messages can't be found or forwarded, they are skipped. Service messages and messages with protected content can't be forwarded. Album grouping is kept for forwarded messages. On success, an array of MessageId of the sent messages is returned.
-//   - chatId (type int64): Unique identifier for the target chat
+// Use this method to forward multiple messages of any kind. If some of the specified messages can't be found or forwarded, they are skipped. Service messages and messages with protected content can't be forwarded. Album grouping is kept for forwarded messages. On success, an Array of MessageId of the sent messages is returned.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username
 //   - fromChatId (type int64): Unique identifier for the chat where the original messages were sent
 //   - messageIds (type []int64): A JSON-serialized list of 1-100 identifiers of messages in the chat from_chat_id to forward. The identifiers must be specified in a strictly increasing order.
 //   - opts (type ForwardMessagesOpts): All optional parameters.
@@ -2463,25 +2777,15 @@ func (bot *Bot) ForwardMessages(chatId int64, fromChatId int64, messageIds []int
 
 // ForwardMessagesWithContext is the same as Bot.ForwardMessages, but with a context.Context parameter
 func (bot *Bot) ForwardMessagesWithContext(ctx context.Context, chatId int64, fromChatId int64, messageIds []int64, opts *ForwardMessagesOpts) ([]MessageId, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["from_chat_id"] = strconv.FormatInt(fromChatId, 10)
-	if messageIds != nil {
-		bs, err := json.Marshal(messageIds)
-		if err != nil {
-			return nil, fmt.Errorf("failed to marshal field message_ids: %w", err)
-		}
-		v["message_ids"] = string(bs)
-	}
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["from_chat_id"] = fromChatId
+	v["message_ids"] = messageIds
 	if opts != nil {
-		if opts.MessageThreadId != 0 {
-			v["message_thread_id"] = strconv.FormatInt(opts.MessageThreadId, 10)
-		}
-		if opts.DirectMessagesTopicId != 0 {
-			v["direct_messages_topic_id"] = strconv.FormatInt(opts.DirectMessagesTopicId, 10)
-		}
-		v["disable_notification"] = strconv.FormatBool(opts.DisableNotification)
-		v["protect_content"] = strconv.FormatBool(opts.ProtectContent)
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "direct_messages_topic_id", opts.DirectMessagesTopicId, opts.DirectMessagesTopicId == 0)
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
 	}
 
 	var reqOpts *RequestOpts
@@ -2489,7 +2793,7 @@ func (bot *Bot) ForwardMessagesWithContext(ctx context.Context, chatId int64, fr
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "forwardMessages", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "forwardMessages", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
@@ -2514,20 +2818,20 @@ func (bot *Bot) GetAvailableGifts(opts *GetAvailableGiftsOpts) (*Gifts, error) {
 
 // GetAvailableGiftsWithContext is the same as Bot.GetAvailableGifts, but with a context.Context parameter
 func (bot *Bot) GetAvailableGiftsWithContext(ctx context.Context, opts *GetAvailableGiftsOpts) (*Gifts, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getAvailableGifts", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getAvailableGifts", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var g Gifts
-	return &g, json.Unmarshal(r, &g)
+	var g *Gifts
+	return g, json.Unmarshal(r, &g)
 }
 
 // GetBusinessAccountGiftsOpts is the set of optional fields for Bot.GetBusinessAccountGifts and Bot.GetBusinessAccountGiftsWithContext.
@@ -2538,15 +2842,19 @@ type GetBusinessAccountGiftsOpts struct {
 	ExcludeSaved bool
 	// Pass True to exclude gifts that can be purchased an unlimited number of times
 	ExcludeUnlimited bool
-	// Pass True to exclude gifts that can be purchased a limited number of times
-	ExcludeLimited bool
+	// Pass True to exclude gifts that can be purchased a limited number of times and can be upgraded to unique
+	ExcludeLimitedUpgradable bool
+	// Pass True to exclude gifts that can be purchased a limited number of times and can't be upgraded to unique
+	ExcludeLimitedNonUpgradable bool
 	// Pass True to exclude unique gifts
 	ExcludeUnique bool
+	// Pass True to exclude gifts that were assigned from the TON blockchain and can't be resold or transferred in Telegram
+	ExcludeFromBlockchain bool
 	// Pass True to sort results by gift price instead of send date. Sorting is applied before pagination.
 	SortByPrice bool
 	// Offset of the first entry to return as received from the previous request; use empty string to get the first chunk of results
 	Offset string
-	// The maximum number of gifts to be returned; 1-100. Defaults to 100
+	// The maximum number of gifts to be returned; 1-100. Defaults to 100.
 	Limit int64
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -2563,19 +2871,19 @@ func (bot *Bot) GetBusinessAccountGifts(businessConnectionId string, opts *GetBu
 
 // GetBusinessAccountGiftsWithContext is the same as Bot.GetBusinessAccountGifts, but with a context.Context parameter
 func (bot *Bot) GetBusinessAccountGiftsWithContext(ctx context.Context, businessConnectionId string, opts *GetBusinessAccountGiftsOpts) (*OwnedGifts, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["business_connection_id"] = businessConnectionId
 	if opts != nil {
-		v["exclude_unsaved"] = strconv.FormatBool(opts.ExcludeUnsaved)
-		v["exclude_saved"] = strconv.FormatBool(opts.ExcludeSaved)
-		v["exclude_unlimited"] = strconv.FormatBool(opts.ExcludeUnlimited)
-		v["exclude_limited"] = strconv.FormatBool(opts.ExcludeLimited)
-		v["exclude_unique"] = strconv.FormatBool(opts.ExcludeUnique)
-		v["sort_by_price"] = strconv.FormatBool(opts.SortByPrice)
-		v["offset"] = opts.Offset
-		if opts.Limit != 0 {
-			v["limit"] = strconv.FormatInt(opts.Limit, 10)
-		}
+		addIfValueNotZero(v, "exclude_unsaved", opts.ExcludeUnsaved, opts.ExcludeUnsaved == false)
+		addIfValueNotZero(v, "exclude_saved", opts.ExcludeSaved, opts.ExcludeSaved == false)
+		addIfValueNotZero(v, "exclude_unlimited", opts.ExcludeUnlimited, opts.ExcludeUnlimited == false)
+		addIfValueNotZero(v, "exclude_limited_upgradable", opts.ExcludeLimitedUpgradable, opts.ExcludeLimitedUpgradable == false)
+		addIfValueNotZero(v, "exclude_limited_non_upgradable", opts.ExcludeLimitedNonUpgradable, opts.ExcludeLimitedNonUpgradable == false)
+		addIfValueNotZero(v, "exclude_unique", opts.ExcludeUnique, opts.ExcludeUnique == false)
+		addIfValueNotZero(v, "exclude_from_blockchain", opts.ExcludeFromBlockchain, opts.ExcludeFromBlockchain == false)
+		addIfValueNotZero(v, "sort_by_price", opts.SortByPrice, opts.SortByPrice == false)
+		addIfValueNotZero(v, "offset", opts.Offset, opts.Offset == "")
+		addIfValueNotZero(v, "limit", opts.Limit, opts.Limit == 0)
 	}
 
 	var reqOpts *RequestOpts
@@ -2583,13 +2891,13 @@ func (bot *Bot) GetBusinessAccountGiftsWithContext(ctx context.Context, business
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getBusinessAccountGifts", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getBusinessAccountGifts", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var o OwnedGifts
-	return &o, json.Unmarshal(r, &o)
+	var o *OwnedGifts
+	return o, json.Unmarshal(r, &o)
 }
 
 // GetBusinessAccountStarBalanceOpts is the set of optional fields for Bot.GetBusinessAccountStarBalance and Bot.GetBusinessAccountStarBalanceWithContext.
@@ -2609,7 +2917,7 @@ func (bot *Bot) GetBusinessAccountStarBalance(businessConnectionId string, opts 
 
 // GetBusinessAccountStarBalanceWithContext is the same as Bot.GetBusinessAccountStarBalance, but with a context.Context parameter
 func (bot *Bot) GetBusinessAccountStarBalanceWithContext(ctx context.Context, businessConnectionId string, opts *GetBusinessAccountStarBalanceOpts) (*StarAmount, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["business_connection_id"] = businessConnectionId
 
 	var reqOpts *RequestOpts
@@ -2617,13 +2925,13 @@ func (bot *Bot) GetBusinessAccountStarBalanceWithContext(ctx context.Context, bu
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getBusinessAccountStarBalance", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getBusinessAccountStarBalance", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var s StarAmount
-	return &s, json.Unmarshal(r, &s)
+	var s *StarAmount
+	return s, json.Unmarshal(r, &s)
 }
 
 // GetBusinessConnectionOpts is the set of optional fields for Bot.GetBusinessConnection and Bot.GetBusinessConnectionWithContext.
@@ -2643,7 +2951,7 @@ func (bot *Bot) GetBusinessConnection(businessConnectionId string, opts *GetBusi
 
 // GetBusinessConnectionWithContext is the same as Bot.GetBusinessConnection, but with a context.Context parameter
 func (bot *Bot) GetBusinessConnectionWithContext(ctx context.Context, businessConnectionId string, opts *GetBusinessConnectionOpts) (*BusinessConnection, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["business_connection_id"] = businessConnectionId
 
 	var reqOpts *RequestOpts
@@ -2651,13 +2959,13 @@ func (bot *Bot) GetBusinessConnectionWithContext(ctx context.Context, businessCo
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getBusinessConnection", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getBusinessConnection", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var b BusinessConnection
-	return &b, json.Unmarshal(r, &b)
+	var b *BusinessConnection
+	return b, json.Unmarshal(r, &b)
 }
 
 // GetChatOpts is the set of optional fields for Bot.GetChat and Bot.GetChatWithContext.
@@ -2669,7 +2977,7 @@ type GetChatOpts struct {
 // GetChat (https://core.telegram.org/bots/api#getchat)
 //
 // Use this method to get up-to-date information about the chat. Returns a ChatFullInfo object on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup or channel in the format @username
 //   - opts (type GetChatOpts): All optional parameters.
 func (bot *Bot) GetChat(chatId int64, opts *GetChatOpts) (*ChatFullInfo, error) {
 	return bot.GetChatWithContext(context.Background(), chatId, opts)
@@ -2677,33 +2985,35 @@ func (bot *Bot) GetChat(chatId int64, opts *GetChatOpts) (*ChatFullInfo, error) 
 
 // GetChatWithContext is the same as Bot.GetChat, but with a context.Context parameter
 func (bot *Bot) GetChatWithContext(ctx context.Context, chatId int64, opts *GetChatOpts) (*ChatFullInfo, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getChat", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getChat", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var c ChatFullInfo
-	return &c, json.Unmarshal(r, &c)
+	var c *ChatFullInfo
+	return c, json.Unmarshal(r, &c)
 }
 
 // GetChatAdministratorsOpts is the set of optional fields for Bot.GetChatAdministrators and Bot.GetChatAdministratorsWithContext.
 type GetChatAdministratorsOpts struct {
+	// Pass True to additionally receive all bots that are administrators of the chat. By default, bots other than the current bot are omitted.
+	ReturnBots bool
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
 }
 
 // GetChatAdministrators (https://core.telegram.org/bots/api#getchatadministrators)
 //
-// Use this method to get a list of administrators in a chat, which aren't bots. Returns an Array of ChatMember objects.
-//   - chatId (type int64): Unique identifier for the target chat
+// Use this method to get a list of administrators in a chat. Returns an Array of ChatMember objects.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup or channel in the format @username
 //   - opts (type GetChatAdministratorsOpts): All optional parameters.
 func (bot *Bot) GetChatAdministrators(chatId int64, opts *GetChatAdministratorsOpts) ([]ChatMember, error) {
 	return bot.GetChatAdministratorsWithContext(context.Background(), chatId, opts)
@@ -2711,20 +3021,89 @@ func (bot *Bot) GetChatAdministrators(chatId int64, opts *GetChatAdministratorsO
 
 // GetChatAdministratorsWithContext is the same as Bot.GetChatAdministrators, but with a context.Context parameter
 func (bot *Bot) GetChatAdministratorsWithContext(ctx context.Context, chatId int64, opts *GetChatAdministratorsOpts) ([]ChatMember, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	if opts != nil {
+		addIfValueNotZero(v, "return_bots", opts.ReturnBots, opts.ReturnBots == false)
+	}
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getChatAdministrators", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getChatAdministrators", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
 	return unmarshalChatMemberArray(r)
+}
+
+// GetChatGiftsOpts is the set of optional fields for Bot.GetChatGifts and Bot.GetChatGiftsWithContext.
+type GetChatGiftsOpts struct {
+	// Pass True to exclude gifts that aren't saved to the chat's profile page. Always True, unless the bot has the can_post_messages administrator right in the channel.
+	ExcludeUnsaved bool
+	// Pass True to exclude gifts that are saved to the chat's profile page. Always False, unless the bot has the can_post_messages administrator right in the channel.
+	ExcludeSaved bool
+	// Pass True to exclude gifts that can be purchased an unlimited number of times
+	ExcludeUnlimited bool
+	// Pass True to exclude gifts that can be purchased a limited number of times and can be upgraded to unique
+	ExcludeLimitedUpgradable bool
+	// Pass True to exclude gifts that can be purchased a limited number of times and can't be upgraded to unique
+	ExcludeLimitedNonUpgradable bool
+	// Pass True to exclude gifts that were assigned from the TON blockchain and can't be resold or transferred in Telegram
+	ExcludeFromBlockchain bool
+	// Pass True to exclude unique gifts
+	ExcludeUnique bool
+	// Pass True to sort results by gift price instead of send date. Sorting is applied before pagination.
+	SortByPrice bool
+	// Offset of the first entry to return as received from the previous request; use an empty string to get the first chunk of results
+	Offset string
+	// The maximum number of gifts to be returned; 1-100. Defaults to 100.
+	Limit int64
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// GetChatGifts (https://core.telegram.org/bots/api#getchatgifts)
+//
+// Returns the gifts owned by a chat. Returns OwnedGifts on success.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target channel in the format @username
+//   - opts (type GetChatGiftsOpts): All optional parameters.
+func (bot *Bot) GetChatGifts(chatId int64, opts *GetChatGiftsOpts) (*OwnedGifts, error) {
+	return bot.GetChatGiftsWithContext(context.Background(), chatId, opts)
+}
+
+// GetChatGiftsWithContext is the same as Bot.GetChatGifts, but with a context.Context parameter
+func (bot *Bot) GetChatGiftsWithContext(ctx context.Context, chatId int64, opts *GetChatGiftsOpts) (*OwnedGifts, error) {
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	if opts != nil {
+		addIfValueNotZero(v, "exclude_unsaved", opts.ExcludeUnsaved, opts.ExcludeUnsaved == false)
+		addIfValueNotZero(v, "exclude_saved", opts.ExcludeSaved, opts.ExcludeSaved == false)
+		addIfValueNotZero(v, "exclude_unlimited", opts.ExcludeUnlimited, opts.ExcludeUnlimited == false)
+		addIfValueNotZero(v, "exclude_limited_upgradable", opts.ExcludeLimitedUpgradable, opts.ExcludeLimitedUpgradable == false)
+		addIfValueNotZero(v, "exclude_limited_non_upgradable", opts.ExcludeLimitedNonUpgradable, opts.ExcludeLimitedNonUpgradable == false)
+		addIfValueNotZero(v, "exclude_from_blockchain", opts.ExcludeFromBlockchain, opts.ExcludeFromBlockchain == false)
+		addIfValueNotZero(v, "exclude_unique", opts.ExcludeUnique, opts.ExcludeUnique == false)
+		addIfValueNotZero(v, "sort_by_price", opts.SortByPrice, opts.SortByPrice == false)
+		addIfValueNotZero(v, "offset", opts.Offset, opts.Offset == "")
+		addIfValueNotZero(v, "limit", opts.Limit, opts.Limit == 0)
+	}
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "getChatGifts", v, reqOpts)
+	if err != nil {
+		return nil, err
+	}
+
+	var o *OwnedGifts
+	return o, json.Unmarshal(r, &o)
 }
 
 // GetChatMemberOpts is the set of optional fields for Bot.GetChatMember and Bot.GetChatMemberWithContext.
@@ -2736,7 +3115,7 @@ type GetChatMemberOpts struct {
 // GetChatMember (https://core.telegram.org/bots/api#getchatmember)
 //
 // Use this method to get information about a member of a chat. The method is only guaranteed to work for other users if the bot is an administrator in the chat. Returns a ChatMember object on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup or channel in the format @username
 //   - userId (type int64): Unique identifier of the target user
 //   - opts (type GetChatMemberOpts): All optional parameters.
 func (bot *Bot) GetChatMember(chatId int64, userId int64, opts *GetChatMemberOpts) (ChatMember, error) {
@@ -2745,16 +3124,16 @@ func (bot *Bot) GetChatMember(chatId int64, userId int64, opts *GetChatMemberOpt
 
 // GetChatMemberWithContext is the same as Bot.GetChatMember, but with a context.Context parameter
 func (bot *Bot) GetChatMemberWithContext(ctx context.Context, chatId int64, userId int64, opts *GetChatMemberOpts) (ChatMember, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["user_id"] = strconv.FormatInt(userId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["user_id"] = userId
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getChatMember", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getChatMember", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
@@ -2770,8 +3149,8 @@ type GetChatMemberCountOpts struct {
 
 // GetChatMemberCount (https://core.telegram.org/bots/api#getchatmembercount)
 //
-// Use this method to get the number of members in a chat. Returns Int on success.
-//   - chatId (type int64): Unique identifier for the target chat
+// Use this method to get the number of members in a chat. Returns Integer on success.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup or channel in the format @username
 //   - opts (type GetChatMemberCountOpts): All optional parameters.
 func (bot *Bot) GetChatMemberCount(chatId int64, opts *GetChatMemberCountOpts) (int64, error) {
 	return bot.GetChatMemberCountWithContext(context.Background(), chatId, opts)
@@ -2779,15 +3158,15 @@ func (bot *Bot) GetChatMemberCount(chatId int64, opts *GetChatMemberCountOpts) (
 
 // GetChatMemberCountWithContext is the same as Bot.GetChatMemberCount, but with a context.Context parameter
 func (bot *Bot) GetChatMemberCountWithContext(ctx context.Context, chatId int64, opts *GetChatMemberCountOpts) (int64, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getChatMemberCount", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getChatMemberCount", v, reqOpts)
 	if err != nil {
 		return 0, err
 	}
@@ -2798,7 +3177,7 @@ func (bot *Bot) GetChatMemberCountWithContext(ctx context.Context, chatId int64,
 
 // GetChatMenuButtonOpts is the set of optional fields for Bot.GetChatMenuButton and Bot.GetChatMenuButtonWithContext.
 type GetChatMenuButtonOpts struct {
-	// Unique identifier for the target private chat. If not specified, default bot's menu button will be returned
+	// Unique identifier for the target private chat. If not specified, the bot's default menu button will be returned.
 	ChatId *int64
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -2814,11 +3193,9 @@ func (bot *Bot) GetChatMenuButton(opts *GetChatMenuButtonOpts) (MenuButton, erro
 
 // GetChatMenuButtonWithContext is the same as Bot.GetChatMenuButton, but with a context.Context parameter
 func (bot *Bot) GetChatMenuButtonWithContext(ctx context.Context, opts *GetChatMenuButtonOpts) (MenuButton, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	if opts != nil {
-		if opts.ChatId != nil {
-			v["chat_id"] = strconv.FormatInt(*opts.ChatId, 10)
-		}
+		addIfValueNotZero(v, "chat_id", opts.ChatId, opts.ChatId == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -2826,12 +3203,44 @@ func (bot *Bot) GetChatMenuButtonWithContext(ctx context.Context, opts *GetChatM
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getChatMenuButton", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getChatMenuButton", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
 	return unmarshalMenuButton(r)
+}
+
+// GetChatShareThemeBackdropsOpts is the set of optional fields for Bot.GetChatShareThemeBackdrops and Bot.GetChatShareThemeBackdropsWithContext.
+type GetChatShareThemeBackdropsOpts struct {
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// GetChatShareThemeBackdrops (https://core.telegram.org/bots/api#getchatsharethemebackdrops)
+//
+// Use this method to get the list of backdrops, which can be used as the background of a theme of the screen for sharing a link to a user or a chat. Requires no parameters. Returns a ChatShareThemeBackdrops object.
+//   - opts (type GetChatShareThemeBackdropsOpts): All optional parameters.
+func (bot *Bot) GetChatShareThemeBackdrops(opts *GetChatShareThemeBackdropsOpts) (*ChatShareThemeBackdrops, error) {
+	return bot.GetChatShareThemeBackdropsWithContext(context.Background(), opts)
+}
+
+// GetChatShareThemeBackdropsWithContext is the same as Bot.GetChatShareThemeBackdrops, but with a context.Context parameter
+func (bot *Bot) GetChatShareThemeBackdropsWithContext(ctx context.Context, opts *GetChatShareThemeBackdropsOpts) (*ChatShareThemeBackdrops, error) {
+	v := map[string]any{}
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "getChatShareThemeBackdrops", v, reqOpts)
+	if err != nil {
+		return nil, err
+	}
+
+	var c *ChatShareThemeBackdrops
+	return c, json.Unmarshal(r, &c)
 }
 
 // GetCustomEmojiStickersOpts is the set of optional fields for Bot.GetCustomEmojiStickers and Bot.GetCustomEmojiStickersWithContext.
@@ -2851,21 +3260,15 @@ func (bot *Bot) GetCustomEmojiStickers(customEmojiIds []string, opts *GetCustomE
 
 // GetCustomEmojiStickersWithContext is the same as Bot.GetCustomEmojiStickers, but with a context.Context parameter
 func (bot *Bot) GetCustomEmojiStickersWithContext(ctx context.Context, customEmojiIds []string, opts *GetCustomEmojiStickersOpts) ([]Sticker, error) {
-	v := map[string]string{}
-	if customEmojiIds != nil {
-		bs, err := json.Marshal(customEmojiIds)
-		if err != nil {
-			return nil, fmt.Errorf("failed to marshal field custom_emoji_ids: %w", err)
-		}
-		v["custom_emoji_ids"] = string(bs)
-	}
+	v := map[string]any{}
+	v["custom_emoji_ids"] = customEmojiIds
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getCustomEmojiStickers", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getCustomEmojiStickers", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
@@ -2892,7 +3295,7 @@ func (bot *Bot) GetFile(fileId string, opts *GetFileOpts) (*File, error) {
 
 // GetFileWithContext is the same as Bot.GetFile, but with a context.Context parameter
 func (bot *Bot) GetFileWithContext(ctx context.Context, fileId string, opts *GetFileOpts) (*File, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["file_id"] = fileId
 
 	var reqOpts *RequestOpts
@@ -2900,13 +3303,13 @@ func (bot *Bot) GetFileWithContext(ctx context.Context, fileId string, opts *Get
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getFile", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getFile", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var f File
-	return &f, json.Unmarshal(r, &f)
+	var f *File
+	return f, json.Unmarshal(r, &f)
 }
 
 // GetForumTopicIconStickersOpts is the set of optional fields for Bot.GetForumTopicIconStickers and Bot.GetForumTopicIconStickersWithContext.
@@ -2925,14 +3328,14 @@ func (bot *Bot) GetForumTopicIconStickers(opts *GetForumTopicIconStickersOpts) (
 
 // GetForumTopicIconStickersWithContext is the same as Bot.GetForumTopicIconStickers, but with a context.Context parameter
 func (bot *Bot) GetForumTopicIconStickersWithContext(ctx context.Context, opts *GetForumTopicIconStickersOpts) ([]Sticker, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getForumTopicIconStickers", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getForumTopicIconStickers", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
@@ -2943,11 +3346,11 @@ func (bot *Bot) GetForumTopicIconStickersWithContext(ctx context.Context, opts *
 
 // GetGameHighScoresOpts is the set of optional fields for Bot.GetGameHighScores and Bot.GetGameHighScoresWithContext.
 type GetGameHighScoresOpts struct {
-	// Required if inline_message_id is not specified. Unique identifier for the target chat
+	// Required if inline_message_id is not specified. Unique identifier for the target chat.
 	ChatId int64
-	// Required if inline_message_id is not specified. Identifier of the sent message
+	// Required if inline_message_id is not specified. Identifier of the sent message.
 	MessageId int64
-	// Required if chat_id and message_id are not specified. Identifier of the inline message
+	// Required if chat_id and message_id are not specified. Identifier of the inline message.
 	InlineMessageId string
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -2964,16 +3367,12 @@ func (bot *Bot) GetGameHighScores(userId int64, opts *GetGameHighScoresOpts) ([]
 
 // GetGameHighScoresWithContext is the same as Bot.GetGameHighScores, but with a context.Context parameter
 func (bot *Bot) GetGameHighScoresWithContext(ctx context.Context, userId int64, opts *GetGameHighScoresOpts) ([]GameHighScore, error) {
-	v := map[string]string{}
-	v["user_id"] = strconv.FormatInt(userId, 10)
+	v := map[string]any{}
+	v["user_id"] = userId
 	if opts != nil {
-		if opts.ChatId != 0 {
-			v["chat_id"] = strconv.FormatInt(opts.ChatId, 10)
-		}
-		if opts.MessageId != 0 {
-			v["message_id"] = strconv.FormatInt(opts.MessageId, 10)
-		}
-		v["inline_message_id"] = opts.InlineMessageId
+		addIfValueNotZero(v, "chat_id", opts.ChatId, opts.ChatId == 0)
+		addIfValueNotZero(v, "message_id", opts.MessageId, opts.MessageId == 0)
+		addIfValueNotZero(v, "inline_message_id", opts.InlineMessageId, opts.InlineMessageId == "")
 	}
 
 	var reqOpts *RequestOpts
@@ -2981,13 +3380,81 @@ func (bot *Bot) GetGameHighScoresWithContext(ctx context.Context, userId int64, 
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getGameHighScores", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getGameHighScores", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
 	var g []GameHighScore
 	return g, json.Unmarshal(r, &g)
+}
+
+// GetManagedBotAccessSettingsOpts is the set of optional fields for Bot.GetManagedBotAccessSettings and Bot.GetManagedBotAccessSettingsWithContext.
+type GetManagedBotAccessSettingsOpts struct {
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// GetManagedBotAccessSettings (https://core.telegram.org/bots/api#getmanagedbotaccesssettings)
+//
+// Use this method to get the access settings of a managed bot. Returns a BotAccessSettings object on success.
+//   - userId (type int64): User identifier of the managed bot whose access settings will be returned
+//   - opts (type GetManagedBotAccessSettingsOpts): All optional parameters.
+func (bot *Bot) GetManagedBotAccessSettings(userId int64, opts *GetManagedBotAccessSettingsOpts) (*BotAccessSettings, error) {
+	return bot.GetManagedBotAccessSettingsWithContext(context.Background(), userId, opts)
+}
+
+// GetManagedBotAccessSettingsWithContext is the same as Bot.GetManagedBotAccessSettings, but with a context.Context parameter
+func (bot *Bot) GetManagedBotAccessSettingsWithContext(ctx context.Context, userId int64, opts *GetManagedBotAccessSettingsOpts) (*BotAccessSettings, error) {
+	v := map[string]any{}
+	v["user_id"] = userId
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "getManagedBotAccessSettings", v, reqOpts)
+	if err != nil {
+		return nil, err
+	}
+
+	var b *BotAccessSettings
+	return b, json.Unmarshal(r, &b)
+}
+
+// GetManagedBotTokenOpts is the set of optional fields for Bot.GetManagedBotToken and Bot.GetManagedBotTokenWithContext.
+type GetManagedBotTokenOpts struct {
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// GetManagedBotToken (https://core.telegram.org/bots/api#getmanagedbottoken)
+//
+// Use this method to get the token of a managed bot. Returns the token as String on success.
+//   - userId (type int64): User identifier of the managed bot whose token will be returned
+//   - opts (type GetManagedBotTokenOpts): All optional parameters.
+func (bot *Bot) GetManagedBotToken(userId int64, opts *GetManagedBotTokenOpts) (string, error) {
+	return bot.GetManagedBotTokenWithContext(context.Background(), userId, opts)
+}
+
+// GetManagedBotTokenWithContext is the same as Bot.GetManagedBotToken, but with a context.Context parameter
+func (bot *Bot) GetManagedBotTokenWithContext(ctx context.Context, userId int64, opts *GetManagedBotTokenOpts) (string, error) {
+	v := map[string]any{}
+	v["user_id"] = userId
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "getManagedBotToken", v, reqOpts)
+	if err != nil {
+		return "", err
+	}
+
+	var s string
+	return s, json.Unmarshal(r, &s)
 }
 
 // GetMeOpts is the set of optional fields for Bot.GetMe and Bot.GetMeWithContext.
@@ -2998,28 +3465,28 @@ type GetMeOpts struct {
 
 // GetMe (https://core.telegram.org/bots/api#getme)
 //
-// A simple method for testing your bot's authentication token. Requires no parameters. Returns basic information about the bot in form of a User object.
+// A simple method for testing your bot's authentication token. Requires no parameters. Returns information about the bot in form of a BotFullInfo object.
 //   - opts (type GetMeOpts): All optional parameters.
-func (bot *Bot) GetMe(opts *GetMeOpts) (*User, error) {
+func (bot *Bot) GetMe(opts *GetMeOpts) (*BotFullInfo, error) {
 	return bot.GetMeWithContext(context.Background(), opts)
 }
 
 // GetMeWithContext is the same as Bot.GetMe, but with a context.Context parameter
-func (bot *Bot) GetMeWithContext(ctx context.Context, opts *GetMeOpts) (*User, error) {
-	v := map[string]string{}
+func (bot *Bot) GetMeWithContext(ctx context.Context, opts *GetMeOpts) (*BotFullInfo, error) {
+	v := map[string]any{}
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getMe", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getMe", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var u User
-	return &u, json.Unmarshal(r, &u)
+	var b *BotFullInfo
+	return b, json.Unmarshal(r, &b)
 }
 
 // GetMyCommandsOpts is the set of optional fields for Bot.GetMyCommands and Bot.GetMyCommandsWithContext.
@@ -3042,14 +3509,10 @@ func (bot *Bot) GetMyCommands(opts *GetMyCommandsOpts) ([]BotCommand, error) {
 
 // GetMyCommandsWithContext is the same as Bot.GetMyCommands, but with a context.Context parameter
 func (bot *Bot) GetMyCommandsWithContext(ctx context.Context, opts *GetMyCommandsOpts) ([]BotCommand, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	if opts != nil {
-		bs, err := json.Marshal(opts.Scope)
-		if err != nil {
-			return nil, fmt.Errorf("failed to marshal field scope: %w", err)
-		}
-		v["scope"] = string(bs)
-		v["language_code"] = opts.LanguageCode
+		v["scope"] = opts.Scope
+		addIfValueNotZero(v, "language_code", opts.LanguageCode, opts.LanguageCode == "")
 	}
 
 	var reqOpts *RequestOpts
@@ -3057,7 +3520,7 @@ func (bot *Bot) GetMyCommandsWithContext(ctx context.Context, opts *GetMyCommand
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getMyCommands", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getMyCommands", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
@@ -3084,9 +3547,9 @@ func (bot *Bot) GetMyDefaultAdministratorRights(opts *GetMyDefaultAdministratorR
 
 // GetMyDefaultAdministratorRightsWithContext is the same as Bot.GetMyDefaultAdministratorRights, but with a context.Context parameter
 func (bot *Bot) GetMyDefaultAdministratorRightsWithContext(ctx context.Context, opts *GetMyDefaultAdministratorRightsOpts) (*ChatAdministratorRights, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	if opts != nil {
-		v["for_channels"] = strconv.FormatBool(opts.ForChannels)
+		addIfValueNotZero(v, "for_channels", opts.ForChannels, opts.ForChannels == false)
 	}
 
 	var reqOpts *RequestOpts
@@ -3094,13 +3557,13 @@ func (bot *Bot) GetMyDefaultAdministratorRightsWithContext(ctx context.Context, 
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getMyDefaultAdministratorRights", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getMyDefaultAdministratorRights", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var c ChatAdministratorRights
-	return &c, json.Unmarshal(r, &c)
+	var c *ChatAdministratorRights
+	return c, json.Unmarshal(r, &c)
 }
 
 // GetMyDescriptionOpts is the set of optional fields for Bot.GetMyDescription and Bot.GetMyDescriptionWithContext.
@@ -3121,9 +3584,9 @@ func (bot *Bot) GetMyDescription(opts *GetMyDescriptionOpts) (*BotDescription, e
 
 // GetMyDescriptionWithContext is the same as Bot.GetMyDescription, but with a context.Context parameter
 func (bot *Bot) GetMyDescriptionWithContext(ctx context.Context, opts *GetMyDescriptionOpts) (*BotDescription, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	if opts != nil {
-		v["language_code"] = opts.LanguageCode
+		addIfValueNotZero(v, "language_code", opts.LanguageCode, opts.LanguageCode == "")
 	}
 
 	var reqOpts *RequestOpts
@@ -3131,13 +3594,13 @@ func (bot *Bot) GetMyDescriptionWithContext(ctx context.Context, opts *GetMyDesc
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getMyDescription", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getMyDescription", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var b BotDescription
-	return &b, json.Unmarshal(r, &b)
+	var b *BotDescription
+	return b, json.Unmarshal(r, &b)
 }
 
 // GetMyNameOpts is the set of optional fields for Bot.GetMyName and Bot.GetMyNameWithContext.
@@ -3158,9 +3621,9 @@ func (bot *Bot) GetMyName(opts *GetMyNameOpts) (*BotName, error) {
 
 // GetMyNameWithContext is the same as Bot.GetMyName, but with a context.Context parameter
 func (bot *Bot) GetMyNameWithContext(ctx context.Context, opts *GetMyNameOpts) (*BotName, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	if opts != nil {
-		v["language_code"] = opts.LanguageCode
+		addIfValueNotZero(v, "language_code", opts.LanguageCode, opts.LanguageCode == "")
 	}
 
 	var reqOpts *RequestOpts
@@ -3168,13 +3631,13 @@ func (bot *Bot) GetMyNameWithContext(ctx context.Context, opts *GetMyNameOpts) (
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getMyName", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getMyName", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var b BotName
-	return &b, json.Unmarshal(r, &b)
+	var b *BotName
+	return b, json.Unmarshal(r, &b)
 }
 
 // GetMyShortDescriptionOpts is the set of optional fields for Bot.GetMyShortDescription and Bot.GetMyShortDescriptionWithContext.
@@ -3195,9 +3658,9 @@ func (bot *Bot) GetMyShortDescription(opts *GetMyShortDescriptionOpts) (*BotShor
 
 // GetMyShortDescriptionWithContext is the same as Bot.GetMyShortDescription, but with a context.Context parameter
 func (bot *Bot) GetMyShortDescriptionWithContext(ctx context.Context, opts *GetMyShortDescriptionOpts) (*BotShortDescription, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	if opts != nil {
-		v["language_code"] = opts.LanguageCode
+		addIfValueNotZero(v, "language_code", opts.LanguageCode, opts.LanguageCode == "")
 	}
 
 	var reqOpts *RequestOpts
@@ -3205,13 +3668,13 @@ func (bot *Bot) GetMyShortDescriptionWithContext(ctx context.Context, opts *GetM
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getMyShortDescription", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getMyShortDescription", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var b BotShortDescription
-	return &b, json.Unmarshal(r, &b)
+	var b *BotShortDescription
+	return b, json.Unmarshal(r, &b)
 }
 
 // GetMyStarBalanceOpts is the set of optional fields for Bot.GetMyStarBalance and Bot.GetMyStarBalanceWithContext.
@@ -3230,20 +3693,20 @@ func (bot *Bot) GetMyStarBalance(opts *GetMyStarBalanceOpts) (*StarAmount, error
 
 // GetMyStarBalanceWithContext is the same as Bot.GetMyStarBalance, but with a context.Context parameter
 func (bot *Bot) GetMyStarBalanceWithContext(ctx context.Context, opts *GetMyStarBalanceOpts) (*StarAmount, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getMyStarBalance", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getMyStarBalance", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var s StarAmount
-	return &s, json.Unmarshal(r, &s)
+	var s *StarAmount
+	return s, json.Unmarshal(r, &s)
 }
 
 // GetStarTransactionsOpts is the set of optional fields for Bot.GetStarTransactions and Bot.GetStarTransactionsWithContext.
@@ -3266,14 +3729,10 @@ func (bot *Bot) GetStarTransactions(opts *GetStarTransactionsOpts) (*StarTransac
 
 // GetStarTransactionsWithContext is the same as Bot.GetStarTransactions, but with a context.Context parameter
 func (bot *Bot) GetStarTransactionsWithContext(ctx context.Context, opts *GetStarTransactionsOpts) (*StarTransactions, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	if opts != nil {
-		if opts.Offset != 0 {
-			v["offset"] = strconv.FormatInt(opts.Offset, 10)
-		}
-		if opts.Limit != 0 {
-			v["limit"] = strconv.FormatInt(opts.Limit, 10)
-		}
+		addIfValueNotZero(v, "offset", opts.Offset, opts.Offset == 0)
+		addIfValueNotZero(v, "limit", opts.Limit, opts.Limit == 0)
 	}
 
 	var reqOpts *RequestOpts
@@ -3281,13 +3740,13 @@ func (bot *Bot) GetStarTransactionsWithContext(ctx context.Context, opts *GetSta
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getStarTransactions", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getStarTransactions", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var s StarTransactions
-	return &s, json.Unmarshal(r, &s)
+	var s *StarTransactions
+	return s, json.Unmarshal(r, &s)
 }
 
 // GetStickerSetOpts is the set of optional fields for Bot.GetStickerSet and Bot.GetStickerSetWithContext.
@@ -3307,7 +3766,7 @@ func (bot *Bot) GetStickerSet(name string, opts *GetStickerSetOpts) (*StickerSet
 
 // GetStickerSetWithContext is the same as Bot.GetStickerSet, but with a context.Context parameter
 func (bot *Bot) GetStickerSetWithContext(ctx context.Context, name string, opts *GetStickerSetOpts) (*StickerSet, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["name"] = name
 
 	var reqOpts *RequestOpts
@@ -3315,13 +3774,47 @@ func (bot *Bot) GetStickerSetWithContext(ctx context.Context, name string, opts 
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getStickerSet", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getStickerSet", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var s StickerSet
-	return &s, json.Unmarshal(r, &s)
+	var s *StickerSet
+	return s, json.Unmarshal(r, &s)
+}
+
+// GetUniqueGiftOpts is the set of optional fields for Bot.GetUniqueGift and Bot.GetUniqueGiftWithContext.
+type GetUniqueGiftOpts struct {
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// GetUniqueGift (https://core.telegram.org/bots/api#getuniquegift)
+//
+// Use this method to get information about a unique gift by its name. Returns a UniqueGift object on success.
+//   - name (type string): Unique name of the gift
+//   - opts (type GetUniqueGiftOpts): All optional parameters.
+func (bot *Bot) GetUniqueGift(name string, opts *GetUniqueGiftOpts) (*UniqueGift, error) {
+	return bot.GetUniqueGiftWithContext(context.Background(), name, opts)
+}
+
+// GetUniqueGiftWithContext is the same as Bot.GetUniqueGift, but with a context.Context parameter
+func (bot *Bot) GetUniqueGiftWithContext(ctx context.Context, name string, opts *GetUniqueGiftOpts) (*UniqueGift, error) {
+	v := map[string]any{}
+	v["name"] = name
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "getUniqueGift", v, reqOpts)
+	if err != nil {
+		return nil, err
+	}
+
+	var u *UniqueGift
+	return u, json.Unmarshal(r, &u)
 }
 
 // GetUpdatesOpts is the set of optional fields for Bot.GetUpdates and Bot.GetUpdatesWithContext.
@@ -3348,24 +3841,12 @@ func (bot *Bot) GetUpdates(opts *GetUpdatesOpts) ([]Update, error) {
 
 // GetUpdatesWithContext is the same as Bot.GetUpdates, but with a context.Context parameter
 func (bot *Bot) GetUpdatesWithContext(ctx context.Context, opts *GetUpdatesOpts) ([]Update, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	if opts != nil {
-		if opts.Offset != 0 {
-			v["offset"] = strconv.FormatInt(opts.Offset, 10)
-		}
-		if opts.Limit != 0 {
-			v["limit"] = strconv.FormatInt(opts.Limit, 10)
-		}
-		if opts.Timeout != 0 {
-			v["timeout"] = strconv.FormatInt(opts.Timeout, 10)
-		}
-		if opts.AllowedUpdates != nil {
-			bs, err := json.Marshal(opts.AllowedUpdates)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field allowed_updates: %w", err)
-			}
-			v["allowed_updates"] = string(bs)
-		}
+		addIfValueNotZero(v, "offset", opts.Offset, opts.Offset == 0)
+		addIfValueNotZero(v, "limit", opts.Limit, opts.Limit == 0)
+		addIfValueNotZero(v, "timeout", opts.Timeout, opts.Timeout == 0)
+		addIfValueNotZero(v, "allowed_updates", opts.AllowedUpdates, opts.AllowedUpdates == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -3373,7 +3854,7 @@ func (bot *Bot) GetUpdatesWithContext(ctx context.Context, opts *GetUpdatesOpts)
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getUpdates", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getUpdates", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
@@ -3391,7 +3872,7 @@ type GetUserChatBoostsOpts struct {
 // GetUserChatBoosts (https://core.telegram.org/bots/api#getuserchatboosts)
 //
 // Use this method to get the list of boosts added to a chat by a user. Requires administrator rights in the chat. Returns a UserChatBoosts object.
-//   - chatId (type int64): Unique identifier for the chat
+//   - chatId (type int64): Unique identifier for the chat or username of the channel in the format @username
 //   - userId (type int64): Unique identifier of the target user
 //   - opts (type GetUserChatBoostsOpts): All optional parameters.
 func (bot *Bot) GetUserChatBoosts(chatId int64, userId int64, opts *GetUserChatBoostsOpts) (*UserChatBoosts, error) {
@@ -3400,22 +3881,160 @@ func (bot *Bot) GetUserChatBoosts(chatId int64, userId int64, opts *GetUserChatB
 
 // GetUserChatBoostsWithContext is the same as Bot.GetUserChatBoosts, but with a context.Context parameter
 func (bot *Bot) GetUserChatBoostsWithContext(ctx context.Context, chatId int64, userId int64, opts *GetUserChatBoostsOpts) (*UserChatBoosts, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["user_id"] = strconv.FormatInt(userId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["user_id"] = userId
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getUserChatBoosts", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getUserChatBoosts", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var u UserChatBoosts
-	return &u, json.Unmarshal(r, &u)
+	var u *UserChatBoosts
+	return u, json.Unmarshal(r, &u)
+}
+
+// GetUserGiftsOpts is the set of optional fields for Bot.GetUserGifts and Bot.GetUserGiftsWithContext.
+type GetUserGiftsOpts struct {
+	// Pass True to exclude gifts that can be purchased an unlimited number of times
+	ExcludeUnlimited bool
+	// Pass True to exclude gifts that can be purchased a limited number of times and can be upgraded to unique
+	ExcludeLimitedUpgradable bool
+	// Pass True to exclude gifts that can be purchased a limited number of times and can't be upgraded to unique
+	ExcludeLimitedNonUpgradable bool
+	// Pass True to exclude gifts that were assigned from the TON blockchain and can't be resold or transferred in Telegram
+	ExcludeFromBlockchain bool
+	// Pass True to exclude unique gifts
+	ExcludeUnique bool
+	// Pass True to sort results by gift price instead of send date. Sorting is applied before pagination.
+	SortByPrice bool
+	// Offset of the first entry to return as received from the previous request; use an empty string to get the first chunk of results
+	Offset string
+	// The maximum number of gifts to be returned; 1-100. Defaults to 100.
+	Limit int64
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// GetUserGifts (https://core.telegram.org/bots/api#getusergifts)
+//
+// Returns the gifts owned and hosted by a user. Returns OwnedGifts on success.
+//   - userId (type int64): Unique identifier of the user
+//   - opts (type GetUserGiftsOpts): All optional parameters.
+func (bot *Bot) GetUserGifts(userId int64, opts *GetUserGiftsOpts) (*OwnedGifts, error) {
+	return bot.GetUserGiftsWithContext(context.Background(), userId, opts)
+}
+
+// GetUserGiftsWithContext is the same as Bot.GetUserGifts, but with a context.Context parameter
+func (bot *Bot) GetUserGiftsWithContext(ctx context.Context, userId int64, opts *GetUserGiftsOpts) (*OwnedGifts, error) {
+	v := map[string]any{}
+	v["user_id"] = userId
+	if opts != nil {
+		addIfValueNotZero(v, "exclude_unlimited", opts.ExcludeUnlimited, opts.ExcludeUnlimited == false)
+		addIfValueNotZero(v, "exclude_limited_upgradable", opts.ExcludeLimitedUpgradable, opts.ExcludeLimitedUpgradable == false)
+		addIfValueNotZero(v, "exclude_limited_non_upgradable", opts.ExcludeLimitedNonUpgradable, opts.ExcludeLimitedNonUpgradable == false)
+		addIfValueNotZero(v, "exclude_from_blockchain", opts.ExcludeFromBlockchain, opts.ExcludeFromBlockchain == false)
+		addIfValueNotZero(v, "exclude_unique", opts.ExcludeUnique, opts.ExcludeUnique == false)
+		addIfValueNotZero(v, "sort_by_price", opts.SortByPrice, opts.SortByPrice == false)
+		addIfValueNotZero(v, "offset", opts.Offset, opts.Offset == "")
+		addIfValueNotZero(v, "limit", opts.Limit, opts.Limit == 0)
+	}
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "getUserGifts", v, reqOpts)
+	if err != nil {
+		return nil, err
+	}
+
+	var o *OwnedGifts
+	return o, json.Unmarshal(r, &o)
+}
+
+// GetUserPersonalChatMessagesOpts is the set of optional fields for Bot.GetUserPersonalChatMessages and Bot.GetUserPersonalChatMessagesWithContext.
+type GetUserPersonalChatMessagesOpts struct {
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// GetUserPersonalChatMessages (https://core.telegram.org/bots/api#getuserpersonalchatmessages)
+//
+// Use this method to get the last messages from the personal chat (i.e., the chat currently added to their profile) of a given user. On success, an Array of Message objects is returned.
+//   - userId (type int64): Unique identifier for the target user
+//   - limit (type int64): The maximum number of messages to return; 1-20
+//   - opts (type GetUserPersonalChatMessagesOpts): All optional parameters.
+func (bot *Bot) GetUserPersonalChatMessages(userId int64, limit int64, opts *GetUserPersonalChatMessagesOpts) ([]Message, error) {
+	return bot.GetUserPersonalChatMessagesWithContext(context.Background(), userId, limit, opts)
+}
+
+// GetUserPersonalChatMessagesWithContext is the same as Bot.GetUserPersonalChatMessages, but with a context.Context parameter
+func (bot *Bot) GetUserPersonalChatMessagesWithContext(ctx context.Context, userId int64, limit int64, opts *GetUserPersonalChatMessagesOpts) ([]Message, error) {
+	v := map[string]any{}
+	v["user_id"] = userId
+	v["limit"] = limit
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "getUserPersonalChatMessages", v, reqOpts)
+	if err != nil {
+		return nil, err
+	}
+
+	var m []Message
+	return m, json.Unmarshal(r, &m)
+}
+
+// GetUserProfileAudiosOpts is the set of optional fields for Bot.GetUserProfileAudios and Bot.GetUserProfileAudiosWithContext.
+type GetUserProfileAudiosOpts struct {
+	// Sequential number of the first audio to be returned. By default, all audios are returned.
+	Offset int64
+	// Limits the number of audios to be retrieved. Values between 1-100 are accepted. Defaults to 100.
+	Limit int64
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// GetUserProfileAudios (https://core.telegram.org/bots/api#getuserprofileaudios)
+//
+// Use this method to get a list of profile audios for a user. Returns a UserProfileAudios object.
+//   - userId (type int64): Unique identifier of the target user
+//   - opts (type GetUserProfileAudiosOpts): All optional parameters.
+func (bot *Bot) GetUserProfileAudios(userId int64, opts *GetUserProfileAudiosOpts) (*UserProfileAudios, error) {
+	return bot.GetUserProfileAudiosWithContext(context.Background(), userId, opts)
+}
+
+// GetUserProfileAudiosWithContext is the same as Bot.GetUserProfileAudios, but with a context.Context parameter
+func (bot *Bot) GetUserProfileAudiosWithContext(ctx context.Context, userId int64, opts *GetUserProfileAudiosOpts) (*UserProfileAudios, error) {
+	v := map[string]any{}
+	v["user_id"] = userId
+	if opts != nil {
+		addIfValueNotZero(v, "offset", opts.Offset, opts.Offset == 0)
+		addIfValueNotZero(v, "limit", opts.Limit, opts.Limit == 0)
+	}
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "getUserProfileAudios", v, reqOpts)
+	if err != nil {
+		return nil, err
+	}
+
+	var u *UserProfileAudios
+	return u, json.Unmarshal(r, &u)
 }
 
 // GetUserProfilePhotosOpts is the set of optional fields for Bot.GetUserProfilePhotos and Bot.GetUserProfilePhotosWithContext.
@@ -3439,15 +4058,11 @@ func (bot *Bot) GetUserProfilePhotos(userId int64, opts *GetUserProfilePhotosOpt
 
 // GetUserProfilePhotosWithContext is the same as Bot.GetUserProfilePhotos, but with a context.Context parameter
 func (bot *Bot) GetUserProfilePhotosWithContext(ctx context.Context, userId int64, opts *GetUserProfilePhotosOpts) (*UserProfilePhotos, error) {
-	v := map[string]string{}
-	v["user_id"] = strconv.FormatInt(userId, 10)
+	v := map[string]any{}
+	v["user_id"] = userId
 	if opts != nil {
-		if opts.Offset != 0 {
-			v["offset"] = strconv.FormatInt(opts.Offset, 10)
-		}
-		if opts.Limit != 0 {
-			v["limit"] = strconv.FormatInt(opts.Limit, 10)
-		}
+		addIfValueNotZero(v, "offset", opts.Offset, opts.Offset == 0)
+		addIfValueNotZero(v, "limit", opts.Limit, opts.Limit == 0)
 	}
 
 	var reqOpts *RequestOpts
@@ -3455,13 +4070,13 @@ func (bot *Bot) GetUserProfilePhotosWithContext(ctx context.Context, userId int6
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getUserProfilePhotos", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getUserProfilePhotos", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var u UserProfilePhotos
-	return &u, json.Unmarshal(r, &u)
+	var u *UserProfilePhotos
+	return u, json.Unmarshal(r, &u)
 }
 
 // GetWebhookInfoOpts is the set of optional fields for Bot.GetWebhookInfo and Bot.GetWebhookInfoWithContext.
@@ -3480,29 +4095,29 @@ func (bot *Bot) GetWebhookInfo(opts *GetWebhookInfoOpts) (*WebhookInfo, error) {
 
 // GetWebhookInfoWithContext is the same as Bot.GetWebhookInfo, but with a context.Context parameter
 func (bot *Bot) GetWebhookInfoWithContext(ctx context.Context, opts *GetWebhookInfoOpts) (*WebhookInfo, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "getWebhookInfo", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "getWebhookInfo", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var w WebhookInfo
-	return &w, json.Unmarshal(r, &w)
+	var w *WebhookInfo
+	return w, json.Unmarshal(r, &w)
 }
 
 // GiftPremiumSubscriptionOpts is the set of optional fields for Bot.GiftPremiumSubscription and Bot.GiftPremiumSubscriptionWithContext.
 type GiftPremiumSubscriptionOpts struct {
 	// Text that will be shown along with the service message about the subscription; 0-128 characters
 	Text string
-	// Mode for parsing entities in the text. See formatting options for more details. Entities other than "bold", "italic", "underline", "strikethrough", "spoiler", and "custom_emoji" are ignored.
+	// Mode for parsing entities in the text. See formatting options for more details. Entities other than "bold", "italic", "underline", "strikethrough", "spoiler", "custom_emoji", and "date_time" are ignored.
 	TextParseMode string
-	// A JSON-serialized list of special entities that appear in the gift text. It can be specified instead of text_parse_mode. Entities other than "bold", "italic", "underline", "strikethrough", "spoiler", and "custom_emoji" are ignored.
+	// A JSON-serialized list of special entities that appear in the gift text. It can be specified instead of text_parse_mode. Entities other than "bold", "italic", "underline", "strikethrough", "spoiler", "custom_emoji", and "date_time" are ignored.
 	TextEntities []MessageEntity
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -3521,20 +4136,14 @@ func (bot *Bot) GiftPremiumSubscription(userId int64, monthCount int64, starCoun
 
 // GiftPremiumSubscriptionWithContext is the same as Bot.GiftPremiumSubscription, but with a context.Context parameter
 func (bot *Bot) GiftPremiumSubscriptionWithContext(ctx context.Context, userId int64, monthCount int64, starCount int64, opts *GiftPremiumSubscriptionOpts) (bool, error) {
-	v := map[string]string{}
-	v["user_id"] = strconv.FormatInt(userId, 10)
-	v["month_count"] = strconv.FormatInt(monthCount, 10)
-	v["star_count"] = strconv.FormatInt(starCount, 10)
+	v := map[string]any{}
+	v["user_id"] = userId
+	v["month_count"] = monthCount
+	v["star_count"] = starCount
 	if opts != nil {
-		v["text"] = opts.Text
-		v["text_parse_mode"] = opts.TextParseMode
-		if opts.TextEntities != nil {
-			bs, err := json.Marshal(opts.TextEntities)
-			if err != nil {
-				return false, fmt.Errorf("failed to marshal field text_entities: %w", err)
-			}
-			v["text_entities"] = string(bs)
-		}
+		addIfValueNotZero(v, "text", opts.Text, opts.Text == "")
+		addIfValueNotZero(v, "text_parse_mode", opts.TextParseMode, opts.TextParseMode == "")
+		addIfValueNotZero(v, "text_entities", opts.TextEntities, opts.TextEntities == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -3542,7 +4151,7 @@ func (bot *Bot) GiftPremiumSubscriptionWithContext(ctx context.Context, userId i
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "giftPremiumSubscription", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "giftPremiumSubscription", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -3560,7 +4169,7 @@ type HideGeneralForumTopicOpts struct {
 // HideGeneralForumTopic (https://core.telegram.org/bots/api#hidegeneralforumtopic)
 //
 // Use this method to hide the 'General' topic in a forum supergroup chat. The bot must be an administrator in the chat for this to work and must have the can_manage_topics administrator rights. The topic will be automatically closed if it was open. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
 //   - opts (type HideGeneralForumTopicOpts): All optional parameters.
 func (bot *Bot) HideGeneralForumTopic(chatId int64, opts *HideGeneralForumTopicOpts) (bool, error) {
 	return bot.HideGeneralForumTopicWithContext(context.Background(), chatId, opts)
@@ -3568,15 +4177,15 @@ func (bot *Bot) HideGeneralForumTopic(chatId int64, opts *HideGeneralForumTopicO
 
 // HideGeneralForumTopicWithContext is the same as Bot.HideGeneralForumTopic, but with a context.Context parameter
 func (bot *Bot) HideGeneralForumTopicWithContext(ctx context.Context, chatId int64, opts *HideGeneralForumTopicOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "hideGeneralForumTopic", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "hideGeneralForumTopic", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -3594,7 +4203,7 @@ type LeaveChatOpts struct {
 // LeaveChat (https://core.telegram.org/bots/api#leavechat)
 //
 // Use this method for your bot to leave a group, supergroup or channel. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat. Channel direct messages chats aren't supported; leave the corresponding channel instead.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup or channel in the format @username. Channel direct messages chats aren't supported; leave the corresponding channel instead.
 //   - opts (type LeaveChatOpts): All optional parameters.
 func (bot *Bot) LeaveChat(chatId int64, opts *LeaveChatOpts) (bool, error) {
 	return bot.LeaveChatWithContext(context.Background(), chatId, opts)
@@ -3602,15 +4211,15 @@ func (bot *Bot) LeaveChat(chatId int64, opts *LeaveChatOpts) (bool, error) {
 
 // LeaveChatWithContext is the same as Bot.LeaveChat, but with a context.Context parameter
 func (bot *Bot) LeaveChatWithContext(ctx context.Context, chatId int64, opts *LeaveChatOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "leaveChat", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "leaveChat", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -3635,14 +4244,14 @@ func (bot *Bot) LogOut(opts *LogOutOpts) (bool, error) {
 
 // LogOutWithContext is the same as Bot.LogOut, but with a context.Context parameter
 func (bot *Bot) LogOutWithContext(ctx context.Context, opts *LogOutOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "logOut", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "logOut", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -3664,7 +4273,7 @@ type PinChatMessageOpts struct {
 // PinChatMessage (https://core.telegram.org/bots/api#pinchatmessage)
 //
 // Use this method to add a message to the list of pinned messages in a chat. In private chats and channel direct messages chats, all non-service messages can be pinned. Conversely, the bot must be an administrator with the 'can_pin_messages' right or the 'can_edit_messages' right to pin messages in groups and channels respectively. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target channel in the format @username
 //   - messageId (type int64): Identifier of a message to pin
 //   - opts (type PinChatMessageOpts): All optional parameters.
 func (bot *Bot) PinChatMessage(chatId int64, messageId int64, opts *PinChatMessageOpts) (bool, error) {
@@ -3673,12 +4282,12 @@ func (bot *Bot) PinChatMessage(chatId int64, messageId int64, opts *PinChatMessa
 
 // PinChatMessageWithContext is the same as Bot.PinChatMessage, but with a context.Context parameter
 func (bot *Bot) PinChatMessageWithContext(ctx context.Context, chatId int64, messageId int64, opts *PinChatMessageOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["message_id"] = strconv.FormatInt(messageId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["message_id"] = messageId
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		v["disable_notification"] = strconv.FormatBool(opts.DisableNotification)
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
 	}
 
 	var reqOpts *RequestOpts
@@ -3686,7 +4295,7 @@ func (bot *Bot) PinChatMessageWithContext(ctx context.Context, chatId int64, mes
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "pinChatMessage", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "pinChatMessage", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -3726,33 +4335,17 @@ func (bot *Bot) PostStory(businessConnectionId string, content InputStoryContent
 
 // PostStoryWithContext is the same as Bot.PostStory, but with a context.Context parameter
 func (bot *Bot) PostStoryWithContext(ctx context.Context, businessConnectionId string, content InputStoryContent, activePeriod int64, opts *PostStoryOpts) (*Story, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["business_connection_id"] = businessConnectionId
-	bs, err := json.Marshal(content)
-	if err != nil {
-		return nil, fmt.Errorf("failed to marshal field content: %w", err)
-	}
-	v["content"] = string(bs)
-	v["active_period"] = strconv.FormatInt(activePeriod, 10)
+	v["content"] = content
+	v["active_period"] = activePeriod
 	if opts != nil {
-		v["caption"] = opts.Caption
-		v["parse_mode"] = opts.ParseMode
-		if opts.CaptionEntities != nil {
-			bs, err := json.Marshal(opts.CaptionEntities)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field caption_entities: %w", err)
-			}
-			v["caption_entities"] = string(bs)
-		}
-		if opts.Areas != nil {
-			bs, err := json.Marshal(opts.Areas)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field areas: %w", err)
-			}
-			v["areas"] = string(bs)
-		}
-		v["post_to_chat_page"] = strconv.FormatBool(opts.PostToChatPage)
-		v["protect_content"] = strconv.FormatBool(opts.ProtectContent)
+		addIfValueNotZero(v, "caption", opts.Caption, opts.Caption == "")
+		addIfValueNotZero(v, "parse_mode", opts.ParseMode, opts.ParseMode == "")
+		addIfValueNotZero(v, "caption_entities", opts.CaptionEntities, opts.CaptionEntities == nil)
+		addIfValueNotZero(v, "areas", opts.Areas, opts.Areas == nil)
+		addIfValueNotZero(v, "post_to_chat_page", opts.PostToChatPage, opts.PostToChatPage == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
 	}
 
 	var reqOpts *RequestOpts
@@ -3760,13 +4353,13 @@ func (bot *Bot) PostStoryWithContext(ctx context.Context, businessConnectionId s
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "postStory", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "postStory", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var s Story
-	return &s, json.Unmarshal(r, &s)
+	var s *Story
+	return s, json.Unmarshal(r, &s)
 }
 
 // PromoteChatMemberOpts is the set of optional fields for Bot.PromoteChatMember and Bot.PromoteChatMemberWithContext.
@@ -3779,8 +4372,8 @@ type PromoteChatMemberOpts struct {
 	CanDeleteMessages bool
 	// Pass True if the administrator can manage video chats
 	CanManageVideoChats bool
-	// Pass True if the administrator can restrict, ban or unban chat members, or access supergroup statistics
-	CanRestrictMembers bool
+	// Pass True if the administrator can restrict, ban or unban chat members, or access supergroup statistics. For backward compatibility, defaults to True for promotions of channel administrators.
+	CanRestrictMembers *bool
 	// Pass True if the administrator can add new administrators with a subset of their own privileges or demote administrators that they have promoted, directly or indirectly (promoted by administrators that were appointed by him)
 	CanPromoteMembers bool
 	// Pass True if the administrator can change chat title, photo and other settings
@@ -3803,6 +4396,10 @@ type PromoteChatMemberOpts struct {
 	CanManageTopics bool
 	// Pass True if the administrator can manage direct messages within the channel and decline suggested posts; for channels only
 	CanManageDirectMessages bool
+	// Pass True if the administrator can edit the tags of regular members; for groups and supergroups only
+	CanManageTags bool
+	// Pass True if the administrator can manage chat welcome messages or directly send them in the case of bots
+	CanSendWelcomeMessages bool
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
 }
@@ -3810,7 +4407,7 @@ type PromoteChatMemberOpts struct {
 // PromoteChatMember (https://core.telegram.org/bots/api#promotechatmember)
 //
 // Use this method to promote or demote a user in a supergroup or a channel. The bot must be an administrator in the chat for this to work and must have the appropriate administrator rights. Pass False for all boolean parameters to demote a user. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target channel in the format @username
 //   - userId (type int64): Unique identifier of the target user
 //   - opts (type PromoteChatMemberOpts): All optional parameters.
 func (bot *Bot) PromoteChatMember(chatId int64, userId int64, opts *PromoteChatMemberOpts) (bool, error) {
@@ -3819,26 +4416,28 @@ func (bot *Bot) PromoteChatMember(chatId int64, userId int64, opts *PromoteChatM
 
 // PromoteChatMemberWithContext is the same as Bot.PromoteChatMember, but with a context.Context parameter
 func (bot *Bot) PromoteChatMemberWithContext(ctx context.Context, chatId int64, userId int64, opts *PromoteChatMemberOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["user_id"] = strconv.FormatInt(userId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["user_id"] = userId
 	if opts != nil {
-		v["is_anonymous"] = strconv.FormatBool(opts.IsAnonymous)
-		v["can_manage_chat"] = strconv.FormatBool(opts.CanManageChat)
-		v["can_delete_messages"] = strconv.FormatBool(opts.CanDeleteMessages)
-		v["can_manage_video_chats"] = strconv.FormatBool(opts.CanManageVideoChats)
-		v["can_restrict_members"] = strconv.FormatBool(opts.CanRestrictMembers)
-		v["can_promote_members"] = strconv.FormatBool(opts.CanPromoteMembers)
-		v["can_change_info"] = strconv.FormatBool(opts.CanChangeInfo)
-		v["can_invite_users"] = strconv.FormatBool(opts.CanInviteUsers)
-		v["can_post_stories"] = strconv.FormatBool(opts.CanPostStories)
-		v["can_edit_stories"] = strconv.FormatBool(opts.CanEditStories)
-		v["can_delete_stories"] = strconv.FormatBool(opts.CanDeleteStories)
-		v["can_post_messages"] = strconv.FormatBool(opts.CanPostMessages)
-		v["can_edit_messages"] = strconv.FormatBool(opts.CanEditMessages)
-		v["can_pin_messages"] = strconv.FormatBool(opts.CanPinMessages)
-		v["can_manage_topics"] = strconv.FormatBool(opts.CanManageTopics)
-		v["can_manage_direct_messages"] = strconv.FormatBool(opts.CanManageDirectMessages)
+		addIfValueNotZero(v, "is_anonymous", opts.IsAnonymous, opts.IsAnonymous == false)
+		addIfValueNotZero(v, "can_manage_chat", opts.CanManageChat, opts.CanManageChat == false)
+		addIfValueNotZero(v, "can_delete_messages", opts.CanDeleteMessages, opts.CanDeleteMessages == false)
+		addIfValueNotZero(v, "can_manage_video_chats", opts.CanManageVideoChats, opts.CanManageVideoChats == false)
+		addIfValueNotZero(v, "can_restrict_members", opts.CanRestrictMembers, opts.CanRestrictMembers == nil)
+		addIfValueNotZero(v, "can_promote_members", opts.CanPromoteMembers, opts.CanPromoteMembers == false)
+		addIfValueNotZero(v, "can_change_info", opts.CanChangeInfo, opts.CanChangeInfo == false)
+		addIfValueNotZero(v, "can_invite_users", opts.CanInviteUsers, opts.CanInviteUsers == false)
+		addIfValueNotZero(v, "can_post_stories", opts.CanPostStories, opts.CanPostStories == false)
+		addIfValueNotZero(v, "can_edit_stories", opts.CanEditStories, opts.CanEditStories == false)
+		addIfValueNotZero(v, "can_delete_stories", opts.CanDeleteStories, opts.CanDeleteStories == false)
+		addIfValueNotZero(v, "can_post_messages", opts.CanPostMessages, opts.CanPostMessages == false)
+		addIfValueNotZero(v, "can_edit_messages", opts.CanEditMessages, opts.CanEditMessages == false)
+		addIfValueNotZero(v, "can_pin_messages", opts.CanPinMessages, opts.CanPinMessages == false)
+		addIfValueNotZero(v, "can_manage_topics", opts.CanManageTopics, opts.CanManageTopics == false)
+		addIfValueNotZero(v, "can_manage_direct_messages", opts.CanManageDirectMessages, opts.CanManageDirectMessages == false)
+		addIfValueNotZero(v, "can_manage_tags", opts.CanManageTags, opts.CanManageTags == false)
+		addIfValueNotZero(v, "can_send_welcome_messages", opts.CanSendWelcomeMessages, opts.CanSendWelcomeMessages == false)
 	}
 
 	var reqOpts *RequestOpts
@@ -3846,7 +4445,7 @@ func (bot *Bot) PromoteChatMemberWithContext(ctx context.Context, chatId int64, 
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "promoteChatMember", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "promoteChatMember", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -3874,17 +4473,17 @@ func (bot *Bot) ReadBusinessMessage(businessConnectionId string, chatId int64, m
 
 // ReadBusinessMessageWithContext is the same as Bot.ReadBusinessMessage, but with a context.Context parameter
 func (bot *Bot) ReadBusinessMessageWithContext(ctx context.Context, businessConnectionId string, chatId int64, messageId int64, opts *ReadBusinessMessageOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["business_connection_id"] = businessConnectionId
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["message_id"] = strconv.FormatInt(messageId, 10)
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["message_id"] = messageId
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "readBusinessMessage", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "readBusinessMessage", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -3911,8 +4510,8 @@ func (bot *Bot) RefundStarPayment(userId int64, telegramPaymentChargeId string, 
 
 // RefundStarPaymentWithContext is the same as Bot.RefundStarPayment, but with a context.Context parameter
 func (bot *Bot) RefundStarPaymentWithContext(ctx context.Context, userId int64, telegramPaymentChargeId string, opts *RefundStarPaymentOpts) (bool, error) {
-	v := map[string]string{}
-	v["user_id"] = strconv.FormatInt(userId, 10)
+	v := map[string]any{}
+	v["user_id"] = userId
 	v["telegram_payment_charge_id"] = telegramPaymentChargeId
 
 	var reqOpts *RequestOpts
@@ -3920,7 +4519,7 @@ func (bot *Bot) RefundStarPaymentWithContext(ctx context.Context, userId int64, 
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "refundStarPayment", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "refundStarPayment", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -3948,10 +4547,10 @@ func (bot *Bot) RemoveBusinessAccountProfilePhoto(businessConnectionId string, o
 
 // RemoveBusinessAccountProfilePhotoWithContext is the same as Bot.RemoveBusinessAccountProfilePhoto, but with a context.Context parameter
 func (bot *Bot) RemoveBusinessAccountProfilePhotoWithContext(ctx context.Context, businessConnectionId string, opts *RemoveBusinessAccountProfilePhotoOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["business_connection_id"] = businessConnectionId
 	if opts != nil {
-		v["is_public"] = strconv.FormatBool(opts.IsPublic)
+		addIfValueNotZero(v, "is_public", opts.IsPublic, opts.IsPublic == false)
 	}
 
 	var reqOpts *RequestOpts
@@ -3959,7 +4558,7 @@ func (bot *Bot) RemoveBusinessAccountProfilePhotoWithContext(ctx context.Context
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "removeBusinessAccountProfilePhoto", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "removeBusinessAccountProfilePhoto", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -3977,7 +4576,7 @@ type RemoveChatVerificationOpts struct {
 // RemoveChatVerification (https://core.telegram.org/bots/api#removechatverification)
 //
 // Removes verification from a chat that is currently verified on behalf of the organization represented by the bot. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot or channel in the format @username
 //   - opts (type RemoveChatVerificationOpts): All optional parameters.
 func (bot *Bot) RemoveChatVerification(chatId int64, opts *RemoveChatVerificationOpts) (bool, error) {
 	return bot.RemoveChatVerificationWithContext(context.Background(), chatId, opts)
@@ -3985,15 +4584,47 @@ func (bot *Bot) RemoveChatVerification(chatId int64, opts *RemoveChatVerificatio
 
 // RemoveChatVerificationWithContext is the same as Bot.RemoveChatVerification, but with a context.Context parameter
 func (bot *Bot) RemoveChatVerificationWithContext(ctx context.Context, chatId int64, opts *RemoveChatVerificationOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "removeChatVerification", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "removeChatVerification", v, reqOpts)
+	if err != nil {
+		return false, err
+	}
+
+	var b bool
+	return b, json.Unmarshal(r, &b)
+}
+
+// RemoveMyProfilePhotoOpts is the set of optional fields for Bot.RemoveMyProfilePhoto and Bot.RemoveMyProfilePhotoWithContext.
+type RemoveMyProfilePhotoOpts struct {
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// RemoveMyProfilePhoto (https://core.telegram.org/bots/api#removemyprofilephoto)
+//
+// Removes the profile photo of the bot. Requires no parameters. Returns True on success.
+//   - opts (type RemoveMyProfilePhotoOpts): All optional parameters.
+func (bot *Bot) RemoveMyProfilePhoto(opts *RemoveMyProfilePhotoOpts) (bool, error) {
+	return bot.RemoveMyProfilePhotoWithContext(context.Background(), opts)
+}
+
+// RemoveMyProfilePhotoWithContext is the same as Bot.RemoveMyProfilePhoto, but with a context.Context parameter
+func (bot *Bot) RemoveMyProfilePhotoWithContext(ctx context.Context, opts *RemoveMyProfilePhotoOpts) (bool, error) {
+	v := map[string]any{}
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "removeMyProfilePhoto", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -4019,15 +4650,15 @@ func (bot *Bot) RemoveUserVerification(userId int64, opts *RemoveUserVerificatio
 
 // RemoveUserVerificationWithContext is the same as Bot.RemoveUserVerification, but with a context.Context parameter
 func (bot *Bot) RemoveUserVerificationWithContext(ctx context.Context, userId int64, opts *RemoveUserVerificationOpts) (bool, error) {
-	v := map[string]string{}
-	v["user_id"] = strconv.FormatInt(userId, 10)
+	v := map[string]any{}
+	v["user_id"] = userId
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "removeUserVerification", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "removeUserVerification", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -4045,7 +4676,7 @@ type ReopenForumTopicOpts struct {
 // ReopenForumTopic (https://core.telegram.org/bots/api#reopenforumtopic)
 //
 // Use this method to reopen a closed topic in a forum supergroup chat. The bot must be an administrator in the chat for this to work and must have the can_manage_topics administrator rights, unless it is the creator of the topic. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
 //   - messageThreadId (type int64): Unique identifier for the target message thread of the forum topic
 //   - opts (type ReopenForumTopicOpts): All optional parameters.
 func (bot *Bot) ReopenForumTopic(chatId int64, messageThreadId int64, opts *ReopenForumTopicOpts) (bool, error) {
@@ -4054,16 +4685,16 @@ func (bot *Bot) ReopenForumTopic(chatId int64, messageThreadId int64, opts *Reop
 
 // ReopenForumTopicWithContext is the same as Bot.ReopenForumTopic, but with a context.Context parameter
 func (bot *Bot) ReopenForumTopicWithContext(ctx context.Context, chatId int64, messageThreadId int64, opts *ReopenForumTopicOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["message_thread_id"] = strconv.FormatInt(messageThreadId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["message_thread_id"] = messageThreadId
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "reopenForumTopic", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "reopenForumTopic", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -4081,7 +4712,7 @@ type ReopenGeneralForumTopicOpts struct {
 // ReopenGeneralForumTopic (https://core.telegram.org/bots/api#reopengeneralforumtopic)
 //
 // Use this method to reopen a closed 'General' topic in a forum supergroup chat. The bot must be an administrator in the chat for this to work and must have the can_manage_topics administrator rights. The topic will be automatically unhidden if it was hidden. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
 //   - opts (type ReopenGeneralForumTopicOpts): All optional parameters.
 func (bot *Bot) ReopenGeneralForumTopic(chatId int64, opts *ReopenGeneralForumTopicOpts) (bool, error) {
 	return bot.ReopenGeneralForumTopicWithContext(context.Background(), chatId, opts)
@@ -4089,21 +4720,55 @@ func (bot *Bot) ReopenGeneralForumTopic(chatId int64, opts *ReopenGeneralForumTo
 
 // ReopenGeneralForumTopicWithContext is the same as Bot.ReopenGeneralForumTopic, but with a context.Context parameter
 func (bot *Bot) ReopenGeneralForumTopicWithContext(ctx context.Context, chatId int64, opts *ReopenGeneralForumTopicOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "reopenGeneralForumTopic", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "reopenGeneralForumTopic", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
 
 	var b bool
 	return b, json.Unmarshal(r, &b)
+}
+
+// ReplaceManagedBotTokenOpts is the set of optional fields for Bot.ReplaceManagedBotToken and Bot.ReplaceManagedBotTokenWithContext.
+type ReplaceManagedBotTokenOpts struct {
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// ReplaceManagedBotToken (https://core.telegram.org/bots/api#replacemanagedbottoken)
+//
+// Use this method to revoke the current token of a managed bot and generate a new one. Returns the new token as String on success.
+//   - userId (type int64): User identifier of the managed bot whose token will be replaced
+//   - opts (type ReplaceManagedBotTokenOpts): All optional parameters.
+func (bot *Bot) ReplaceManagedBotToken(userId int64, opts *ReplaceManagedBotTokenOpts) (string, error) {
+	return bot.ReplaceManagedBotTokenWithContext(context.Background(), userId, opts)
+}
+
+// ReplaceManagedBotTokenWithContext is the same as Bot.ReplaceManagedBotToken, but with a context.Context parameter
+func (bot *Bot) ReplaceManagedBotTokenWithContext(ctx context.Context, userId int64, opts *ReplaceManagedBotTokenOpts) (string, error) {
+	v := map[string]any{}
+	v["user_id"] = userId
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "replaceManagedBotToken", v, reqOpts)
+	if err != nil {
+		return "", err
+	}
+
+	var s string
+	return s, json.Unmarshal(r, &s)
 }
 
 // ReplaceStickerInSetOpts is the set of optional fields for Bot.ReplaceStickerInSet and Bot.ReplaceStickerInSetWithContext.
@@ -4126,23 +4791,18 @@ func (bot *Bot) ReplaceStickerInSet(userId int64, name string, oldSticker string
 
 // ReplaceStickerInSetWithContext is the same as Bot.ReplaceStickerInSet, but with a context.Context parameter
 func (bot *Bot) ReplaceStickerInSetWithContext(ctx context.Context, userId int64, name string, oldSticker string, sticker InputSticker, opts *ReplaceStickerInSetOpts) (bool, error) {
-	v := map[string]string{}
-	data := map[string]FileReader{}
-	v["user_id"] = strconv.FormatInt(userId, 10)
+	v := map[string]any{}
+	v["user_id"] = userId
 	v["name"] = name
 	v["old_sticker"] = oldSticker
-	inputBs, err := sticker.InputParams("sticker", data)
-	if err != nil {
-		return false, fmt.Errorf("failed to marshal field sticker: %w", err)
-	}
-	v["sticker"] = string(inputBs)
+	v["sticker"] = sticker
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "replaceStickerInSet", v, data, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "replaceStickerInSet", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -4151,11 +4811,59 @@ func (bot *Bot) ReplaceStickerInSetWithContext(ctx context.Context, userId int64
 	return b, json.Unmarshal(r, &b)
 }
 
+// RepostStoryOpts is the set of optional fields for Bot.RepostStory and Bot.RepostStoryWithContext.
+type RepostStoryOpts struct {
+	// Pass True to keep the story accessible after it expires
+	PostToChatPage bool
+	// Pass True if the content of the story must be protected from forwarding and screenshotting
+	ProtectContent bool
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// RepostStory (https://core.telegram.org/bots/api#repoststory)
+//
+// Reposts a story on behalf of a business account from another business account. Both business accounts must be managed by the same bot, and the story on the source account must have been posted (or reposted) by the bot. Requires the can_manage_stories business bot right for both business accounts. Returns Story on success.
+//   - businessConnectionId (type string): Unique identifier of the business connection
+//   - fromChatId (type int64): Unique identifier of the chat which posted the story that should be reposted
+//   - fromStoryId (type int64): Unique identifier of the story that should be reposted
+//   - activePeriod (type int64): Period after which the story is moved to the archive, in seconds; must be one of 6 * 3600, 12 * 3600, 86400, or 2 * 86400
+//   - opts (type RepostStoryOpts): All optional parameters.
+func (bot *Bot) RepostStory(businessConnectionId string, fromChatId int64, fromStoryId int64, activePeriod int64, opts *RepostStoryOpts) (*Story, error) {
+	return bot.RepostStoryWithContext(context.Background(), businessConnectionId, fromChatId, fromStoryId, activePeriod, opts)
+}
+
+// RepostStoryWithContext is the same as Bot.RepostStory, but with a context.Context parameter
+func (bot *Bot) RepostStoryWithContext(ctx context.Context, businessConnectionId string, fromChatId int64, fromStoryId int64, activePeriod int64, opts *RepostStoryOpts) (*Story, error) {
+	v := map[string]any{}
+	v["business_connection_id"] = businessConnectionId
+	v["from_chat_id"] = fromChatId
+	v["from_story_id"] = fromStoryId
+	v["active_period"] = activePeriod
+	if opts != nil {
+		addIfValueNotZero(v, "post_to_chat_page", opts.PostToChatPage, opts.PostToChatPage == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+	}
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "repostStory", v, reqOpts)
+	if err != nil {
+		return nil, err
+	}
+
+	var s *Story
+	return s, json.Unmarshal(r, &s)
+}
+
 // RestrictChatMemberOpts is the set of optional fields for Bot.RestrictChatMember and Bot.RestrictChatMemberWithContext.
 type RestrictChatMemberOpts struct {
 	// Pass True if chat permissions are set independently. Otherwise, the can_send_other_messages and can_add_web_page_previews permissions will imply the can_send_messages, can_send_audios, can_send_documents, can_send_photos, can_send_videos, can_send_video_notes, and can_send_voice_notes permissions; the can_send_polls permission will imply the can_send_messages permission.
 	UseIndependentChatPermissions bool
-	// Date when restrictions will be lifted for the user; Unix time. If user is restricted for more than 366 days or less than 30 seconds from the current time, they are considered to be restricted forever
+	// Date when restrictions will be lifted for the user; Unix time. If user is restricted for more than 366 days or less than 30 seconds from the current time, they are considered to be restricted forever.
 	UntilDate int64
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -4164,7 +4872,7 @@ type RestrictChatMemberOpts struct {
 // RestrictChatMember (https://core.telegram.org/bots/api#restrictchatmember)
 //
 // Use this method to restrict a user in a supergroup. The bot must be an administrator in the supergroup for this to work and must have the appropriate administrator rights. Pass True for all permissions to lift restrictions from a user. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
 //   - userId (type int64): Unique identifier of the target user
 //   - permissions (type ChatPermissions): A JSON-serialized object for new user permissions
 //   - opts (type RestrictChatMemberOpts): All optional parameters.
@@ -4174,19 +4882,13 @@ func (bot *Bot) RestrictChatMember(chatId int64, userId int64, permissions ChatP
 
 // RestrictChatMemberWithContext is the same as Bot.RestrictChatMember, but with a context.Context parameter
 func (bot *Bot) RestrictChatMemberWithContext(ctx context.Context, chatId int64, userId int64, permissions ChatPermissions, opts *RestrictChatMemberOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["user_id"] = strconv.FormatInt(userId, 10)
-	bs, err := json.Marshal(permissions)
-	if err != nil {
-		return false, fmt.Errorf("failed to marshal field permissions: %w", err)
-	}
-	v["permissions"] = string(bs)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["user_id"] = userId
+	v["permissions"] = permissions
 	if opts != nil {
-		v["use_independent_chat_permissions"] = strconv.FormatBool(opts.UseIndependentChatPermissions)
-		if opts.UntilDate != 0 {
-			v["until_date"] = strconv.FormatInt(opts.UntilDate, 10)
-		}
+		addIfValueNotZero(v, "use_independent_chat_permissions", opts.UseIndependentChatPermissions, opts.UseIndependentChatPermissions == false)
+		addIfValueNotZero(v, "until_date", opts.UntilDate, opts.UntilDate == 0)
 	}
 
 	var reqOpts *RequestOpts
@@ -4194,7 +4896,7 @@ func (bot *Bot) RestrictChatMemberWithContext(ctx context.Context, chatId int64,
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "restrictChatMember", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "restrictChatMember", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -4212,7 +4914,7 @@ type RevokeChatInviteLinkOpts struct {
 // RevokeChatInviteLink (https://core.telegram.org/bots/api#revokechatinvitelink)
 //
 // Use this method to revoke an invite link created by the bot. If the primary link is revoked, a new link is automatically generated. The bot must be an administrator in the chat for this to work and must have the appropriate administrator rights. Returns the revoked invite link as ChatInviteLink object.
-//   - chatId (type int64): Unique identifier of the target chat
+//   - chatId (type int64): Unique identifier of the target chat or username of the target channel in the format @username
 //   - inviteLink (type string): The invite link to revoke
 //   - opts (type RevokeChatInviteLinkOpts): All optional parameters.
 func (bot *Bot) RevokeChatInviteLink(chatId int64, inviteLink string, opts *RevokeChatInviteLinkOpts) (*ChatInviteLink, error) {
@@ -4221,8 +4923,8 @@ func (bot *Bot) RevokeChatInviteLink(chatId int64, inviteLink string, opts *Revo
 
 // RevokeChatInviteLinkWithContext is the same as Bot.RevokeChatInviteLink, but with a context.Context parameter
 func (bot *Bot) RevokeChatInviteLinkWithContext(ctx context.Context, chatId int64, inviteLink string, opts *RevokeChatInviteLinkOpts) (*ChatInviteLink, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 	v["invite_link"] = inviteLink
 
 	var reqOpts *RequestOpts
@@ -4230,13 +4932,13 @@ func (bot *Bot) RevokeChatInviteLinkWithContext(ctx context.Context, chatId int6
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "revokeChatInviteLink", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "revokeChatInviteLink", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var c ChatInviteLink
-	return &c, json.Unmarshal(r, &c)
+	var c *ChatInviteLink
+	return c, json.Unmarshal(r, &c)
 }
 
 // SavePreparedInlineMessageOpts is the set of optional fields for Bot.SavePreparedInlineMessage and Bot.SavePreparedInlineMessageWithContext.
@@ -4265,18 +4967,14 @@ func (bot *Bot) SavePreparedInlineMessage(userId int64, result InlineQueryResult
 
 // SavePreparedInlineMessageWithContext is the same as Bot.SavePreparedInlineMessage, but with a context.Context parameter
 func (bot *Bot) SavePreparedInlineMessageWithContext(ctx context.Context, userId int64, result InlineQueryResult, opts *SavePreparedInlineMessageOpts) (*PreparedInlineMessage, error) {
-	v := map[string]string{}
-	v["user_id"] = strconv.FormatInt(userId, 10)
-	bs, err := json.Marshal(result)
-	if err != nil {
-		return nil, fmt.Errorf("failed to marshal field result: %w", err)
-	}
-	v["result"] = string(bs)
+	v := map[string]any{}
+	v["user_id"] = userId
+	v["result"] = result
 	if opts != nil {
-		v["allow_user_chats"] = strconv.FormatBool(opts.AllowUserChats)
-		v["allow_bot_chats"] = strconv.FormatBool(opts.AllowBotChats)
-		v["allow_group_chats"] = strconv.FormatBool(opts.AllowGroupChats)
-		v["allow_channel_chats"] = strconv.FormatBool(opts.AllowChannelChats)
+		addIfValueNotZero(v, "allow_user_chats", opts.AllowUserChats, opts.AllowUserChats == false)
+		addIfValueNotZero(v, "allow_bot_chats", opts.AllowBotChats, opts.AllowBotChats == false)
+		addIfValueNotZero(v, "allow_group_chats", opts.AllowGroupChats, opts.AllowGroupChats == false)
+		addIfValueNotZero(v, "allow_channel_chats", opts.AllowChannelChats, opts.AllowChannelChats == false)
 	}
 
 	var reqOpts *RequestOpts
@@ -4284,23 +4982,61 @@ func (bot *Bot) SavePreparedInlineMessageWithContext(ctx context.Context, userId
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "savePreparedInlineMessage", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "savePreparedInlineMessage", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var p PreparedInlineMessage
-	return &p, json.Unmarshal(r, &p)
+	var p *PreparedInlineMessage
+	return p, json.Unmarshal(r, &p)
+}
+
+// SavePreparedKeyboardButtonOpts is the set of optional fields for Bot.SavePreparedKeyboardButton and Bot.SavePreparedKeyboardButtonWithContext.
+type SavePreparedKeyboardButtonOpts struct {
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// SavePreparedKeyboardButton (https://core.telegram.org/bots/api#savepreparedkeyboardbutton)
+//
+// Stores a keyboard button that can be used by a user within a Mini App. Returns a PreparedKeyboardButton object.
+//   - userId (type int64): Unique identifier of the target user that can use the button
+//   - button (type KeyboardButton): A JSON-serialized object describing the button to be saved. The button must be of the type request_users, request_chat, or request_managed_bot.
+//   - opts (type SavePreparedKeyboardButtonOpts): All optional parameters.
+func (bot *Bot) SavePreparedKeyboardButton(userId int64, button KeyboardButton, opts *SavePreparedKeyboardButtonOpts) (*PreparedKeyboardButton, error) {
+	return bot.SavePreparedKeyboardButtonWithContext(context.Background(), userId, button, opts)
+}
+
+// SavePreparedKeyboardButtonWithContext is the same as Bot.SavePreparedKeyboardButton, but with a context.Context parameter
+func (bot *Bot) SavePreparedKeyboardButtonWithContext(ctx context.Context, userId int64, button KeyboardButton, opts *SavePreparedKeyboardButtonOpts) (*PreparedKeyboardButton, error) {
+	v := map[string]any{}
+	v["user_id"] = userId
+	v["button"] = button
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "savePreparedKeyboardButton", v, reqOpts)
+	if err != nil {
+		return nil, err
+	}
+
+	var p *PreparedKeyboardButton
+	return p, json.Unmarshal(r, &p)
 }
 
 // SendAnimationOpts is the set of optional fields for Bot.SendAnimation and Bot.SendAnimationWithContext.
 type SendAnimationOpts struct {
 	// Unique identifier of the business connection on behalf of which the message will be sent
 	BusinessConnectionId string
-	// Unique identifier for the target message thread (topic) of the forum; for forum supergroups only
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
 	MessageThreadId int64
 	// Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat
 	DirectMessagesTopicId int64
+	// A JSON-serialized object containing the parameters of the ephemeral message to send
+	EphemeralMessageParameters *EphemeralMessageParameters
 	// Duration of sent animation in seconds
 	Duration int64
 	// Animation width
@@ -4315,7 +5051,7 @@ type SendAnimationOpts struct {
 	ParseMode string
 	// A JSON-serialized list of special entities that appear in the caption, which can be specified instead of parse_mode
 	CaptionEntities []MessageEntity
-	// Pass True, if the caption must be shown above the message media
+	// Pass True if the caption must be shown above the message media
 	ShowCaptionAboveMedia bool
 	// Pass True if the animation needs to be covered with a spoiler animation
 	HasSpoiler bool
@@ -4323,7 +5059,7 @@ type SendAnimationOpts struct {
 	DisableNotification bool
 	// Protects the contents of the sent message from forwarding and saving
 	ProtectContent bool
-	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance
+	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance.
 	AllowPaidBroadcast bool
 	// Unique identifier of the message effect to be added to the message; for private chats only
 	MessageEffectId string
@@ -4331,7 +5067,7 @@ type SendAnimationOpts struct {
 	SuggestedPostParameters *SuggestedPostParameters
 	// Description of the message to reply to
 	ReplyParameters *ReplyParameters
-	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user
+	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user.
 	ReplyMarkup ReplyMarkup
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -4340,7 +5076,7 @@ type SendAnimationOpts struct {
 // SendAnimation (https://core.telegram.org/bots/api#sendanimation)
 //
 // Use this method to send animation files (GIF or H.264/MPEG-4 AVC video without sound). On success, the sent Message is returned. Bots can currently send animation files of up to 50 MB in size, this limit may be changed in the future.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username; required unless the message is sent as an ephemeral reply to a callback query
 //   - animation (type InputFileOrString): Animation to send. Pass a file_id as String to send an animation that exists on the Telegram servers (recommended), pass an HTTP URL as a String for Telegram to get an animation from the Internet, or upload a new animation using multipart/form-data. More information on Sending Files: https://core.telegram.org/bots/api#sending-files
 //   - opts (type SendAnimationOpts): All optional parameters.
 func (bot *Bot) SendAnimation(chatId int64, animation InputFileOrString, opts *SendAnimationOpts) (*Message, error) {
@@ -4349,76 +5085,30 @@ func (bot *Bot) SendAnimation(chatId int64, animation InputFileOrString, opts *S
 
 // SendAnimationWithContext is the same as Bot.SendAnimation, but with a context.Context parameter
 func (bot *Bot) SendAnimationWithContext(ctx context.Context, chatId int64, animation InputFileOrString, opts *SendAnimationOpts) (*Message, error) {
-	v := map[string]string{}
-	data := map[string]FileReader{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	if animation != nil {
-		err := animation.Attach("animation", data)
-		if err != nil {
-			return nil, fmt.Errorf("failed to attach 'animation' input file: %w", err)
-		}
-		v["animation"] = animation.getValue()
-	}
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["animation"] = animation
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.MessageThreadId != 0 {
-			v["message_thread_id"] = strconv.FormatInt(opts.MessageThreadId, 10)
-		}
-		if opts.DirectMessagesTopicId != 0 {
-			v["direct_messages_topic_id"] = strconv.FormatInt(opts.DirectMessagesTopicId, 10)
-		}
-		if opts.Duration != 0 {
-			v["duration"] = strconv.FormatInt(opts.Duration, 10)
-		}
-		if opts.Width != 0 {
-			v["width"] = strconv.FormatInt(opts.Width, 10)
-		}
-		if opts.Height != 0 {
-			v["height"] = strconv.FormatInt(opts.Height, 10)
-		}
-		if opts.Thumbnail != nil {
-			err := opts.Thumbnail.Attach("thumbnail", data)
-			if err != nil {
-				return nil, fmt.Errorf("failed to attach 'thumbnail' input file: %w", err)
-			}
-			v["thumbnail"] = opts.Thumbnail.getValue()
-		}
-		v["caption"] = opts.Caption
-		v["parse_mode"] = opts.ParseMode
-		if opts.CaptionEntities != nil {
-			bs, err := json.Marshal(opts.CaptionEntities)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field caption_entities: %w", err)
-			}
-			v["caption_entities"] = string(bs)
-		}
-		v["show_caption_above_media"] = strconv.FormatBool(opts.ShowCaptionAboveMedia)
-		v["has_spoiler"] = strconv.FormatBool(opts.HasSpoiler)
-		v["disable_notification"] = strconv.FormatBool(opts.DisableNotification)
-		v["protect_content"] = strconv.FormatBool(opts.ProtectContent)
-		v["allow_paid_broadcast"] = strconv.FormatBool(opts.AllowPaidBroadcast)
-		v["message_effect_id"] = opts.MessageEffectId
-		if opts.SuggestedPostParameters != nil {
-			bs, err := json.Marshal(opts.SuggestedPostParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field suggested_post_parameters: %w", err)
-			}
-			v["suggested_post_parameters"] = string(bs)
-		}
-		if opts.ReplyParameters != nil {
-			bs, err := json.Marshal(opts.ReplyParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_parameters: %w", err)
-			}
-			v["reply_parameters"] = string(bs)
-		}
-		if opts.ReplyMarkup != nil {
-			bs, err := json.Marshal(opts.ReplyMarkup)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-			}
-			v["reply_markup"] = string(bs)
-		}
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "direct_messages_topic_id", opts.DirectMessagesTopicId, opts.DirectMessagesTopicId == 0)
+		addIfValueNotZero(v, "ephemeral_message_parameters", opts.EphemeralMessageParameters, opts.EphemeralMessageParameters == nil)
+		addIfValueNotZero(v, "duration", opts.Duration, opts.Duration == 0)
+		addIfValueNotZero(v, "width", opts.Width, opts.Width == 0)
+		addIfValueNotZero(v, "height", opts.Height, opts.Height == 0)
+		v["thumbnail"] = opts.Thumbnail
+		addIfValueNotZero(v, "caption", opts.Caption, opts.Caption == "")
+		addIfValueNotZero(v, "parse_mode", opts.ParseMode, opts.ParseMode == "")
+		addIfValueNotZero(v, "caption_entities", opts.CaptionEntities, opts.CaptionEntities == nil)
+		addIfValueNotZero(v, "show_caption_above_media", opts.ShowCaptionAboveMedia, opts.ShowCaptionAboveMedia == false)
+		addIfValueNotZero(v, "has_spoiler", opts.HasSpoiler, opts.HasSpoiler == false)
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
+		addIfValueNotZero(v, "message_effect_id", opts.MessageEffectId, opts.MessageEffectId == "")
+		addIfValueNotZero(v, "suggested_post_parameters", opts.SuggestedPostParameters, opts.SuggestedPostParameters == nil)
+		addIfValueNotZero(v, "reply_parameters", opts.ReplyParameters, opts.ReplyParameters == nil)
+		addIfValueNotZero(v, "reply_markup", opts.ReplyMarkup, opts.ReplyMarkup == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -4426,23 +5116,25 @@ func (bot *Bot) SendAnimationWithContext(ctx context.Context, chatId int64, anim
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "sendAnimation", v, data, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "sendAnimation", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var m Message
-	return &m, json.Unmarshal(r, &m)
+	var m *Message
+	return m, json.Unmarshal(r, &m)
 }
 
 // SendAudioOpts is the set of optional fields for Bot.SendAudio and Bot.SendAudioWithContext.
 type SendAudioOpts struct {
 	// Unique identifier of the business connection on behalf of which the message will be sent
 	BusinessConnectionId string
-	// Unique identifier for the target message thread (topic) of the forum; for forum supergroups only
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
 	MessageThreadId int64
 	// Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat
 	DirectMessagesTopicId int64
+	// A JSON-serialized object containing the parameters of the ephemeral message to send
+	EphemeralMessageParameters *EphemeralMessageParameters
 	// Audio caption, 0-1024 characters after entities parsing
 	Caption string
 	// Mode for parsing entities in the audio caption. See formatting options for more details.
@@ -4461,7 +5153,7 @@ type SendAudioOpts struct {
 	DisableNotification bool
 	// Protects the contents of the sent message from forwarding and saving
 	ProtectContent bool
-	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance
+	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance.
 	AllowPaidBroadcast bool
 	// Unique identifier of the message effect to be added to the message; for private chats only
 	MessageEffectId string
@@ -4469,7 +5161,7 @@ type SendAudioOpts struct {
 	SuggestedPostParameters *SuggestedPostParameters
 	// Description of the message to reply to
 	ReplyParameters *ReplyParameters
-	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user
+	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user.
 	ReplyMarkup ReplyMarkup
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -4479,7 +5171,7 @@ type SendAudioOpts struct {
 //
 // Use this method to send audio files, if you want Telegram clients to display them in the music player. Your audio must be in the .MP3 or .M4A format. On success, the sent Message is returned. Bots can currently send audio files of up to 50 MB in size, this limit may be changed in the future.
 // For sending voice messages, use the sendVoice method instead.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username; required unless the message is sent as an ephemeral reply to a callback query
 //   - audio (type InputFileOrString): Audio file to send. Pass a file_id as String to send an audio file that exists on the Telegram servers (recommended), pass an HTTP URL as a String for Telegram to get an audio file from the Internet, or upload a new one using multipart/form-data. More information on Sending Files: https://core.telegram.org/bots/api#sending-files
 //   - opts (type SendAudioOpts): All optional parameters.
 func (bot *Bot) SendAudio(chatId int64, audio InputFileOrString, opts *SendAudioOpts) (*Message, error) {
@@ -4488,70 +5180,28 @@ func (bot *Bot) SendAudio(chatId int64, audio InputFileOrString, opts *SendAudio
 
 // SendAudioWithContext is the same as Bot.SendAudio, but with a context.Context parameter
 func (bot *Bot) SendAudioWithContext(ctx context.Context, chatId int64, audio InputFileOrString, opts *SendAudioOpts) (*Message, error) {
-	v := map[string]string{}
-	data := map[string]FileReader{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	if audio != nil {
-		err := audio.Attach("audio", data)
-		if err != nil {
-			return nil, fmt.Errorf("failed to attach 'audio' input file: %w", err)
-		}
-		v["audio"] = audio.getValue()
-	}
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["audio"] = audio
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.MessageThreadId != 0 {
-			v["message_thread_id"] = strconv.FormatInt(opts.MessageThreadId, 10)
-		}
-		if opts.DirectMessagesTopicId != 0 {
-			v["direct_messages_topic_id"] = strconv.FormatInt(opts.DirectMessagesTopicId, 10)
-		}
-		v["caption"] = opts.Caption
-		v["parse_mode"] = opts.ParseMode
-		if opts.CaptionEntities != nil {
-			bs, err := json.Marshal(opts.CaptionEntities)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field caption_entities: %w", err)
-			}
-			v["caption_entities"] = string(bs)
-		}
-		if opts.Duration != 0 {
-			v["duration"] = strconv.FormatInt(opts.Duration, 10)
-		}
-		v["performer"] = opts.Performer
-		v["title"] = opts.Title
-		if opts.Thumbnail != nil {
-			err := opts.Thumbnail.Attach("thumbnail", data)
-			if err != nil {
-				return nil, fmt.Errorf("failed to attach 'thumbnail' input file: %w", err)
-			}
-			v["thumbnail"] = opts.Thumbnail.getValue()
-		}
-		v["disable_notification"] = strconv.FormatBool(opts.DisableNotification)
-		v["protect_content"] = strconv.FormatBool(opts.ProtectContent)
-		v["allow_paid_broadcast"] = strconv.FormatBool(opts.AllowPaidBroadcast)
-		v["message_effect_id"] = opts.MessageEffectId
-		if opts.SuggestedPostParameters != nil {
-			bs, err := json.Marshal(opts.SuggestedPostParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field suggested_post_parameters: %w", err)
-			}
-			v["suggested_post_parameters"] = string(bs)
-		}
-		if opts.ReplyParameters != nil {
-			bs, err := json.Marshal(opts.ReplyParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_parameters: %w", err)
-			}
-			v["reply_parameters"] = string(bs)
-		}
-		if opts.ReplyMarkup != nil {
-			bs, err := json.Marshal(opts.ReplyMarkup)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-			}
-			v["reply_markup"] = string(bs)
-		}
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "direct_messages_topic_id", opts.DirectMessagesTopicId, opts.DirectMessagesTopicId == 0)
+		addIfValueNotZero(v, "ephemeral_message_parameters", opts.EphemeralMessageParameters, opts.EphemeralMessageParameters == nil)
+		addIfValueNotZero(v, "caption", opts.Caption, opts.Caption == "")
+		addIfValueNotZero(v, "parse_mode", opts.ParseMode, opts.ParseMode == "")
+		addIfValueNotZero(v, "caption_entities", opts.CaptionEntities, opts.CaptionEntities == nil)
+		addIfValueNotZero(v, "duration", opts.Duration, opts.Duration == 0)
+		addIfValueNotZero(v, "performer", opts.Performer, opts.Performer == "")
+		addIfValueNotZero(v, "title", opts.Title, opts.Title == "")
+		v["thumbnail"] = opts.Thumbnail
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
+		addIfValueNotZero(v, "message_effect_id", opts.MessageEffectId, opts.MessageEffectId == "")
+		addIfValueNotZero(v, "suggested_post_parameters", opts.SuggestedPostParameters, opts.SuggestedPostParameters == nil)
+		addIfValueNotZero(v, "reply_parameters", opts.ReplyParameters, opts.ReplyParameters == nil)
+		addIfValueNotZero(v, "reply_markup", opts.ReplyMarkup, opts.ReplyMarkup == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -4559,20 +5209,20 @@ func (bot *Bot) SendAudioWithContext(ctx context.Context, chatId int64, audio In
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "sendAudio", v, data, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "sendAudio", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var m Message
-	return &m, json.Unmarshal(r, &m)
+	var m *Message
+	return m, json.Unmarshal(r, &m)
 }
 
 // SendChatActionOpts is the set of optional fields for Bot.SendChatAction and Bot.SendChatActionWithContext.
 type SendChatActionOpts struct {
 	// Unique identifier of the business connection on behalf of which the action will be sent
 	BusinessConnectionId string
-	// Unique identifier for the target message thread; for supergroups only
+	// Unique identifier for the target message thread or topic of a forum; for supergroups and private chats of bots with forum topic mode enabled only
 	MessageThreadId int64
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -4582,7 +5232,7 @@ type SendChatActionOpts struct {
 //
 // Use this method when you need to tell the user that something is happening on the bot's side. The status is set for 5 seconds or less (when a message arrives from your bot, Telegram clients clear its typing status). Returns True on success.
 // We only recommend using this method when a response from the bot will take a noticeable amount of time to arrive.
-//   - chatId (type int64): Unique identifier for the target chat. Channel chats and channel direct messages chats aren't supported.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot or supergroup in the format @username. Channel chats and channel direct messages chats aren't supported.
 //   - action (type string): Type of action to broadcast. Choose one, depending on what the user is about to receive: typing for text messages, upload_photo for photos, record_video or upload_video for videos, record_voice or upload_voice for voice notes, upload_document for general files, choose_sticker for stickers, find_location for location data, record_video_note or upload_video_note for video notes.
 //   - opts (type SendChatActionOpts): All optional parameters.
 func (bot *Bot) SendChatAction(chatId int64, action string, opts *SendChatActionOpts) (bool, error) {
@@ -4591,14 +5241,12 @@ func (bot *Bot) SendChatAction(chatId int64, action string, opts *SendChatAction
 
 // SendChatActionWithContext is the same as Bot.SendChatAction, but with a context.Context parameter
 func (bot *Bot) SendChatActionWithContext(ctx context.Context, chatId int64, action string, opts *SendChatActionOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 	v["action"] = action
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.MessageThreadId != 0 {
-			v["message_thread_id"] = strconv.FormatInt(opts.MessageThreadId, 10)
-		}
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
 	}
 
 	var reqOpts *RequestOpts
@@ -4606,7 +5254,43 @@ func (bot *Bot) SendChatActionWithContext(ctx context.Context, chatId int64, act
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "sendChatAction", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "sendChatAction", v, reqOpts)
+	if err != nil {
+		return false, err
+	}
+
+	var b bool
+	return b, json.Unmarshal(r, &b)
+}
+
+// SendChatJoinRequestWebAppOpts is the set of optional fields for Bot.SendChatJoinRequestWebApp and Bot.SendChatJoinRequestWebAppWithContext.
+type SendChatJoinRequestWebAppOpts struct {
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// SendChatJoinRequestWebApp (https://core.telegram.org/bots/api#sendchatjoinrequestwebapp)
+//
+// Use this method to process a received chat join request query by showing a Mini App to the user before deciding the outcome. Call answerChatJoinRequestQuery to resolve the join request query based on the user interaction with the Mini App. Returns True on success.
+//   - chatJoinRequestQueryId (type string): Unique identifier of the join request query
+//   - webAppUrl (type string): An HTTPS URL of a Web App to be opened with additional data as specified in Initializing Web Apps
+//   - opts (type SendChatJoinRequestWebAppOpts): All optional parameters.
+func (bot *Bot) SendChatJoinRequestWebApp(chatJoinRequestQueryId string, webAppUrl string, opts *SendChatJoinRequestWebAppOpts) (bool, error) {
+	return bot.SendChatJoinRequestWebAppWithContext(context.Background(), chatJoinRequestQueryId, webAppUrl, opts)
+}
+
+// SendChatJoinRequestWebAppWithContext is the same as Bot.SendChatJoinRequestWebApp, but with a context.Context parameter
+func (bot *Bot) SendChatJoinRequestWebAppWithContext(ctx context.Context, chatJoinRequestQueryId string, webAppUrl string, opts *SendChatJoinRequestWebAppOpts) (bool, error) {
+	v := map[string]any{}
+	v["chat_join_request_query_id"] = chatJoinRequestQueryId
+	v["web_app_url"] = webAppUrl
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "sendChatJoinRequestWebApp", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -4635,7 +5319,7 @@ type SendChecklistOpts struct {
 //
 // Use this method to send a checklist on behalf of a connected business account. On success, the sent Message is returned.
 //   - businessConnectionId (type string): Unique identifier of the business connection on behalf of which the message will be sent
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot in the format @username
 //   - checklist (type InputChecklist): A JSON-serialized object for the checklist to send
 //   - opts (type SendChecklistOpts): All optional parameters.
 func (bot *Bot) SendChecklist(businessConnectionId string, chatId int64, checklist InputChecklist, opts *SendChecklistOpts) (*Message, error) {
@@ -4644,30 +5328,16 @@ func (bot *Bot) SendChecklist(businessConnectionId string, chatId int64, checkli
 
 // SendChecklistWithContext is the same as Bot.SendChecklist, but with a context.Context parameter
 func (bot *Bot) SendChecklistWithContext(ctx context.Context, businessConnectionId string, chatId int64, checklist InputChecklist, opts *SendChecklistOpts) (*Message, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["business_connection_id"] = businessConnectionId
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	bs, err := json.Marshal(checklist)
-	if err != nil {
-		return nil, fmt.Errorf("failed to marshal field checklist: %w", err)
-	}
-	v["checklist"] = string(bs)
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["checklist"] = checklist
 	if opts != nil {
-		v["disable_notification"] = strconv.FormatBool(opts.DisableNotification)
-		v["protect_content"] = strconv.FormatBool(opts.ProtectContent)
-		v["message_effect_id"] = opts.MessageEffectId
-		if opts.ReplyParameters != nil {
-			bs, err := json.Marshal(opts.ReplyParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_parameters: %w", err)
-			}
-			v["reply_parameters"] = string(bs)
-		}
-		bs, err := json.Marshal(opts.ReplyMarkup)
-		if err != nil {
-			return nil, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-		}
-		v["reply_markup"] = string(bs)
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "message_effect_id", opts.MessageEffectId, opts.MessageEffectId == "")
+		addIfValueNotZero(v, "reply_parameters", opts.ReplyParameters, opts.ReplyParameters == nil)
+		v["reply_markup"] = opts.ReplyMarkup
 	}
 
 	var reqOpts *RequestOpts
@@ -4675,23 +5345,25 @@ func (bot *Bot) SendChecklistWithContext(ctx context.Context, businessConnection
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "sendChecklist", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "sendChecklist", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var m Message
-	return &m, json.Unmarshal(r, &m)
+	var m *Message
+	return m, json.Unmarshal(r, &m)
 }
 
 // SendContactOpts is the set of optional fields for Bot.SendContact and Bot.SendContactWithContext.
 type SendContactOpts struct {
 	// Unique identifier of the business connection on behalf of which the message will be sent
 	BusinessConnectionId string
-	// Unique identifier for the target message thread (topic) of the forum; for forum supergroups only
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
 	MessageThreadId int64
 	// Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat
 	DirectMessagesTopicId int64
+	// A JSON-serialized object containing the parameters of the ephemeral message to send
+	EphemeralMessageParameters *EphemeralMessageParameters
 	// Contact's last name
 	LastName string
 	// Additional data about the contact in the form of a vCard, 0-2048 bytes
@@ -4700,7 +5372,7 @@ type SendContactOpts struct {
 	DisableNotification bool
 	// Protects the contents of the sent message from forwarding and saving
 	ProtectContent bool
-	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance
+	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance.
 	AllowPaidBroadcast bool
 	// Unique identifier of the message effect to be added to the message; for private chats only
 	MessageEffectId string
@@ -4708,7 +5380,7 @@ type SendContactOpts struct {
 	SuggestedPostParameters *SuggestedPostParameters
 	// Description of the message to reply to
 	ReplyParameters *ReplyParameters
-	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user
+	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user.
 	ReplyMarkup ReplyMarkup
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -4717,7 +5389,7 @@ type SendContactOpts struct {
 // SendContact (https://core.telegram.org/bots/api#sendcontact)
 //
 // Use this method to send phone contacts. On success, the sent Message is returned.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username; required unless the message is sent as an ephemeral reply to a callback query
 //   - phoneNumber (type string): Contact's phone number
 //   - firstName (type string): Contact's first name
 //   - opts (type SendContactOpts): All optional parameters.
@@ -4727,45 +5399,24 @@ func (bot *Bot) SendContact(chatId int64, phoneNumber string, firstName string, 
 
 // SendContactWithContext is the same as Bot.SendContact, but with a context.Context parameter
 func (bot *Bot) SendContactWithContext(ctx context.Context, chatId int64, phoneNumber string, firstName string, opts *SendContactOpts) (*Message, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 	v["phone_number"] = phoneNumber
 	v["first_name"] = firstName
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.MessageThreadId != 0 {
-			v["message_thread_id"] = strconv.FormatInt(opts.MessageThreadId, 10)
-		}
-		if opts.DirectMessagesTopicId != 0 {
-			v["direct_messages_topic_id"] = strconv.FormatInt(opts.DirectMessagesTopicId, 10)
-		}
-		v["last_name"] = opts.LastName
-		v["vcard"] = opts.Vcard
-		v["disable_notification"] = strconv.FormatBool(opts.DisableNotification)
-		v["protect_content"] = strconv.FormatBool(opts.ProtectContent)
-		v["allow_paid_broadcast"] = strconv.FormatBool(opts.AllowPaidBroadcast)
-		v["message_effect_id"] = opts.MessageEffectId
-		if opts.SuggestedPostParameters != nil {
-			bs, err := json.Marshal(opts.SuggestedPostParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field suggested_post_parameters: %w", err)
-			}
-			v["suggested_post_parameters"] = string(bs)
-		}
-		if opts.ReplyParameters != nil {
-			bs, err := json.Marshal(opts.ReplyParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_parameters: %w", err)
-			}
-			v["reply_parameters"] = string(bs)
-		}
-		if opts.ReplyMarkup != nil {
-			bs, err := json.Marshal(opts.ReplyMarkup)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-			}
-			v["reply_markup"] = string(bs)
-		}
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "direct_messages_topic_id", opts.DirectMessagesTopicId, opts.DirectMessagesTopicId == 0)
+		addIfValueNotZero(v, "ephemeral_message_parameters", opts.EphemeralMessageParameters, opts.EphemeralMessageParameters == nil)
+		addIfValueNotZero(v, "last_name", opts.LastName, opts.LastName == "")
+		addIfValueNotZero(v, "vcard", opts.Vcard, opts.Vcard == "")
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
+		addIfValueNotZero(v, "message_effect_id", opts.MessageEffectId, opts.MessageEffectId == "")
+		addIfValueNotZero(v, "suggested_post_parameters", opts.SuggestedPostParameters, opts.SuggestedPostParameters == nil)
+		addIfValueNotZero(v, "reply_parameters", opts.ReplyParameters, opts.ReplyParameters == nil)
+		addIfValueNotZero(v, "reply_markup", opts.ReplyMarkup, opts.ReplyMarkup == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -4773,30 +5424,30 @@ func (bot *Bot) SendContactWithContext(ctx context.Context, chatId int64, phoneN
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "sendContact", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "sendContact", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var m Message
-	return &m, json.Unmarshal(r, &m)
+	var m *Message
+	return m, json.Unmarshal(r, &m)
 }
 
 // SendDiceOpts is the set of optional fields for Bot.SendDice and Bot.SendDiceWithContext.
 type SendDiceOpts struct {
 	// Unique identifier of the business connection on behalf of which the message will be sent
 	BusinessConnectionId string
-	// Unique identifier for the target message thread (topic) of the forum; for forum supergroups only
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
 	MessageThreadId int64
 	// Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat
 	DirectMessagesTopicId int64
-	// Emoji on which the dice throw animation is based. Currently, must be one of "🎲", "🎯", "🏀", "⚽", "🎳", or "🎰". Dice can have values 1-6 for "🎲", "🎯" and "🎳", values 1-5 for "🏀" and "⚽", and values 1-64 for "🎰". Defaults to "🎲"
+	// Emoji on which the dice throw animation is based. Currently, must be one of "🎲", "🎯", "🏀", "⚽", "🎳", or "🎰". Dice can have values 1-6 for "🎲", "🎯" and "🎳", values 1-5 for "🏀" and "⚽", and values 1-64 for "🎰". Defaults to "🎲".
 	Emoji string
 	// Sends the message silently. Users will receive a notification with no sound.
 	DisableNotification bool
 	// Protects the contents of the sent message from forwarding
 	ProtectContent bool
-	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance
+	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance.
 	AllowPaidBroadcast bool
 	// Unique identifier of the message effect to be added to the message; for private chats only
 	MessageEffectId string
@@ -4804,7 +5455,7 @@ type SendDiceOpts struct {
 	SuggestedPostParameters *SuggestedPostParameters
 	// Description of the message to reply to
 	ReplyParameters *ReplyParameters
-	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user
+	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user.
 	ReplyMarkup ReplyMarkup
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -4813,7 +5464,7 @@ type SendDiceOpts struct {
 // SendDice (https://core.telegram.org/bots/api#senddice)
 //
 // Use this method to send an animated emoji that will display a random value. On success, the sent Message is returned.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username
 //   - opts (type SendDiceOpts): All optional parameters.
 func (bot *Bot) SendDice(chatId int64, opts *SendDiceOpts) (*Message, error) {
 	return bot.SendDiceWithContext(context.Background(), chatId, opts)
@@ -4821,42 +5472,20 @@ func (bot *Bot) SendDice(chatId int64, opts *SendDiceOpts) (*Message, error) {
 
 // SendDiceWithContext is the same as Bot.SendDice, but with a context.Context parameter
 func (bot *Bot) SendDiceWithContext(ctx context.Context, chatId int64, opts *SendDiceOpts) (*Message, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.MessageThreadId != 0 {
-			v["message_thread_id"] = strconv.FormatInt(opts.MessageThreadId, 10)
-		}
-		if opts.DirectMessagesTopicId != 0 {
-			v["direct_messages_topic_id"] = strconv.FormatInt(opts.DirectMessagesTopicId, 10)
-		}
-		v["emoji"] = opts.Emoji
-		v["disable_notification"] = strconv.FormatBool(opts.DisableNotification)
-		v["protect_content"] = strconv.FormatBool(opts.ProtectContent)
-		v["allow_paid_broadcast"] = strconv.FormatBool(opts.AllowPaidBroadcast)
-		v["message_effect_id"] = opts.MessageEffectId
-		if opts.SuggestedPostParameters != nil {
-			bs, err := json.Marshal(opts.SuggestedPostParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field suggested_post_parameters: %w", err)
-			}
-			v["suggested_post_parameters"] = string(bs)
-		}
-		if opts.ReplyParameters != nil {
-			bs, err := json.Marshal(opts.ReplyParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_parameters: %w", err)
-			}
-			v["reply_parameters"] = string(bs)
-		}
-		if opts.ReplyMarkup != nil {
-			bs, err := json.Marshal(opts.ReplyMarkup)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-			}
-			v["reply_markup"] = string(bs)
-		}
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "direct_messages_topic_id", opts.DirectMessagesTopicId, opts.DirectMessagesTopicId == 0)
+		addIfValueNotZero(v, "emoji", opts.Emoji, opts.Emoji == "")
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
+		addIfValueNotZero(v, "message_effect_id", opts.MessageEffectId, opts.MessageEffectId == "")
+		addIfValueNotZero(v, "suggested_post_parameters", opts.SuggestedPostParameters, opts.SuggestedPostParameters == nil)
+		addIfValueNotZero(v, "reply_parameters", opts.ReplyParameters, opts.ReplyParameters == nil)
+		addIfValueNotZero(v, "reply_markup", opts.ReplyMarkup, opts.ReplyMarkup == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -4864,23 +5493,25 @@ func (bot *Bot) SendDiceWithContext(ctx context.Context, chatId int64, opts *Sen
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "sendDice", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "sendDice", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var m Message
-	return &m, json.Unmarshal(r, &m)
+	var m *Message
+	return m, json.Unmarshal(r, &m)
 }
 
 // SendDocumentOpts is the set of optional fields for Bot.SendDocument and Bot.SendDocumentWithContext.
 type SendDocumentOpts struct {
 	// Unique identifier of the business connection on behalf of which the message will be sent
 	BusinessConnectionId string
-	// Unique identifier for the target message thread (topic) of the forum; for forum supergroups only
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
 	MessageThreadId int64
 	// Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat
 	DirectMessagesTopicId int64
+	// A JSON-serialized object containing the parameters of the ephemeral message to send
+	EphemeralMessageParameters *EphemeralMessageParameters
 	// Thumbnail of the file sent; can be ignored if thumbnail generation for the file is supported server-side. The thumbnail should be in JPEG format and less than 200 kB in size. A thumbnail's width and height should not exceed 320. Ignored if the file is not uploaded using multipart/form-data. Thumbnails can't be reused and can be only uploaded as a new file, so you can pass "attach://<file_attach_name>" if the thumbnail was uploaded using multipart/form-data under <file_attach_name>. More information on Sending Files: https://core.telegram.org/bots/api#sending-files
 	Thumbnail InputFile
 	// Document caption (may also be used when resending documents by file_id), 0-1024 characters after entities parsing
@@ -4895,7 +5526,7 @@ type SendDocumentOpts struct {
 	DisableNotification bool
 	// Protects the contents of the sent message from forwarding and saving
 	ProtectContent bool
-	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance
+	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance.
 	AllowPaidBroadcast bool
 	// Unique identifier of the message effect to be added to the message; for private chats only
 	MessageEffectId string
@@ -4903,7 +5534,7 @@ type SendDocumentOpts struct {
 	SuggestedPostParameters *SuggestedPostParameters
 	// Description of the message to reply to
 	ReplyParameters *ReplyParameters
-	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user
+	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user.
 	ReplyMarkup ReplyMarkup
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -4912,7 +5543,7 @@ type SendDocumentOpts struct {
 // SendDocument (https://core.telegram.org/bots/api#senddocument)
 //
 // Use this method to send general files. On success, the sent Message is returned. Bots can currently send files of any type of up to 50 MB in size, this limit may be changed in the future.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username; required unless the message is sent as an ephemeral reply to a callback query
 //   - document (type InputFileOrString): File to send. Pass a file_id as String to send a file that exists on the Telegram servers (recommended), pass an HTTP URL as a String for Telegram to get a file from the Internet, or upload a new one using multipart/form-data. More information on Sending Files: https://core.telegram.org/bots/api#sending-files
 //   - opts (type SendDocumentOpts): All optional parameters.
 func (bot *Bot) SendDocument(chatId int64, document InputFileOrString, opts *SendDocumentOpts) (*Message, error) {
@@ -4921,66 +5552,26 @@ func (bot *Bot) SendDocument(chatId int64, document InputFileOrString, opts *Sen
 
 // SendDocumentWithContext is the same as Bot.SendDocument, but with a context.Context parameter
 func (bot *Bot) SendDocumentWithContext(ctx context.Context, chatId int64, document InputFileOrString, opts *SendDocumentOpts) (*Message, error) {
-	v := map[string]string{}
-	data := map[string]FileReader{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	if document != nil {
-		err := document.Attach("document", data)
-		if err != nil {
-			return nil, fmt.Errorf("failed to attach 'document' input file: %w", err)
-		}
-		v["document"] = document.getValue()
-	}
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["document"] = document
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.MessageThreadId != 0 {
-			v["message_thread_id"] = strconv.FormatInt(opts.MessageThreadId, 10)
-		}
-		if opts.DirectMessagesTopicId != 0 {
-			v["direct_messages_topic_id"] = strconv.FormatInt(opts.DirectMessagesTopicId, 10)
-		}
-		if opts.Thumbnail != nil {
-			err := opts.Thumbnail.Attach("thumbnail", data)
-			if err != nil {
-				return nil, fmt.Errorf("failed to attach 'thumbnail' input file: %w", err)
-			}
-			v["thumbnail"] = opts.Thumbnail.getValue()
-		}
-		v["caption"] = opts.Caption
-		v["parse_mode"] = opts.ParseMode
-		if opts.CaptionEntities != nil {
-			bs, err := json.Marshal(opts.CaptionEntities)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field caption_entities: %w", err)
-			}
-			v["caption_entities"] = string(bs)
-		}
-		v["disable_content_type_detection"] = strconv.FormatBool(opts.DisableContentTypeDetection)
-		v["disable_notification"] = strconv.FormatBool(opts.DisableNotification)
-		v["protect_content"] = strconv.FormatBool(opts.ProtectContent)
-		v["allow_paid_broadcast"] = strconv.FormatBool(opts.AllowPaidBroadcast)
-		v["message_effect_id"] = opts.MessageEffectId
-		if opts.SuggestedPostParameters != nil {
-			bs, err := json.Marshal(opts.SuggestedPostParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field suggested_post_parameters: %w", err)
-			}
-			v["suggested_post_parameters"] = string(bs)
-		}
-		if opts.ReplyParameters != nil {
-			bs, err := json.Marshal(opts.ReplyParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_parameters: %w", err)
-			}
-			v["reply_parameters"] = string(bs)
-		}
-		if opts.ReplyMarkup != nil {
-			bs, err := json.Marshal(opts.ReplyMarkup)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-			}
-			v["reply_markup"] = string(bs)
-		}
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "direct_messages_topic_id", opts.DirectMessagesTopicId, opts.DirectMessagesTopicId == 0)
+		addIfValueNotZero(v, "ephemeral_message_parameters", opts.EphemeralMessageParameters, opts.EphemeralMessageParameters == nil)
+		v["thumbnail"] = opts.Thumbnail
+		addIfValueNotZero(v, "caption", opts.Caption, opts.Caption == "")
+		addIfValueNotZero(v, "parse_mode", opts.ParseMode, opts.ParseMode == "")
+		addIfValueNotZero(v, "caption_entities", opts.CaptionEntities, opts.CaptionEntities == nil)
+		addIfValueNotZero(v, "disable_content_type_detection", opts.DisableContentTypeDetection, opts.DisableContentTypeDetection == false)
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
+		addIfValueNotZero(v, "message_effect_id", opts.MessageEffectId, opts.MessageEffectId == "")
+		addIfValueNotZero(v, "suggested_post_parameters", opts.SuggestedPostParameters, opts.SuggestedPostParameters == nil)
+		addIfValueNotZero(v, "reply_parameters", opts.ReplyParameters, opts.ReplyParameters == nil)
+		addIfValueNotZero(v, "reply_markup", opts.ReplyMarkup, opts.ReplyMarkup == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -4988,26 +5579,26 @@ func (bot *Bot) SendDocumentWithContext(ctx context.Context, chatId int64, docum
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "sendDocument", v, data, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "sendDocument", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var m Message
-	return &m, json.Unmarshal(r, &m)
+	var m *Message
+	return m, json.Unmarshal(r, &m)
 }
 
 // SendGameOpts is the set of optional fields for Bot.SendGame and Bot.SendGameWithContext.
 type SendGameOpts struct {
 	// Unique identifier of the business connection on behalf of which the message will be sent
 	BusinessConnectionId string
-	// Unique identifier for the target message thread (topic) of the forum; for forum supergroups only
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
 	MessageThreadId int64
 	// Sends the message silently. Users will receive a notification with no sound.
 	DisableNotification bool
 	// Protects the contents of the sent message from forwarding and saving
 	ProtectContent bool
-	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance
+	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance.
 	AllowPaidBroadcast bool
 	// Unique identifier of the message effect to be added to the message; for private chats only
 	MessageEffectId string
@@ -5022,7 +5613,7 @@ type SendGameOpts struct {
 // SendGame (https://core.telegram.org/bots/api#sendgame)
 //
 // Use this method to send a game. On success, the sent Message is returned.
-//   - chatId (type int64): Unique identifier for the target chat. Games can't be sent to channel direct messages chats and channel chats.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot in the format @username. Games can't be sent to channel direct messages chats and channel chats.
 //   - gameShortName (type string): Short name of the game, serves as the unique identifier for the game. Set up your games via @BotFather.
 //   - opts (type SendGameOpts): All optional parameters.
 func (bot *Bot) SendGame(chatId int64, gameShortName string, opts *SendGameOpts) (*Message, error) {
@@ -5031,30 +5622,18 @@ func (bot *Bot) SendGame(chatId int64, gameShortName string, opts *SendGameOpts)
 
 // SendGameWithContext is the same as Bot.SendGame, but with a context.Context parameter
 func (bot *Bot) SendGameWithContext(ctx context.Context, chatId int64, gameShortName string, opts *SendGameOpts) (*Message, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 	v["game_short_name"] = gameShortName
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.MessageThreadId != 0 {
-			v["message_thread_id"] = strconv.FormatInt(opts.MessageThreadId, 10)
-		}
-		v["disable_notification"] = strconv.FormatBool(opts.DisableNotification)
-		v["protect_content"] = strconv.FormatBool(opts.ProtectContent)
-		v["allow_paid_broadcast"] = strconv.FormatBool(opts.AllowPaidBroadcast)
-		v["message_effect_id"] = opts.MessageEffectId
-		if opts.ReplyParameters != nil {
-			bs, err := json.Marshal(opts.ReplyParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_parameters: %w", err)
-			}
-			v["reply_parameters"] = string(bs)
-		}
-		bs, err := json.Marshal(opts.ReplyMarkup)
-		if err != nil {
-			return nil, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-		}
-		v["reply_markup"] = string(bs)
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
+		addIfValueNotZero(v, "message_effect_id", opts.MessageEffectId, opts.MessageEffectId == "")
+		addIfValueNotZero(v, "reply_parameters", opts.ReplyParameters, opts.ReplyParameters == nil)
+		v["reply_markup"] = opts.ReplyMarkup
 	}
 
 	var reqOpts *RequestOpts
@@ -5062,28 +5641,28 @@ func (bot *Bot) SendGameWithContext(ctx context.Context, chatId int64, gameShort
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "sendGame", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "sendGame", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var m Message
-	return &m, json.Unmarshal(r, &m)
+	var m *Message
+	return m, json.Unmarshal(r, &m)
 }
 
 // SendGiftOpts is the set of optional fields for Bot.SendGift and Bot.SendGiftWithContext.
 type SendGiftOpts struct {
 	// Required if chat_id is not specified. Unique identifier of the target user who will receive the gift.
 	UserId int64
-	// Required if user_id is not specified. Unique identifier for the chat that will receive the gift.
+	// Required if user_id is not specified. Unique identifier for the chat that will receive the gift or username of the channel in the format @username.
 	ChatId int64
 	// Pass True to pay for the gift upgrade from the bot's balance, thereby making the upgrade free for the receiver
 	PayForUpgrade bool
 	// Text that will be shown along with the gift; 0-128 characters
 	Text string
-	// Mode for parsing entities in the text. See formatting options for more details. Entities other than "bold", "italic", "underline", "strikethrough", "spoiler", and "custom_emoji" are ignored.
+	// Mode for parsing entities in the text. See formatting options for more details. Entities other than "bold", "italic", "underline", "strikethrough", "spoiler", "custom_emoji", and "date_time" are ignored.
 	TextParseMode string
-	// A JSON-serialized list of special entities that appear in the gift text. It can be specified instead of text_parse_mode. Entities other than "bold", "italic", "underline", "strikethrough", "spoiler", and "custom_emoji" are ignored.
+	// A JSON-serialized list of special entities that appear in the gift text. It can be specified instead of text_parse_mode. Entities other than "bold", "italic", "underline", "strikethrough", "spoiler", "custom_emoji", and "date_time" are ignored.
 	TextEntities []MessageEntity
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -5092,7 +5671,7 @@ type SendGiftOpts struct {
 // SendGift (https://core.telegram.org/bots/api#sendgift)
 //
 // Sends a gift to the given user or channel chat. The gift can't be converted to Telegram Stars by the receiver. Returns True on success.
-//   - giftId (type string): Identifier of the gift
+//   - giftId (type string): Identifier of the gift; limited gifts can't be sent to channel chats
 //   - opts (type SendGiftOpts): All optional parameters.
 func (bot *Bot) SendGift(giftId string, opts *SendGiftOpts) (bool, error) {
 	return bot.SendGiftWithContext(context.Background(), giftId, opts)
@@ -5100,25 +5679,15 @@ func (bot *Bot) SendGift(giftId string, opts *SendGiftOpts) (bool, error) {
 
 // SendGiftWithContext is the same as Bot.SendGift, but with a context.Context parameter
 func (bot *Bot) SendGiftWithContext(ctx context.Context, giftId string, opts *SendGiftOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["gift_id"] = giftId
 	if opts != nil {
-		if opts.UserId != 0 {
-			v["user_id"] = strconv.FormatInt(opts.UserId, 10)
-		}
-		if opts.ChatId != 0 {
-			v["chat_id"] = strconv.FormatInt(opts.ChatId, 10)
-		}
-		v["pay_for_upgrade"] = strconv.FormatBool(opts.PayForUpgrade)
-		v["text"] = opts.Text
-		v["text_parse_mode"] = opts.TextParseMode
-		if opts.TextEntities != nil {
-			bs, err := json.Marshal(opts.TextEntities)
-			if err != nil {
-				return false, fmt.Errorf("failed to marshal field text_entities: %w", err)
-			}
-			v["text_entities"] = string(bs)
-		}
+		addIfValueNotZero(v, "user_id", opts.UserId, opts.UserId == 0)
+		addIfValueNotZero(v, "chat_id", opts.ChatId, opts.ChatId == 0)
+		addIfValueNotZero(v, "pay_for_upgrade", opts.PayForUpgrade, opts.PayForUpgrade == false)
+		addIfValueNotZero(v, "text", opts.Text, opts.Text == "")
+		addIfValueNotZero(v, "text_parse_mode", opts.TextParseMode, opts.TextParseMode == "")
+		addIfValueNotZero(v, "text_entities", opts.TextEntities, opts.TextEntities == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -5126,7 +5695,7 @@ func (bot *Bot) SendGiftWithContext(ctx context.Context, giftId string, opts *Se
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "sendGift", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "sendGift", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -5137,7 +5706,7 @@ func (bot *Bot) SendGiftWithContext(ctx context.Context, giftId string, opts *Se
 
 // SendInvoiceOpts is the set of optional fields for Bot.SendInvoice and Bot.SendInvoiceWithContext.
 type SendInvoiceOpts struct {
-	// Unique identifier for the target message thread (topic) of the forum; for forum supergroups only
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
 	MessageThreadId int64
 	// Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat
 	DirectMessagesTopicId int64
@@ -5145,9 +5714,9 @@ type SendInvoiceOpts struct {
 	ProviderToken string
 	// The maximum accepted amount for tips in the smallest units of the currency (integer, not float/double). For example, for a maximum tip of US$ 1.45 pass max_tip_amount = 145. See the exp parameter in currencies.json, it shows the number of digits past the decimal point for each currency (2 for the majority of currencies). Defaults to 0. Not supported for payments in Telegram Stars.
 	MaxTipAmount int64
-	// A JSON-serialized array of suggested amounts of tips in the smallest units of the currency (integer, not float/double). At most 4 suggested tip amounts can be specified. The suggested tip amounts must be positive, passed in a strictly increased order and must not exceed max_tip_amount.
+	// A JSON-serialized Array of suggested amounts of tips in the smallest units of the currency (integer, not float/double). At most 4 suggested tip amounts can be specified. The suggested tip amounts must be positive, passed in a strictly increased order and must not exceed max_tip_amount.
 	SuggestedTipAmounts []int64
-	// Unique deep-linking parameter. If left empty, forwarded copies of the sent message will have a Pay button, allowing multiple users to pay directly from the forwarded message, using the same invoice. If non-empty, forwarded copies of the sent message will have a URL button with a deep link to the bot (instead of a Pay button), with the value used as the start parameter
+	// Unique deep-linking parameter. If left empty, forwarded copies of the sent message will have a Pay button, allowing multiple users to pay directly from the forwarded message, using the same invoice. If non-empty, forwarded copies of the sent message will have a URL button with a deep link to the bot (instead of a Pay button), with the value used as the start parameter.
 	StartParameter string
 	// JSON-serialized data about the invoice, which will be shared with the payment provider. A detailed description of required fields should be provided by the payment provider.
 	ProviderData string
@@ -5177,7 +5746,7 @@ type SendInvoiceOpts struct {
 	DisableNotification bool
 	// Protects the contents of the sent message from forwarding and saving
 	ProtectContent bool
-	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance
+	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance.
 	AllowPaidBroadcast bool
 	// Unique identifier of the message effect to be added to the message; for private chats only
 	MessageEffectId string
@@ -5194,7 +5763,7 @@ type SendInvoiceOpts struct {
 // SendInvoice (https://core.telegram.org/bots/api#sendinvoice)
 //
 // Use this method to send invoices. On success, the sent Message is returned.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username
 //   - title (type string): Product name, 1-32 characters
 //   - description (type string): Product description, 1-255 characters
 //   - payload (type string): Bot-defined invoice payload, 1-128 bytes. This will not be displayed to the user, use it for your internal processes.
@@ -5207,79 +5776,39 @@ func (bot *Bot) SendInvoice(chatId int64, title string, description string, payl
 
 // SendInvoiceWithContext is the same as Bot.SendInvoice, but with a context.Context parameter
 func (bot *Bot) SendInvoiceWithContext(ctx context.Context, chatId int64, title string, description string, payload string, currency string, prices []LabeledPrice, opts *SendInvoiceOpts) (*Message, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 	v["title"] = title
 	v["description"] = description
 	v["payload"] = payload
 	v["currency"] = currency
-	if prices != nil {
-		bs, err := json.Marshal(prices)
-		if err != nil {
-			return nil, fmt.Errorf("failed to marshal field prices: %w", err)
-		}
-		v["prices"] = string(bs)
-	}
+	v["prices"] = prices
 	if opts != nil {
-		if opts.MessageThreadId != 0 {
-			v["message_thread_id"] = strconv.FormatInt(opts.MessageThreadId, 10)
-		}
-		if opts.DirectMessagesTopicId != 0 {
-			v["direct_messages_topic_id"] = strconv.FormatInt(opts.DirectMessagesTopicId, 10)
-		}
-		v["provider_token"] = opts.ProviderToken
-		if opts.MaxTipAmount != 0 {
-			v["max_tip_amount"] = strconv.FormatInt(opts.MaxTipAmount, 10)
-		}
-		if opts.SuggestedTipAmounts != nil {
-			bs, err := json.Marshal(opts.SuggestedTipAmounts)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field suggested_tip_amounts: %w", err)
-			}
-			v["suggested_tip_amounts"] = string(bs)
-		}
-		v["start_parameter"] = opts.StartParameter
-		v["provider_data"] = opts.ProviderData
-		v["photo_url"] = opts.PhotoUrl
-		if opts.PhotoSize != 0 {
-			v["photo_size"] = strconv.FormatInt(opts.PhotoSize, 10)
-		}
-		if opts.PhotoWidth != 0 {
-			v["photo_width"] = strconv.FormatInt(opts.PhotoWidth, 10)
-		}
-		if opts.PhotoHeight != 0 {
-			v["photo_height"] = strconv.FormatInt(opts.PhotoHeight, 10)
-		}
-		v["need_name"] = strconv.FormatBool(opts.NeedName)
-		v["need_phone_number"] = strconv.FormatBool(opts.NeedPhoneNumber)
-		v["need_email"] = strconv.FormatBool(opts.NeedEmail)
-		v["need_shipping_address"] = strconv.FormatBool(opts.NeedShippingAddress)
-		v["send_phone_number_to_provider"] = strconv.FormatBool(opts.SendPhoneNumberToProvider)
-		v["send_email_to_provider"] = strconv.FormatBool(opts.SendEmailToProvider)
-		v["is_flexible"] = strconv.FormatBool(opts.IsFlexible)
-		v["disable_notification"] = strconv.FormatBool(opts.DisableNotification)
-		v["protect_content"] = strconv.FormatBool(opts.ProtectContent)
-		v["allow_paid_broadcast"] = strconv.FormatBool(opts.AllowPaidBroadcast)
-		v["message_effect_id"] = opts.MessageEffectId
-		if opts.SuggestedPostParameters != nil {
-			bs, err := json.Marshal(opts.SuggestedPostParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field suggested_post_parameters: %w", err)
-			}
-			v["suggested_post_parameters"] = string(bs)
-		}
-		if opts.ReplyParameters != nil {
-			bs, err := json.Marshal(opts.ReplyParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_parameters: %w", err)
-			}
-			v["reply_parameters"] = string(bs)
-		}
-		bs, err := json.Marshal(opts.ReplyMarkup)
-		if err != nil {
-			return nil, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-		}
-		v["reply_markup"] = string(bs)
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "direct_messages_topic_id", opts.DirectMessagesTopicId, opts.DirectMessagesTopicId == 0)
+		addIfValueNotZero(v, "provider_token", opts.ProviderToken, opts.ProviderToken == "")
+		addIfValueNotZero(v, "max_tip_amount", opts.MaxTipAmount, opts.MaxTipAmount == 0)
+		addIfValueNotZero(v, "suggested_tip_amounts", opts.SuggestedTipAmounts, opts.SuggestedTipAmounts == nil)
+		addIfValueNotZero(v, "start_parameter", opts.StartParameter, opts.StartParameter == "")
+		addIfValueNotZero(v, "provider_data", opts.ProviderData, opts.ProviderData == "")
+		addIfValueNotZero(v, "photo_url", opts.PhotoUrl, opts.PhotoUrl == "")
+		addIfValueNotZero(v, "photo_size", opts.PhotoSize, opts.PhotoSize == 0)
+		addIfValueNotZero(v, "photo_width", opts.PhotoWidth, opts.PhotoWidth == 0)
+		addIfValueNotZero(v, "photo_height", opts.PhotoHeight, opts.PhotoHeight == 0)
+		addIfValueNotZero(v, "need_name", opts.NeedName, opts.NeedName == false)
+		addIfValueNotZero(v, "need_phone_number", opts.NeedPhoneNumber, opts.NeedPhoneNumber == false)
+		addIfValueNotZero(v, "need_email", opts.NeedEmail, opts.NeedEmail == false)
+		addIfValueNotZero(v, "need_shipping_address", opts.NeedShippingAddress, opts.NeedShippingAddress == false)
+		addIfValueNotZero(v, "send_phone_number_to_provider", opts.SendPhoneNumberToProvider, opts.SendPhoneNumberToProvider == false)
+		addIfValueNotZero(v, "send_email_to_provider", opts.SendEmailToProvider, opts.SendEmailToProvider == false)
+		addIfValueNotZero(v, "is_flexible", opts.IsFlexible, opts.IsFlexible == false)
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
+		addIfValueNotZero(v, "message_effect_id", opts.MessageEffectId, opts.MessageEffectId == "")
+		addIfValueNotZero(v, "suggested_post_parameters", opts.SuggestedPostParameters, opts.SuggestedPostParameters == nil)
+		addIfValueNotZero(v, "reply_parameters", opts.ReplyParameters, opts.ReplyParameters == nil)
+		v["reply_markup"] = opts.ReplyMarkup
 	}
 
 	var reqOpts *RequestOpts
@@ -5287,26 +5816,116 @@ func (bot *Bot) SendInvoiceWithContext(ctx context.Context, chatId int64, title 
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "sendInvoice", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "sendInvoice", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var m Message
-	return &m, json.Unmarshal(r, &m)
+	var m *Message
+	return m, json.Unmarshal(r, &m)
+}
+
+// SendLivePhotoOpts is the set of optional fields for Bot.SendLivePhoto and Bot.SendLivePhotoWithContext.
+type SendLivePhotoOpts struct {
+	// Unique identifier of the business connection on behalf of which the message will be sent
+	BusinessConnectionId string
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
+	MessageThreadId int64
+	// Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat
+	DirectMessagesTopicId int64
+	// A JSON-serialized object containing the parameters of the ephemeral message to send
+	EphemeralMessageParameters *EphemeralMessageParameters
+	// Video caption (may also be used when resending videos by file_id), 0-1024 characters after entities parsing
+	Caption string
+	// Mode for parsing entities in the video caption. See formatting options for more details.
+	ParseMode string
+	// A JSON-serialized list of special entities that appear in the caption, which can be specified instead of parse_mode
+	CaptionEntities []MessageEntity
+	// Pass True if the caption must be shown above the message media
+	ShowCaptionAboveMedia bool
+	// Pass True if the video needs to be covered with a spoiler animation
+	HasSpoiler bool
+	// Sends the message silently. Users will receive a notification with no sound.
+	DisableNotification bool
+	// Protects the contents of the sent message from forwarding and saving
+	ProtectContent bool
+	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance.
+	AllowPaidBroadcast bool
+	// Unique identifier of the message effect to be added to the message; for private chats only
+	MessageEffectId string
+	// A JSON-serialized object containing the parameters of the suggested post to send; for direct messages chats only. If the message is sent as a reply to another suggested post, then that suggested post is automatically declined.
+	SuggestedPostParameters *SuggestedPostParameters
+	// Description of the message to reply to
+	ReplyParameters *ReplyParameters
+	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user.
+	ReplyMarkup ReplyMarkup
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// SendLivePhoto (https://core.telegram.org/bots/api#sendlivephoto)
+//
+// Use this method to send live photos. On success, the sent Message is returned.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username; required unless the message is sent as an ephemeral reply to a callback query
+//   - livePhoto (type InputFileOrString): Live photo video to send. The video must be no longer than 10 seconds and must not exceed 10 MB in size. Pass a file_id as String to send a video that exists on the Telegram servers (recommended) or upload a new video using multipart/form-data. More information on Sending Files: https://core.telegram.org/bots/api#sending-files. Sending live photos by a URL is currently unsupported.
+//   - photo (type InputFileOrString): The static photo to send. Pass a file_id as String to send a photo that exists on the Telegram servers (recommended) or upload a new video using multipart/form-data. More information on Sending Files: https://core.telegram.org/bots/api#sending-files. Sending live photos by a URL is currently unsupported.
+//   - opts (type SendLivePhotoOpts): All optional parameters.
+func (bot *Bot) SendLivePhoto(chatId int64, livePhoto InputFileOrString, photo InputFileOrString, opts *SendLivePhotoOpts) (*Message, error) {
+	return bot.SendLivePhotoWithContext(context.Background(), chatId, livePhoto, photo, opts)
+}
+
+// SendLivePhotoWithContext is the same as Bot.SendLivePhoto, but with a context.Context parameter
+func (bot *Bot) SendLivePhotoWithContext(ctx context.Context, chatId int64, livePhoto InputFileOrString, photo InputFileOrString, opts *SendLivePhotoOpts) (*Message, error) {
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["live_photo"] = livePhoto
+	v["photo"] = photo
+	if opts != nil {
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "direct_messages_topic_id", opts.DirectMessagesTopicId, opts.DirectMessagesTopicId == 0)
+		addIfValueNotZero(v, "ephemeral_message_parameters", opts.EphemeralMessageParameters, opts.EphemeralMessageParameters == nil)
+		addIfValueNotZero(v, "caption", opts.Caption, opts.Caption == "")
+		addIfValueNotZero(v, "parse_mode", opts.ParseMode, opts.ParseMode == "")
+		addIfValueNotZero(v, "caption_entities", opts.CaptionEntities, opts.CaptionEntities == nil)
+		addIfValueNotZero(v, "show_caption_above_media", opts.ShowCaptionAboveMedia, opts.ShowCaptionAboveMedia == false)
+		addIfValueNotZero(v, "has_spoiler", opts.HasSpoiler, opts.HasSpoiler == false)
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
+		addIfValueNotZero(v, "message_effect_id", opts.MessageEffectId, opts.MessageEffectId == "")
+		addIfValueNotZero(v, "suggested_post_parameters", opts.SuggestedPostParameters, opts.SuggestedPostParameters == nil)
+		addIfValueNotZero(v, "reply_parameters", opts.ReplyParameters, opts.ReplyParameters == nil)
+		addIfValueNotZero(v, "reply_markup", opts.ReplyMarkup, opts.ReplyMarkup == nil)
+	}
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "sendLivePhoto", v, reqOpts)
+	if err != nil {
+		return nil, err
+	}
+
+	var m *Message
+	return m, json.Unmarshal(r, &m)
 }
 
 // SendLocationOpts is the set of optional fields for Bot.SendLocation and Bot.SendLocationWithContext.
 type SendLocationOpts struct {
 	// Unique identifier of the business connection on behalf of which the message will be sent
 	BusinessConnectionId string
-	// Unique identifier for the target message thread (topic) of the forum; for forum supergroups only
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
 	MessageThreadId int64
 	// Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat
 	DirectMessagesTopicId int64
+	// A JSON-serialized object containing the parameters of the ephemeral message to send
+	EphemeralMessageParameters *EphemeralMessageParameters
 	// The radius of uncertainty for the location, measured in meters; 0-1500
 	HorizontalAccuracy float64
-	// Period in seconds during which the location will be updated (see Live Locations, should be between 60 and 86400, or 0x7FFFFFFF for live locations that can be edited indefinitely.
+	// Period in seconds during which the location will be updated (see Live Locations), must be between 60 and 86400, or 0x7FFFFFFF for live locations that can be edited indefinitely. Must be 0 for ephemeral messages.
 	LivePeriod int64
 	// For live locations, a direction in which the user is moving, in degrees. Must be between 1 and 360 if specified.
 	Heading int64
@@ -5316,7 +5935,7 @@ type SendLocationOpts struct {
 	DisableNotification bool
 	// Protects the contents of the sent message from forwarding and saving
 	ProtectContent bool
-	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance
+	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance.
 	AllowPaidBroadcast bool
 	// Unique identifier of the message effect to be added to the message; for private chats only
 	MessageEffectId string
@@ -5324,7 +5943,7 @@ type SendLocationOpts struct {
 	SuggestedPostParameters *SuggestedPostParameters
 	// Description of the message to reply to
 	ReplyParameters *ReplyParameters
-	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user
+	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user.
 	ReplyMarkup ReplyMarkup
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -5333,7 +5952,7 @@ type SendLocationOpts struct {
 // SendLocation (https://core.telegram.org/bots/api#sendlocation)
 //
 // Use this method to send point on the map. On success, the sent Message is returned.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username; required unless the message is sent as an ephemeral reply to a callback query
 //   - latitude (type float64): Latitude of the location
 //   - longitude (type float64): Longitude of the location
 //   - opts (type SendLocationOpts): All optional parameters.
@@ -5343,55 +5962,26 @@ func (bot *Bot) SendLocation(chatId int64, latitude float64, longitude float64, 
 
 // SendLocationWithContext is the same as Bot.SendLocation, but with a context.Context parameter
 func (bot *Bot) SendLocationWithContext(ctx context.Context, chatId int64, latitude float64, longitude float64, opts *SendLocationOpts) (*Message, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["latitude"] = strconv.FormatFloat(latitude, 'f', -1, 64)
-	v["longitude"] = strconv.FormatFloat(longitude, 'f', -1, 64)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["latitude"] = latitude
+	v["longitude"] = longitude
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.MessageThreadId != 0 {
-			v["message_thread_id"] = strconv.FormatInt(opts.MessageThreadId, 10)
-		}
-		if opts.DirectMessagesTopicId != 0 {
-			v["direct_messages_topic_id"] = strconv.FormatInt(opts.DirectMessagesTopicId, 10)
-		}
-		if opts.HorizontalAccuracy != 0.0 {
-			v["horizontal_accuracy"] = strconv.FormatFloat(opts.HorizontalAccuracy, 'f', -1, 64)
-		}
-		if opts.LivePeriod != 0 {
-			v["live_period"] = strconv.FormatInt(opts.LivePeriod, 10)
-		}
-		if opts.Heading != 0 {
-			v["heading"] = strconv.FormatInt(opts.Heading, 10)
-		}
-		if opts.ProximityAlertRadius != 0 {
-			v["proximity_alert_radius"] = strconv.FormatInt(opts.ProximityAlertRadius, 10)
-		}
-		v["disable_notification"] = strconv.FormatBool(opts.DisableNotification)
-		v["protect_content"] = strconv.FormatBool(opts.ProtectContent)
-		v["allow_paid_broadcast"] = strconv.FormatBool(opts.AllowPaidBroadcast)
-		v["message_effect_id"] = opts.MessageEffectId
-		if opts.SuggestedPostParameters != nil {
-			bs, err := json.Marshal(opts.SuggestedPostParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field suggested_post_parameters: %w", err)
-			}
-			v["suggested_post_parameters"] = string(bs)
-		}
-		if opts.ReplyParameters != nil {
-			bs, err := json.Marshal(opts.ReplyParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_parameters: %w", err)
-			}
-			v["reply_parameters"] = string(bs)
-		}
-		if opts.ReplyMarkup != nil {
-			bs, err := json.Marshal(opts.ReplyMarkup)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-			}
-			v["reply_markup"] = string(bs)
-		}
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "direct_messages_topic_id", opts.DirectMessagesTopicId, opts.DirectMessagesTopicId == 0)
+		addIfValueNotZero(v, "ephemeral_message_parameters", opts.EphemeralMessageParameters, opts.EphemeralMessageParameters == nil)
+		addIfValueNotZero(v, "horizontal_accuracy", opts.HorizontalAccuracy, opts.HorizontalAccuracy == 0.0)
+		addIfValueNotZero(v, "live_period", opts.LivePeriod, opts.LivePeriod == 0)
+		addIfValueNotZero(v, "heading", opts.Heading, opts.Heading == 0)
+		addIfValueNotZero(v, "proximity_alert_radius", opts.ProximityAlertRadius, opts.ProximityAlertRadius == 0)
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
+		addIfValueNotZero(v, "message_effect_id", opts.MessageEffectId, opts.MessageEffectId == "")
+		addIfValueNotZero(v, "suggested_post_parameters", opts.SuggestedPostParameters, opts.SuggestedPostParameters == nil)
+		addIfValueNotZero(v, "reply_parameters", opts.ReplyParameters, opts.ReplyParameters == nil)
+		addIfValueNotZero(v, "reply_markup", opts.ReplyMarkup, opts.ReplyMarkup == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -5399,20 +5989,20 @@ func (bot *Bot) SendLocationWithContext(ctx context.Context, chatId int64, latit
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "sendLocation", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "sendLocation", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var m Message
-	return &m, json.Unmarshal(r, &m)
+	var m *Message
+	return m, json.Unmarshal(r, &m)
 }
 
 // SendMediaGroupOpts is the set of optional fields for Bot.SendMediaGroup and Bot.SendMediaGroupWithContext.
 type SendMediaGroupOpts struct {
 	// Unique identifier of the business connection on behalf of which the message will be sent
 	BusinessConnectionId string
-	// Unique identifier for the target message thread (topic) of the forum; for forum supergroups only
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
 	MessageThreadId int64
 	// Identifier of the direct messages topic to which the messages will be sent; required if the messages are sent to a direct messages chat
 	DirectMessagesTopicId int64
@@ -5420,7 +6010,7 @@ type SendMediaGroupOpts struct {
 	DisableNotification bool
 	// Protects the contents of the sent messages from forwarding and saving
 	ProtectContent bool
-	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance
+	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance.
 	AllowPaidBroadcast bool
 	// Unique identifier of the message effect to be added to the message; for private chats only
 	MessageEffectId string
@@ -5432,53 +6022,28 @@ type SendMediaGroupOpts struct {
 
 // SendMediaGroup (https://core.telegram.org/bots/api#sendmediagroup)
 //
-// Use this method to send a group of photos, videos, documents or audios as an album. Documents and audio files can be only grouped in an album with messages of the same type. On success, an array of Message objects that were sent is returned.
-//   - chatId (type int64): Unique identifier for the target chat
-//   - media (type []InputMedia): A JSON-serialized array describing messages to be sent, must include 2-10 items
+// Use this method to send a group of photos, live photos, videos, documents or audios as an album. Documents and audio files can be only grouped in an album with messages of the same type. On success, an Array of Message objects that were sent is returned.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username
+//   - media (type []InputMedia): A JSON-serialized Array describing messages to be sent, must include 2-10 items
 //   - opts (type SendMediaGroupOpts): All optional parameters.
-func (bot *Bot) SendMediaGroup(chatId int64, media []InputMedia, opts *SendMediaGroupOpts) ([]Message, error) {
+func (bot *Bot) SendMediaGroup(chatId int64, media InputMedias, opts *SendMediaGroupOpts) ([]Message, error) {
 	return bot.SendMediaGroupWithContext(context.Background(), chatId, media, opts)
 }
 
 // SendMediaGroupWithContext is the same as Bot.SendMediaGroup, but with a context.Context parameter
-func (bot *Bot) SendMediaGroupWithContext(ctx context.Context, chatId int64, media []InputMedia, opts *SendMediaGroupOpts) ([]Message, error) {
-	v := map[string]string{}
-	data := map[string]FileReader{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	if media != nil {
-		var rawList []json.RawMessage
-		for idx, im := range media {
-			inputBs, err := im.InputParams("media"+strconv.Itoa(idx), data)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal list item %d for field media: %w", idx, err)
-			}
-			rawList = append(rawList, inputBs)
-		}
-		bs, err := json.Marshal(rawList)
-		if err != nil {
-			return nil, fmt.Errorf("failed to marshal raw json list for field: media %w", err)
-		}
-		v["media"] = string(bs)
-	}
+func (bot *Bot) SendMediaGroupWithContext(ctx context.Context, chatId int64, media InputMedias, opts *SendMediaGroupOpts) ([]Message, error) {
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["media"] = media
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.MessageThreadId != 0 {
-			v["message_thread_id"] = strconv.FormatInt(opts.MessageThreadId, 10)
-		}
-		if opts.DirectMessagesTopicId != 0 {
-			v["direct_messages_topic_id"] = strconv.FormatInt(opts.DirectMessagesTopicId, 10)
-		}
-		v["disable_notification"] = strconv.FormatBool(opts.DisableNotification)
-		v["protect_content"] = strconv.FormatBool(opts.ProtectContent)
-		v["allow_paid_broadcast"] = strconv.FormatBool(opts.AllowPaidBroadcast)
-		v["message_effect_id"] = opts.MessageEffectId
-		if opts.ReplyParameters != nil {
-			bs, err := json.Marshal(opts.ReplyParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_parameters: %w", err)
-			}
-			v["reply_parameters"] = string(bs)
-		}
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "direct_messages_topic_id", opts.DirectMessagesTopicId, opts.DirectMessagesTopicId == 0)
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
+		addIfValueNotZero(v, "message_effect_id", opts.MessageEffectId, opts.MessageEffectId == "")
+		addIfValueNotZero(v, "reply_parameters", opts.ReplyParameters, opts.ReplyParameters == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -5486,7 +6051,7 @@ func (bot *Bot) SendMediaGroupWithContext(ctx context.Context, chatId int64, med
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "sendMediaGroup", v, data, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "sendMediaGroup", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
@@ -5499,10 +6064,12 @@ func (bot *Bot) SendMediaGroupWithContext(ctx context.Context, chatId int64, med
 type SendMessageOpts struct {
 	// Unique identifier of the business connection on behalf of which the message will be sent
 	BusinessConnectionId string
-	// Unique identifier for the target message thread (topic) of the forum; for forum supergroups only
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
 	MessageThreadId int64
 	// Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat
 	DirectMessagesTopicId int64
+	// A JSON-serialized object containing the parameters of the ephemeral message to send
+	EphemeralMessageParameters *EphemeralMessageParameters
 	// Mode for parsing entities in the message text. See formatting options for more details.
 	ParseMode string
 	// A JSON-serialized list of special entities that appear in message text, which can be specified instead of parse_mode
@@ -5513,7 +6080,7 @@ type SendMessageOpts struct {
 	DisableNotification bool
 	// Protects the contents of the sent message from forwarding and saving
 	ProtectContent bool
-	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance
+	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance.
 	AllowPaidBroadcast bool
 	// Unique identifier of the message effect to be added to the message; for private chats only
 	MessageEffectId string
@@ -5521,7 +6088,7 @@ type SendMessageOpts struct {
 	SuggestedPostParameters *SuggestedPostParameters
 	// Description of the message to reply to
 	ReplyParameters *ReplyParameters
-	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user
+	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user.
 	ReplyMarkup ReplyMarkup
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -5530,7 +6097,7 @@ type SendMessageOpts struct {
 // SendMessage (https://core.telegram.org/bots/api#sendmessage)
 //
 // Use this method to send text messages. On success, the sent Message is returned.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username; required unless the message is sent as an ephemeral reply to a callback query
 //   - text (type string): Text of the message to be sent, 1-4096 characters after entities parsing
 //   - opts (type SendMessageOpts): All optional parameters.
 func (bot *Bot) SendMessage(chatId int64, text string, opts *SendMessageOpts) (*Message, error) {
@@ -5539,57 +6106,24 @@ func (bot *Bot) SendMessage(chatId int64, text string, opts *SendMessageOpts) (*
 
 // SendMessageWithContext is the same as Bot.SendMessage, but with a context.Context parameter
 func (bot *Bot) SendMessageWithContext(ctx context.Context, chatId int64, text string, opts *SendMessageOpts) (*Message, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 	v["text"] = text
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.MessageThreadId != 0 {
-			v["message_thread_id"] = strconv.FormatInt(opts.MessageThreadId, 10)
-		}
-		if opts.DirectMessagesTopicId != 0 {
-			v["direct_messages_topic_id"] = strconv.FormatInt(opts.DirectMessagesTopicId, 10)
-		}
-		v["parse_mode"] = opts.ParseMode
-		if opts.Entities != nil {
-			bs, err := json.Marshal(opts.Entities)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field entities: %w", err)
-			}
-			v["entities"] = string(bs)
-		}
-		if opts.LinkPreviewOptions != nil {
-			bs, err := json.Marshal(opts.LinkPreviewOptions)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field link_preview_options: %w", err)
-			}
-			v["link_preview_options"] = string(bs)
-		}
-		v["disable_notification"] = strconv.FormatBool(opts.DisableNotification)
-		v["protect_content"] = strconv.FormatBool(opts.ProtectContent)
-		v["allow_paid_broadcast"] = strconv.FormatBool(opts.AllowPaidBroadcast)
-		v["message_effect_id"] = opts.MessageEffectId
-		if opts.SuggestedPostParameters != nil {
-			bs, err := json.Marshal(opts.SuggestedPostParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field suggested_post_parameters: %w", err)
-			}
-			v["suggested_post_parameters"] = string(bs)
-		}
-		if opts.ReplyParameters != nil {
-			bs, err := json.Marshal(opts.ReplyParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_parameters: %w", err)
-			}
-			v["reply_parameters"] = string(bs)
-		}
-		if opts.ReplyMarkup != nil {
-			bs, err := json.Marshal(opts.ReplyMarkup)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-			}
-			v["reply_markup"] = string(bs)
-		}
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "direct_messages_topic_id", opts.DirectMessagesTopicId, opts.DirectMessagesTopicId == 0)
+		addIfValueNotZero(v, "ephemeral_message_parameters", opts.EphemeralMessageParameters, opts.EphemeralMessageParameters == nil)
+		addIfValueNotZero(v, "parse_mode", opts.ParseMode, opts.ParseMode == "")
+		addIfValueNotZero(v, "entities", opts.Entities, opts.Entities == nil)
+		addIfValueNotZero(v, "link_preview_options", opts.LinkPreviewOptions, opts.LinkPreviewOptions == nil)
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
+		addIfValueNotZero(v, "message_effect_id", opts.MessageEffectId, opts.MessageEffectId == "")
+		addIfValueNotZero(v, "suggested_post_parameters", opts.SuggestedPostParameters, opts.SuggestedPostParameters == nil)
+		addIfValueNotZero(v, "reply_parameters", opts.ReplyParameters, opts.ReplyParameters == nil)
+		addIfValueNotZero(v, "reply_markup", opts.ReplyMarkup, opts.ReplyMarkup == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -5597,20 +6131,76 @@ func (bot *Bot) SendMessageWithContext(ctx context.Context, chatId int64, text s
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "sendMessage", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "sendMessage", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var m Message
-	return &m, json.Unmarshal(r, &m)
+	var m *Message
+	return m, json.Unmarshal(r, &m)
+}
+
+// SendMessageDraftOpts is the set of optional fields for Bot.SendMessageDraft and Bot.SendMessageDraftWithContext.
+type SendMessageDraftOpts struct {
+	// Unique identifier for the target message thread
+	MessageThreadId int64
+	// Text of the message to be sent, 0-4096 characters after entities parsing. Pass an empty text to show a "Thinking..." placeholder.
+	Text string
+	// Mode for parsing entities in the message text. See formatting options for more details.
+	ParseMode string
+	// A JSON-serialized list of special entities that appear in message text, which can be specified instead of parse_mode
+	Entities []MessageEntity
+	// Pass True to show the user a button to stop further drafts. The bot will receive an Update "stopped_message_generation" if the user presses the button.
+	CanStop bool
+	// Pass True to keep the draft in the chat when the button is pressed. The draft will still disappear after a short time or if the bot sends a message. To fully preserve the partial draft, the bot should send it as a new message.
+	KeepOnStop bool
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// SendMessageDraft (https://core.telegram.org/bots/api#sendmessagedraft)
+//
+// Use this method to stream a partial message to a user while the message is being generated. Note that the streamed draft is ephemeral and acts as a temporary 30-second preview - once the output is finalized, you must call sendMessage with the complete message to persist it in the user's chat. Returns True on success.
+//   - chatId (type int64): Unique identifier for the target private chat
+//   - draftId (type int64): Unique identifier of the message draft; must be non-zero. Changes to drafts with the same identifier are animated. Otherwise, the draft is replaced without animation.
+//   - opts (type SendMessageDraftOpts): All optional parameters.
+func (bot *Bot) SendMessageDraft(chatId int64, draftId int64, opts *SendMessageDraftOpts) (bool, error) {
+	return bot.SendMessageDraftWithContext(context.Background(), chatId, draftId, opts)
+}
+
+// SendMessageDraftWithContext is the same as Bot.SendMessageDraft, but with a context.Context parameter
+func (bot *Bot) SendMessageDraftWithContext(ctx context.Context, chatId int64, draftId int64, opts *SendMessageDraftOpts) (bool, error) {
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["draft_id"] = draftId
+	if opts != nil {
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "text", opts.Text, opts.Text == "")
+		addIfValueNotZero(v, "parse_mode", opts.ParseMode, opts.ParseMode == "")
+		addIfValueNotZero(v, "entities", opts.Entities, opts.Entities == nil)
+		addIfValueNotZero(v, "can_stop", opts.CanStop, opts.CanStop == false)
+		addIfValueNotZero(v, "keep_on_stop", opts.KeepOnStop, opts.KeepOnStop == false)
+	}
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "sendMessageDraft", v, reqOpts)
+	if err != nil {
+		return false, err
+	}
+
+	var b bool
+	return b, json.Unmarshal(r, &b)
 }
 
 // SendPaidMediaOpts is the set of optional fields for Bot.SendPaidMedia and Bot.SendPaidMediaWithContext.
 type SendPaidMediaOpts struct {
 	// Unique identifier of the business connection on behalf of which the message will be sent
 	BusinessConnectionId string
-	// Unique identifier for the target message thread (topic) of the forum; for forum supergroups only
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
 	MessageThreadId int64
 	// Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat
 	DirectMessagesTopicId int64
@@ -5622,19 +6212,19 @@ type SendPaidMediaOpts struct {
 	ParseMode string
 	// A JSON-serialized list of special entities that appear in the caption, which can be specified instead of parse_mode
 	CaptionEntities []MessageEntity
-	// Pass True, if the caption must be shown above the message media
+	// Pass True if the caption must be shown above the message media
 	ShowCaptionAboveMedia bool
 	// Sends the message silently. Users will receive a notification with no sound.
 	DisableNotification bool
 	// Protects the contents of the sent message from forwarding and saving
 	ProtectContent bool
-	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance
+	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance.
 	AllowPaidBroadcast bool
 	// A JSON-serialized object containing the parameters of the suggested post to send; for direct messages chats only. If the message is sent as a reply to another suggested post, then that suggested post is automatically declined.
 	SuggestedPostParameters *SuggestedPostParameters
 	// Description of the message to reply to
 	ReplyParameters *ReplyParameters
-	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user
+	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user.
 	ReplyMarkup ReplyMarkup
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -5643,78 +6233,35 @@ type SendPaidMediaOpts struct {
 // SendPaidMedia (https://core.telegram.org/bots/api#sendpaidmedia)
 //
 // Use this method to send paid media. On success, the sent Message is returned.
-//   - chatId (type int64): Unique identifier for the target chat. If the chat is a channel, all Telegram Star proceeds from this media will be credited to the chat's balance. Otherwise, they will be credited to the bot's balance.
-//   - starCount (type int64): The number of Telegram Stars that must be paid to buy access to the media; 1-10000
-//   - media (type []InputPaidMedia): A JSON-serialized array describing the media to be sent; up to 10 items
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username. If the chat is a channel, all Telegram Star proceeds from this media will be credited to the chat's balance. Otherwise, they will be credited to the bot's balance.
+//   - starCount (type int64): The number of Telegram Stars that must be paid to buy access to the media; 1-25000
+//   - media (type []InputPaidMedia): A JSON-serialized Array describing the media to be sent; up to 10 items
 //   - opts (type SendPaidMediaOpts): All optional parameters.
-func (bot *Bot) SendPaidMedia(chatId int64, starCount int64, media []InputPaidMedia, opts *SendPaidMediaOpts) (*Message, error) {
+func (bot *Bot) SendPaidMedia(chatId int64, starCount int64, media InputPaidMedias, opts *SendPaidMediaOpts) (*Message, error) {
 	return bot.SendPaidMediaWithContext(context.Background(), chatId, starCount, media, opts)
 }
 
 // SendPaidMediaWithContext is the same as Bot.SendPaidMedia, but with a context.Context parameter
-func (bot *Bot) SendPaidMediaWithContext(ctx context.Context, chatId int64, starCount int64, media []InputPaidMedia, opts *SendPaidMediaOpts) (*Message, error) {
-	v := map[string]string{}
-	data := map[string]FileReader{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["star_count"] = strconv.FormatInt(starCount, 10)
-	if media != nil {
-		var rawList []json.RawMessage
-		for idx, im := range media {
-			inputBs, err := im.InputParams("media"+strconv.Itoa(idx), data)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal list item %d for field media: %w", idx, err)
-			}
-			rawList = append(rawList, inputBs)
-		}
-		bs, err := json.Marshal(rawList)
-		if err != nil {
-			return nil, fmt.Errorf("failed to marshal raw json list for field: media %w", err)
-		}
-		v["media"] = string(bs)
-	}
+func (bot *Bot) SendPaidMediaWithContext(ctx context.Context, chatId int64, starCount int64, media InputPaidMedias, opts *SendPaidMediaOpts) (*Message, error) {
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["star_count"] = starCount
+	v["media"] = media
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.MessageThreadId != 0 {
-			v["message_thread_id"] = strconv.FormatInt(opts.MessageThreadId, 10)
-		}
-		if opts.DirectMessagesTopicId != 0 {
-			v["direct_messages_topic_id"] = strconv.FormatInt(opts.DirectMessagesTopicId, 10)
-		}
-		v["payload"] = opts.Payload
-		v["caption"] = opts.Caption
-		v["parse_mode"] = opts.ParseMode
-		if opts.CaptionEntities != nil {
-			bs, err := json.Marshal(opts.CaptionEntities)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field caption_entities: %w", err)
-			}
-			v["caption_entities"] = string(bs)
-		}
-		v["show_caption_above_media"] = strconv.FormatBool(opts.ShowCaptionAboveMedia)
-		v["disable_notification"] = strconv.FormatBool(opts.DisableNotification)
-		v["protect_content"] = strconv.FormatBool(opts.ProtectContent)
-		v["allow_paid_broadcast"] = strconv.FormatBool(opts.AllowPaidBroadcast)
-		if opts.SuggestedPostParameters != nil {
-			bs, err := json.Marshal(opts.SuggestedPostParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field suggested_post_parameters: %w", err)
-			}
-			v["suggested_post_parameters"] = string(bs)
-		}
-		if opts.ReplyParameters != nil {
-			bs, err := json.Marshal(opts.ReplyParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_parameters: %w", err)
-			}
-			v["reply_parameters"] = string(bs)
-		}
-		if opts.ReplyMarkup != nil {
-			bs, err := json.Marshal(opts.ReplyMarkup)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-			}
-			v["reply_markup"] = string(bs)
-		}
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "direct_messages_topic_id", opts.DirectMessagesTopicId, opts.DirectMessagesTopicId == 0)
+		addIfValueNotZero(v, "payload", opts.Payload, opts.Payload == "")
+		addIfValueNotZero(v, "caption", opts.Caption, opts.Caption == "")
+		addIfValueNotZero(v, "parse_mode", opts.ParseMode, opts.ParseMode == "")
+		addIfValueNotZero(v, "caption_entities", opts.CaptionEntities, opts.CaptionEntities == nil)
+		addIfValueNotZero(v, "show_caption_above_media", opts.ShowCaptionAboveMedia, opts.ShowCaptionAboveMedia == false)
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
+		addIfValueNotZero(v, "suggested_post_parameters", opts.SuggestedPostParameters, opts.SuggestedPostParameters == nil)
+		addIfValueNotZero(v, "reply_parameters", opts.ReplyParameters, opts.ReplyParameters == nil)
+		addIfValueNotZero(v, "reply_markup", opts.ReplyMarkup, opts.ReplyMarkup == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -5722,30 +6269,32 @@ func (bot *Bot) SendPaidMediaWithContext(ctx context.Context, chatId int64, star
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "sendPaidMedia", v, data, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "sendPaidMedia", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var m Message
-	return &m, json.Unmarshal(r, &m)
+	var m *Message
+	return m, json.Unmarshal(r, &m)
 }
 
 // SendPhotoOpts is the set of optional fields for Bot.SendPhoto and Bot.SendPhotoWithContext.
 type SendPhotoOpts struct {
 	// Unique identifier of the business connection on behalf of which the message will be sent
 	BusinessConnectionId string
-	// Unique identifier for the target message thread (topic) of the forum; for forum supergroups only
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
 	MessageThreadId int64
 	// Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat
 	DirectMessagesTopicId int64
+	// A JSON-serialized object containing the parameters of the ephemeral message to send
+	EphemeralMessageParameters *EphemeralMessageParameters
 	// Photo caption (may also be used when resending photos by file_id), 0-1024 characters after entities parsing
 	Caption string
 	// Mode for parsing entities in the photo caption. See formatting options for more details.
 	ParseMode string
 	// A JSON-serialized list of special entities that appear in the caption, which can be specified instead of parse_mode
 	CaptionEntities []MessageEntity
-	// Pass True, if the caption must be shown above the message media
+	// Pass True if the caption must be shown above the message media
 	ShowCaptionAboveMedia bool
 	// Pass True if the photo needs to be covered with a spoiler animation
 	HasSpoiler bool
@@ -5753,7 +6302,7 @@ type SendPhotoOpts struct {
 	DisableNotification bool
 	// Protects the contents of the sent message from forwarding and saving
 	ProtectContent bool
-	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance
+	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance.
 	AllowPaidBroadcast bool
 	// Unique identifier of the message effect to be added to the message; for private chats only
 	MessageEffectId string
@@ -5761,7 +6310,7 @@ type SendPhotoOpts struct {
 	SuggestedPostParameters *SuggestedPostParameters
 	// Description of the message to reply to
 	ReplyParameters *ReplyParameters
-	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user
+	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user.
 	ReplyMarkup ReplyMarkup
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -5770,7 +6319,7 @@ type SendPhotoOpts struct {
 // SendPhoto (https://core.telegram.org/bots/api#sendphoto)
 //
 // Use this method to send photos. On success, the sent Message is returned.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username; required unless the message is sent as an ephemeral reply to a callback query
 //   - photo (type InputFileOrString): Photo to send. Pass a file_id as String to send a photo that exists on the Telegram servers (recommended), pass an HTTP URL as a String for Telegram to get a photo from the Internet, or upload a new photo using multipart/form-data. The photo must be at most 10 MB in size. The photo's width and height must not exceed 10000 in total. Width and height ratio must be at most 20. More information on Sending Files: https://core.telegram.org/bots/api#sending-files
 //   - opts (type SendPhotoOpts): All optional parameters.
 func (bot *Bot) SendPhoto(chatId int64, photo InputFileOrString, opts *SendPhotoOpts) (*Message, error) {
@@ -5779,60 +6328,26 @@ func (bot *Bot) SendPhoto(chatId int64, photo InputFileOrString, opts *SendPhoto
 
 // SendPhotoWithContext is the same as Bot.SendPhoto, but with a context.Context parameter
 func (bot *Bot) SendPhotoWithContext(ctx context.Context, chatId int64, photo InputFileOrString, opts *SendPhotoOpts) (*Message, error) {
-	v := map[string]string{}
-	data := map[string]FileReader{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	if photo != nil {
-		err := photo.Attach("photo", data)
-		if err != nil {
-			return nil, fmt.Errorf("failed to attach 'photo' input file: %w", err)
-		}
-		v["photo"] = photo.getValue()
-	}
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["photo"] = photo
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.MessageThreadId != 0 {
-			v["message_thread_id"] = strconv.FormatInt(opts.MessageThreadId, 10)
-		}
-		if opts.DirectMessagesTopicId != 0 {
-			v["direct_messages_topic_id"] = strconv.FormatInt(opts.DirectMessagesTopicId, 10)
-		}
-		v["caption"] = opts.Caption
-		v["parse_mode"] = opts.ParseMode
-		if opts.CaptionEntities != nil {
-			bs, err := json.Marshal(opts.CaptionEntities)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field caption_entities: %w", err)
-			}
-			v["caption_entities"] = string(bs)
-		}
-		v["show_caption_above_media"] = strconv.FormatBool(opts.ShowCaptionAboveMedia)
-		v["has_spoiler"] = strconv.FormatBool(opts.HasSpoiler)
-		v["disable_notification"] = strconv.FormatBool(opts.DisableNotification)
-		v["protect_content"] = strconv.FormatBool(opts.ProtectContent)
-		v["allow_paid_broadcast"] = strconv.FormatBool(opts.AllowPaidBroadcast)
-		v["message_effect_id"] = opts.MessageEffectId
-		if opts.SuggestedPostParameters != nil {
-			bs, err := json.Marshal(opts.SuggestedPostParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field suggested_post_parameters: %w", err)
-			}
-			v["suggested_post_parameters"] = string(bs)
-		}
-		if opts.ReplyParameters != nil {
-			bs, err := json.Marshal(opts.ReplyParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_parameters: %w", err)
-			}
-			v["reply_parameters"] = string(bs)
-		}
-		if opts.ReplyMarkup != nil {
-			bs, err := json.Marshal(opts.ReplyMarkup)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-			}
-			v["reply_markup"] = string(bs)
-		}
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "direct_messages_topic_id", opts.DirectMessagesTopicId, opts.DirectMessagesTopicId == 0)
+		addIfValueNotZero(v, "ephemeral_message_parameters", opts.EphemeralMessageParameters, opts.EphemeralMessageParameters == nil)
+		addIfValueNotZero(v, "caption", opts.Caption, opts.Caption == "")
+		addIfValueNotZero(v, "parse_mode", opts.ParseMode, opts.ParseMode == "")
+		addIfValueNotZero(v, "caption_entities", opts.CaptionEntities, opts.CaptionEntities == nil)
+		addIfValueNotZero(v, "show_caption_above_media", opts.ShowCaptionAboveMedia, opts.ShowCaptionAboveMedia == false)
+		addIfValueNotZero(v, "has_spoiler", opts.HasSpoiler, opts.HasSpoiler == false)
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
+		addIfValueNotZero(v, "message_effect_id", opts.MessageEffectId, opts.MessageEffectId == "")
+		addIfValueNotZero(v, "suggested_post_parameters", opts.SuggestedPostParameters, opts.SuggestedPostParameters == nil)
+		addIfValueNotZero(v, "reply_parameters", opts.ReplyParameters, opts.ReplyParameters == nil)
+		addIfValueNotZero(v, "reply_markup", opts.ReplyMarkup, opts.ReplyMarkup == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -5840,56 +6355,78 @@ func (bot *Bot) SendPhotoWithContext(ctx context.Context, chatId int64, photo In
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "sendPhoto", v, data, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "sendPhoto", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var m Message
-	return &m, json.Unmarshal(r, &m)
+	var m *Message
+	return m, json.Unmarshal(r, &m)
 }
 
 // SendPollOpts is the set of optional fields for Bot.SendPoll and Bot.SendPollWithContext.
 type SendPollOpts struct {
 	// Unique identifier of the business connection on behalf of which the message will be sent
 	BusinessConnectionId string
-	// Unique identifier for the target message thread (topic) of the forum; for forum supergroups only
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
 	MessageThreadId int64
-	// Mode for parsing entities in the question. See formatting options for more details. Currently, only custom emoji entities are allowed
+	// Mode for parsing entities in the question. See formatting options for more details. Currently, only custom emoji entities are allowed.
 	QuestionParseMode string
-	// A JSON-serialized list of special entities that appear in the poll question. It can be specified instead of question_parse_mode
+	// A JSON-serialized list of special entities that appear in the poll question. It can be specified instead of question_parse_mode.
 	QuestionEntities []MessageEntity
 	// True, if the poll needs to be anonymous, defaults to True
-	IsAnonymous bool
+	IsAnonymous *bool
 	// Poll type, "quiz" or "regular", defaults to "regular"
 	Type string
-	// True, if the poll allows multiple answers, ignored for polls in quiz mode, defaults to False
+	// Pass True if the poll allows multiple answers, defaults to False
 	AllowsMultipleAnswers bool
-	// 0-based identifier of the correct answer option, required for polls in quiz mode
-	CorrectOptionId int64
+	// Pass True if the poll allows to change chosen answer options, defaults to False for quizzes and to True for regular polls
+	AllowsRevoting *bool
+	// Pass True if the poll options must be shown in random order
+	ShuffleOptions bool
+	// Pass True if answer options can be added to the poll after creation; not supported for anonymous polls and quizzes
+	AllowAddingOptions bool
+	// Pass True if poll results must be shown only after the poll closes
+	HideResultsUntilCloses bool
+	// Pass True if voting is limited to users who have been members of the chat where the poll is being sent for more than 24 hours; for channel chats only
+	MembersOnly bool
+	// A JSON-serialized list of 0-12 two-letter ISO 3166-1 alpha-2 country codes indicating the countries from which users can vote in the poll; for channel chats only. Use "FT" as a country code to allow users with anonymous numbers to vote. If omitted or empty, then users from any country can participate in the poll.
+	CountryCodes []string
+	// A JSON-serialized list of monotonically increasing 0-based identifiers of the correct answer options, required for polls in quiz mode
+	CorrectOptionIds []int64
 	// Text that is shown when a user chooses an incorrect answer or taps on the lamp icon in a quiz-style poll, 0-200 characters with at most 2 line feeds after entities parsing
 	Explanation string
 	// Mode for parsing entities in the explanation. See formatting options for more details.
 	ExplanationParseMode string
-	// A JSON-serialized list of special entities that appear in the poll explanation. It can be specified instead of explanation_parse_mode
+	// A JSON-serialized list of special entities that appear in the poll explanation. It can be specified instead of explanation_parse_mode.
 	ExplanationEntities []MessageEntity
-	// Amount of time in seconds the poll will be active after creation, 5-600. Can't be used together with close_date.
+	// Media added to the quiz explanation
+	ExplanationMedia InputPollMedia
+	// Amount of time in seconds the poll will be active after creation, 5-2628000. Can't be used together with close_date.
 	OpenPeriod int64
-	// Point in time (Unix timestamp) when the poll will be automatically closed. Must be at least 5 and no more than 600 seconds in the future. Can't be used together with open_period.
+	// Point in time (Unix timestamp) when the poll will be automatically closed. Must be at least 5 and no more than 2628000 seconds in the future. Can't be used together with open_period.
 	CloseDate int64
 	// Pass True if the poll needs to be immediately closed. This can be useful for poll preview.
 	IsClosed bool
+	// Description of the poll to be sent, 0-1024 characters after entities parsing
+	Description string
+	// Mode for parsing entities in the poll description. See formatting options for more details.
+	DescriptionParseMode string
+	// A JSON-serialized list of special entities that appear in the poll description, which can be specified instead of description_parse_mode
+	DescriptionEntities []MessageEntity
+	// Media added to the poll description
+	Media InputPollMedia
 	// Sends the message silently. Users will receive a notification with no sound.
 	DisableNotification bool
 	// Protects the contents of the sent message from forwarding and saving
 	ProtectContent bool
-	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance
+	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance.
 	AllowPaidBroadcast bool
 	// Unique identifier of the message effect to be added to the message; for private chats only
 	MessageEffectId string
 	// Description of the message to reply to
 	ReplyParameters *ReplyParameters
-	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user
+	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user.
 	ReplyMarkup ReplyMarkup
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -5898,80 +6435,55 @@ type SendPollOpts struct {
 // SendPoll (https://core.telegram.org/bots/api#sendpoll)
 //
 // Use this method to send a native poll. On success, the sent Message is returned.
-//   - chatId (type int64): Unique identifier for the target chat. Polls can't be sent to channel direct messages chats.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username. Polls can't be sent to channel direct messages chats.
 //   - question (type string): Poll question, 1-300 characters
-//   - options (type []InputPollOption): A JSON-serialized list of 2-12 answer options
+//   - options (type []InputPollOption): A JSON-serialized list of 1-12 answer options
 //   - opts (type SendPollOpts): All optional parameters.
-func (bot *Bot) SendPoll(chatId int64, question string, options []InputPollOption, opts *SendPollOpts) (*Message, error) {
+func (bot *Bot) SendPoll(chatId int64, question string, options InputPollOptions, opts *SendPollOpts) (*Message, error) {
 	return bot.SendPollWithContext(context.Background(), chatId, question, options, opts)
 }
 
 // SendPollWithContext is the same as Bot.SendPoll, but with a context.Context parameter
-func (bot *Bot) SendPollWithContext(ctx context.Context, chatId int64, question string, options []InputPollOption, opts *SendPollOpts) (*Message, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+func (bot *Bot) SendPollWithContext(ctx context.Context, chatId int64, question string, options InputPollOptions, opts *SendPollOpts) (*Message, error) {
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 	v["question"] = question
-	if options != nil {
-		bs, err := json.Marshal(options)
-		if err != nil {
-			return nil, fmt.Errorf("failed to marshal field options: %w", err)
-		}
-		v["options"] = string(bs)
-	}
+	v["options"] = options
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.MessageThreadId != 0 {
-			v["message_thread_id"] = strconv.FormatInt(opts.MessageThreadId, 10)
-		}
-		v["question_parse_mode"] = opts.QuestionParseMode
-		if opts.QuestionEntities != nil {
-			bs, err := json.Marshal(opts.QuestionEntities)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field question_entities: %w", err)
-			}
-			v["question_entities"] = string(bs)
-		}
-		v["is_anonymous"] = strconv.FormatBool(opts.IsAnonymous)
-		v["type"] = opts.Type
-		v["allows_multiple_answers"] = strconv.FormatBool(opts.AllowsMultipleAnswers)
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "question_parse_mode", opts.QuestionParseMode, opts.QuestionParseMode == "")
+		addIfValueNotZero(v, "question_entities", opts.QuestionEntities, opts.QuestionEntities == nil)
+		addIfValueNotZero(v, "is_anonymous", opts.IsAnonymous, opts.IsAnonymous == nil)
+		addIfValueNotZero(v, "type", opts.Type, opts.Type == "")
+		addIfValueNotZero(v, "allows_multiple_answers", opts.AllowsMultipleAnswers, opts.AllowsMultipleAnswers == false)
+		addIfValueNotZero(v, "allows_revoting", opts.AllowsRevoting, opts.AllowsRevoting == nil)
+		addIfValueNotZero(v, "shuffle_options", opts.ShuffleOptions, opts.ShuffleOptions == false)
+		addIfValueNotZero(v, "allow_adding_options", opts.AllowAddingOptions, opts.AllowAddingOptions == false)
+		addIfValueNotZero(v, "hide_results_until_closes", opts.HideResultsUntilCloses, opts.HideResultsUntilCloses == false)
+		addIfValueNotZero(v, "members_only", opts.MembersOnly, opts.MembersOnly == false)
+		addIfValueNotZero(v, "country_codes", opts.CountryCodes, opts.CountryCodes == nil)
 		if opts.Type == "quiz" {
-			// correct_option_id should always be set when the type is "quiz" - it doesnt need to be set for type "regular".
-			v["correct_option_id"] = strconv.FormatInt(opts.CorrectOptionId, 10)
+			// correct_option_ids should always be set when the type is "quiz" - it doesn't need to be set for type "regular".
+			v["correct_option_ids"] = opts.CorrectOptionIds
 		}
-		v["explanation"] = opts.Explanation
-		v["explanation_parse_mode"] = opts.ExplanationParseMode
-		if opts.ExplanationEntities != nil {
-			bs, err := json.Marshal(opts.ExplanationEntities)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field explanation_entities: %w", err)
-			}
-			v["explanation_entities"] = string(bs)
-		}
-		if opts.OpenPeriod != 0 {
-			v["open_period"] = strconv.FormatInt(opts.OpenPeriod, 10)
-		}
-		if opts.CloseDate != 0 {
-			v["close_date"] = strconv.FormatInt(opts.CloseDate, 10)
-		}
-		v["is_closed"] = strconv.FormatBool(opts.IsClosed)
-		v["disable_notification"] = strconv.FormatBool(opts.DisableNotification)
-		v["protect_content"] = strconv.FormatBool(opts.ProtectContent)
-		v["allow_paid_broadcast"] = strconv.FormatBool(opts.AllowPaidBroadcast)
-		v["message_effect_id"] = opts.MessageEffectId
-		if opts.ReplyParameters != nil {
-			bs, err := json.Marshal(opts.ReplyParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_parameters: %w", err)
-			}
-			v["reply_parameters"] = string(bs)
-		}
-		if opts.ReplyMarkup != nil {
-			bs, err := json.Marshal(opts.ReplyMarkup)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-			}
-			v["reply_markup"] = string(bs)
-		}
+		addIfValueNotZero(v, "explanation", opts.Explanation, opts.Explanation == "")
+		addIfValueNotZero(v, "explanation_parse_mode", opts.ExplanationParseMode, opts.ExplanationParseMode == "")
+		addIfValueNotZero(v, "explanation_entities", opts.ExplanationEntities, opts.ExplanationEntities == nil)
+		v["explanation_media"] = opts.ExplanationMedia
+		addIfValueNotZero(v, "open_period", opts.OpenPeriod, opts.OpenPeriod == 0)
+		addIfValueNotZero(v, "close_date", opts.CloseDate, opts.CloseDate == 0)
+		addIfValueNotZero(v, "is_closed", opts.IsClosed, opts.IsClosed == false)
+		addIfValueNotZero(v, "description", opts.Description, opts.Description == "")
+		addIfValueNotZero(v, "description_parse_mode", opts.DescriptionParseMode, opts.DescriptionParseMode == "")
+		addIfValueNotZero(v, "description_entities", opts.DescriptionEntities, opts.DescriptionEntities == nil)
+		v["media"] = opts.Media
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
+		addIfValueNotZero(v, "message_effect_id", opts.MessageEffectId, opts.MessageEffectId == "")
+		addIfValueNotZero(v, "reply_parameters", opts.ReplyParameters, opts.ReplyParameters == nil)
+		addIfValueNotZero(v, "reply_markup", opts.ReplyMarkup, opts.ReplyMarkup == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -5979,30 +6491,30 @@ func (bot *Bot) SendPollWithContext(ctx context.Context, chatId int64, question 
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "sendPoll", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "sendPoll", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var m Message
-	return &m, json.Unmarshal(r, &m)
+	var m *Message
+	return m, json.Unmarshal(r, &m)
 }
 
-// SendStickerOpts is the set of optional fields for Bot.SendSticker and Bot.SendStickerWithContext.
-type SendStickerOpts struct {
-	// Unique identifier of the business connection on behalf of which the message will be sent
+// SendRichMessageOpts is the set of optional fields for Bot.SendRichMessage and Bot.SendRichMessageWithContext.
+type SendRichMessageOpts struct {
+	// Unique identifier of the business connection on behalf of which the message will be sent. Bot can send rich messages on behalf of a business account only if the corresponding user can send rich messages.
 	BusinessConnectionId string
-	// Unique identifier for the target message thread (topic) of the forum; for forum supergroups only
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
 	MessageThreadId int64
 	// Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat
 	DirectMessagesTopicId int64
-	// Emoji associated with the sticker; only for just uploaded stickers
-	Emoji string
+	// A JSON-serialized object containing the parameters of the ephemeral message to send
+	EphemeralMessageParameters *EphemeralMessageParameters
 	// Sends the message silently. Users will receive a notification with no sound.
 	DisableNotification bool
 	// Protects the contents of the sent message from forwarding and saving
 	ProtectContent bool
-	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance
+	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance.
 	AllowPaidBroadcast bool
 	// Unique identifier of the message effect to be added to the message; for private chats only
 	MessageEffectId string
@@ -6010,7 +6522,203 @@ type SendStickerOpts struct {
 	SuggestedPostParameters *SuggestedPostParameters
 	// Description of the message to reply to
 	ReplyParameters *ReplyParameters
-	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user
+	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user.
+	ReplyMarkup ReplyMarkup
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// SendRichMessage (https://core.telegram.org/bots/api#sendrichmessage)
+//
+// Use this method to send rich messages. If the message contains a block with a media element, then the bot must have the right to send the media to the chat. On success, the sent Message is returned.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username; required unless the message is sent as an ephemeral reply to a callback query
+//   - richMessage (type InputRichMessage): The message to be sent
+//   - opts (type SendRichMessageOpts): All optional parameters.
+func (bot *Bot) SendRichMessage(chatId int64, richMessage InputRichMessage, opts *SendRichMessageOpts) (*Message, error) {
+	return bot.SendRichMessageWithContext(context.Background(), chatId, richMessage, opts)
+}
+
+// SendRichMessageWithContext is the same as Bot.SendRichMessage, but with a context.Context parameter
+func (bot *Bot) SendRichMessageWithContext(ctx context.Context, chatId int64, richMessage InputRichMessage, opts *SendRichMessageOpts) (*Message, error) {
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["rich_message"] = richMessage
+	if opts != nil {
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "direct_messages_topic_id", opts.DirectMessagesTopicId, opts.DirectMessagesTopicId == 0)
+		addIfValueNotZero(v, "ephemeral_message_parameters", opts.EphemeralMessageParameters, opts.EphemeralMessageParameters == nil)
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
+		addIfValueNotZero(v, "message_effect_id", opts.MessageEffectId, opts.MessageEffectId == "")
+		addIfValueNotZero(v, "suggested_post_parameters", opts.SuggestedPostParameters, opts.SuggestedPostParameters == nil)
+		addIfValueNotZero(v, "reply_parameters", opts.ReplyParameters, opts.ReplyParameters == nil)
+		addIfValueNotZero(v, "reply_markup", opts.ReplyMarkup, opts.ReplyMarkup == nil)
+	}
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "sendRichMessage", v, reqOpts)
+	if err != nil {
+		return nil, err
+	}
+
+	var m *Message
+	return m, json.Unmarshal(r, &m)
+}
+
+// SendRichMessageDraftOpts is the set of optional fields for Bot.SendRichMessageDraft and Bot.SendRichMessageDraftWithContext.
+type SendRichMessageDraftOpts struct {
+	// Unique identifier for the target message thread
+	MessageThreadId int64
+	// Pass True to show the user a button to stop further drafts. The bot will receive an Update "stopped_message_generation" if the user presses the button.
+	CanStop bool
+	// Pass True to keep the draft in the chat when the button is pressed. The draft will still disappear after a short time or if the bot sends a message. To fully preserve the partial draft, the bot should send it as a new message.
+	KeepOnStop bool
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// SendRichMessageDraft (https://core.telegram.org/bots/api#sendrichmessagedraft)
+//
+// Use this method to stream a partial rich message to a user while the message is being generated. Note that the streamed draft is ephemeral and acts as a temporary 30-second preview - once the output is finalized, you must call sendRichMessage with the complete message to persist it in the user's chat. Returns True on success.
+//   - chatId (type int64): Unique identifier for the target private chat
+//   - draftId (type int64): Unique identifier of the message draft; must be non-zero. Changes to drafts with the same identifier are animated. Otherwise, the draft is replaced without animation.
+//   - richMessage (type InputRichMessage): The partial message to be streamed. Direct upload of new files and explicit upload of files by a URL isn't supported.
+//   - opts (type SendRichMessageDraftOpts): All optional parameters.
+func (bot *Bot) SendRichMessageDraft(chatId int64, draftId int64, richMessage InputRichMessage, opts *SendRichMessageDraftOpts) (bool, error) {
+	return bot.SendRichMessageDraftWithContext(context.Background(), chatId, draftId, richMessage, opts)
+}
+
+// SendRichMessageDraftWithContext is the same as Bot.SendRichMessageDraft, but with a context.Context parameter
+func (bot *Bot) SendRichMessageDraftWithContext(ctx context.Context, chatId int64, draftId int64, richMessage InputRichMessage, opts *SendRichMessageDraftOpts) (bool, error) {
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["draft_id"] = draftId
+	v["rich_message"] = richMessage
+	if opts != nil {
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "can_stop", opts.CanStop, opts.CanStop == false)
+		addIfValueNotZero(v, "keep_on_stop", opts.KeepOnStop, opts.KeepOnStop == false)
+	}
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "sendRichMessageDraft", v, reqOpts)
+	if err != nil {
+		return false, err
+	}
+
+	var b bool
+	return b, json.Unmarshal(r, &b)
+}
+
+// SendSharedWidgetOpts is the set of optional fields for Bot.SendSharedWidget and Bot.SendSharedWidgetWithContext.
+type SendSharedWidgetOpts struct {
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
+	MessageThreadId int64
+	// Data of the widget, which is specific to the message, 0-1024 bytes
+	ChatData string
+	// Widget caption, 0-1024 characters after entities parsing
+	Caption string
+	// Mode for parsing entities in the widget caption. See formatting options for more details.
+	ParseMode string
+	// A JSON-serialized list of special entities that appear in the caption, which can be specified instead of parse_mode
+	CaptionEntities []MessageEntity
+	// Pass True if the caption must be shown above the widget
+	ShowCaptionAboveMedia bool
+	// Sends the message silently. Users will receive a notification with no sound.
+	DisableNotification bool
+	// Protects the contents of the sent message from forwarding and saving
+	ProtectContent bool
+	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance.
+	AllowPaidBroadcast bool
+	// Unique identifier of the message effect to be added to the message; for private chats only
+	MessageEffectId string
+	// Description of the message to reply to
+	ReplyParameters *ReplyParameters
+	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user.
+	ReplyMarkup ReplyMarkup
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// SendSharedWidget (https://core.telegram.org/bots/api#sendsharedwidget)
+//
+// Use this method to send again a shared widget created by the bot. Currently, in the production environment, widgets can be sent only to private chats, and sent widgets automatically have protected content and therefore can't be forwarded. On success, the sent Message is returned.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
+//   - widgetId (type string): Unique identifier of the shared widget
+//   - opts (type SendSharedWidgetOpts): All optional parameters.
+func (bot *Bot) SendSharedWidget(chatId int64, widgetId string, opts *SendSharedWidgetOpts) (*Message, error) {
+	return bot.SendSharedWidgetWithContext(context.Background(), chatId, widgetId, opts)
+}
+
+// SendSharedWidgetWithContext is the same as Bot.SendSharedWidget, but with a context.Context parameter
+func (bot *Bot) SendSharedWidgetWithContext(ctx context.Context, chatId int64, widgetId string, opts *SendSharedWidgetOpts) (*Message, error) {
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["widget_id"] = widgetId
+	if opts != nil {
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "chat_data", opts.ChatData, opts.ChatData == "")
+		addIfValueNotZero(v, "caption", opts.Caption, opts.Caption == "")
+		addIfValueNotZero(v, "parse_mode", opts.ParseMode, opts.ParseMode == "")
+		addIfValueNotZero(v, "caption_entities", opts.CaptionEntities, opts.CaptionEntities == nil)
+		addIfValueNotZero(v, "show_caption_above_media", opts.ShowCaptionAboveMedia, opts.ShowCaptionAboveMedia == false)
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
+		addIfValueNotZero(v, "message_effect_id", opts.MessageEffectId, opts.MessageEffectId == "")
+		addIfValueNotZero(v, "reply_parameters", opts.ReplyParameters, opts.ReplyParameters == nil)
+		addIfValueNotZero(v, "reply_markup", opts.ReplyMarkup, opts.ReplyMarkup == nil)
+	}
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "sendSharedWidget", v, reqOpts)
+	if err != nil {
+		return nil, err
+	}
+
+	var m *Message
+	return m, json.Unmarshal(r, &m)
+}
+
+// SendStickerOpts is the set of optional fields for Bot.SendSticker and Bot.SendStickerWithContext.
+type SendStickerOpts struct {
+	// Unique identifier of the business connection on behalf of which the message will be sent
+	BusinessConnectionId string
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
+	MessageThreadId int64
+	// Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat
+	DirectMessagesTopicId int64
+	// A JSON-serialized object containing the parameters of the ephemeral message to send
+	EphemeralMessageParameters *EphemeralMessageParameters
+	// Emoji associated with the sticker; only for just uploaded stickers
+	Emoji string
+	// Sends the message silently. Users will receive a notification with no sound.
+	DisableNotification bool
+	// Protects the contents of the sent message from forwarding and saving
+	ProtectContent bool
+	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance.
+	AllowPaidBroadcast bool
+	// Unique identifier of the message effect to be added to the message; for private chats only
+	MessageEffectId string
+	// A JSON-serialized object containing the parameters of the suggested post to send; for direct messages chats only. If the message is sent as a reply to another suggested post, then that suggested post is automatically declined.
+	SuggestedPostParameters *SuggestedPostParameters
+	// Description of the message to reply to
+	ReplyParameters *ReplyParameters
+	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user.
 	ReplyMarkup ReplyMarkup
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -6019,7 +6727,7 @@ type SendStickerOpts struct {
 // SendSticker (https://core.telegram.org/bots/api#sendsticker)
 //
 // Use this method to send static .WEBP, animated .TGS, or video .WEBM stickers. On success, the sent Message is returned.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username; required unless the message is sent as an ephemeral reply to a callback query
 //   - sticker (type InputFileOrString): Sticker to send. Pass a file_id as String to send a file that exists on the Telegram servers (recommended), pass an HTTP URL as a String for Telegram to get a .WEBP sticker from the Internet, or upload a new .WEBP, .TGS, or .WEBM sticker using multipart/form-data. More information on Sending Files: https://core.telegram.org/bots/api#sending-files. Video and animated stickers can't be sent via an HTTP URL.
 //   - opts (type SendStickerOpts): All optional parameters.
 func (bot *Bot) SendSticker(chatId int64, sticker InputFileOrString, opts *SendStickerOpts) (*Message, error) {
@@ -6028,50 +6736,22 @@ func (bot *Bot) SendSticker(chatId int64, sticker InputFileOrString, opts *SendS
 
 // SendStickerWithContext is the same as Bot.SendSticker, but with a context.Context parameter
 func (bot *Bot) SendStickerWithContext(ctx context.Context, chatId int64, sticker InputFileOrString, opts *SendStickerOpts) (*Message, error) {
-	v := map[string]string{}
-	data := map[string]FileReader{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	if sticker != nil {
-		err := sticker.Attach("sticker", data)
-		if err != nil {
-			return nil, fmt.Errorf("failed to attach 'sticker' input file: %w", err)
-		}
-		v["sticker"] = sticker.getValue()
-	}
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["sticker"] = sticker
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.MessageThreadId != 0 {
-			v["message_thread_id"] = strconv.FormatInt(opts.MessageThreadId, 10)
-		}
-		if opts.DirectMessagesTopicId != 0 {
-			v["direct_messages_topic_id"] = strconv.FormatInt(opts.DirectMessagesTopicId, 10)
-		}
-		v["emoji"] = opts.Emoji
-		v["disable_notification"] = strconv.FormatBool(opts.DisableNotification)
-		v["protect_content"] = strconv.FormatBool(opts.ProtectContent)
-		v["allow_paid_broadcast"] = strconv.FormatBool(opts.AllowPaidBroadcast)
-		v["message_effect_id"] = opts.MessageEffectId
-		if opts.SuggestedPostParameters != nil {
-			bs, err := json.Marshal(opts.SuggestedPostParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field suggested_post_parameters: %w", err)
-			}
-			v["suggested_post_parameters"] = string(bs)
-		}
-		if opts.ReplyParameters != nil {
-			bs, err := json.Marshal(opts.ReplyParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_parameters: %w", err)
-			}
-			v["reply_parameters"] = string(bs)
-		}
-		if opts.ReplyMarkup != nil {
-			bs, err := json.Marshal(opts.ReplyMarkup)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-			}
-			v["reply_markup"] = string(bs)
-		}
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "direct_messages_topic_id", opts.DirectMessagesTopicId, opts.DirectMessagesTopicId == 0)
+		addIfValueNotZero(v, "ephemeral_message_parameters", opts.EphemeralMessageParameters, opts.EphemeralMessageParameters == nil)
+		addIfValueNotZero(v, "emoji", opts.Emoji, opts.Emoji == "")
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
+		addIfValueNotZero(v, "message_effect_id", opts.MessageEffectId, opts.MessageEffectId == "")
+		addIfValueNotZero(v, "suggested_post_parameters", opts.SuggestedPostParameters, opts.SuggestedPostParameters == nil)
+		addIfValueNotZero(v, "reply_parameters", opts.ReplyParameters, opts.ReplyParameters == nil)
+		addIfValueNotZero(v, "reply_markup", opts.ReplyMarkup, opts.ReplyMarkup == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -6079,23 +6759,25 @@ func (bot *Bot) SendStickerWithContext(ctx context.Context, chatId int64, sticke
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "sendSticker", v, data, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "sendSticker", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var m Message
-	return &m, json.Unmarshal(r, &m)
+	var m *Message
+	return m, json.Unmarshal(r, &m)
 }
 
 // SendVenueOpts is the set of optional fields for Bot.SendVenue and Bot.SendVenueWithContext.
 type SendVenueOpts struct {
 	// Unique identifier of the business connection on behalf of which the message will be sent
 	BusinessConnectionId string
-	// Unique identifier for the target message thread (topic) of the forum; for forum supergroups only
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
 	MessageThreadId int64
 	// Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat
 	DirectMessagesTopicId int64
+	// A JSON-serialized object containing the parameters of the ephemeral message to send
+	EphemeralMessageParameters *EphemeralMessageParameters
 	// Foursquare identifier of the venue
 	FoursquareId string
 	// Foursquare type of the venue, if known. (For example, "arts_entertainment/default", "arts_entertainment/aquarium" or "food/icecream".)
@@ -6108,7 +6790,7 @@ type SendVenueOpts struct {
 	DisableNotification bool
 	// Protects the contents of the sent message from forwarding and saving
 	ProtectContent bool
-	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance
+	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance.
 	AllowPaidBroadcast bool
 	// Unique identifier of the message effect to be added to the message; for private chats only
 	MessageEffectId string
@@ -6116,7 +6798,7 @@ type SendVenueOpts struct {
 	SuggestedPostParameters *SuggestedPostParameters
 	// Description of the message to reply to
 	ReplyParameters *ReplyParameters
-	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user
+	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user.
 	ReplyMarkup ReplyMarkup
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -6125,7 +6807,7 @@ type SendVenueOpts struct {
 // SendVenue (https://core.telegram.org/bots/api#sendvenue)
 //
 // Use this method to send information about a venue. On success, the sent Message is returned.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username; required unless the message is sent as an ephemeral reply to a callback query
 //   - latitude (type float64): Latitude of the venue
 //   - longitude (type float64): Longitude of the venue
 //   - title (type string): Name of the venue
@@ -6137,49 +6819,28 @@ func (bot *Bot) SendVenue(chatId int64, latitude float64, longitude float64, tit
 
 // SendVenueWithContext is the same as Bot.SendVenue, but with a context.Context parameter
 func (bot *Bot) SendVenueWithContext(ctx context.Context, chatId int64, latitude float64, longitude float64, title string, address string, opts *SendVenueOpts) (*Message, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["latitude"] = strconv.FormatFloat(latitude, 'f', -1, 64)
-	v["longitude"] = strconv.FormatFloat(longitude, 'f', -1, 64)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["latitude"] = latitude
+	v["longitude"] = longitude
 	v["title"] = title
 	v["address"] = address
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.MessageThreadId != 0 {
-			v["message_thread_id"] = strconv.FormatInt(opts.MessageThreadId, 10)
-		}
-		if opts.DirectMessagesTopicId != 0 {
-			v["direct_messages_topic_id"] = strconv.FormatInt(opts.DirectMessagesTopicId, 10)
-		}
-		v["foursquare_id"] = opts.FoursquareId
-		v["foursquare_type"] = opts.FoursquareType
-		v["google_place_id"] = opts.GooglePlaceId
-		v["google_place_type"] = opts.GooglePlaceType
-		v["disable_notification"] = strconv.FormatBool(opts.DisableNotification)
-		v["protect_content"] = strconv.FormatBool(opts.ProtectContent)
-		v["allow_paid_broadcast"] = strconv.FormatBool(opts.AllowPaidBroadcast)
-		v["message_effect_id"] = opts.MessageEffectId
-		if opts.SuggestedPostParameters != nil {
-			bs, err := json.Marshal(opts.SuggestedPostParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field suggested_post_parameters: %w", err)
-			}
-			v["suggested_post_parameters"] = string(bs)
-		}
-		if opts.ReplyParameters != nil {
-			bs, err := json.Marshal(opts.ReplyParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_parameters: %w", err)
-			}
-			v["reply_parameters"] = string(bs)
-		}
-		if opts.ReplyMarkup != nil {
-			bs, err := json.Marshal(opts.ReplyMarkup)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-			}
-			v["reply_markup"] = string(bs)
-		}
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "direct_messages_topic_id", opts.DirectMessagesTopicId, opts.DirectMessagesTopicId == 0)
+		addIfValueNotZero(v, "ephemeral_message_parameters", opts.EphemeralMessageParameters, opts.EphemeralMessageParameters == nil)
+		addIfValueNotZero(v, "foursquare_id", opts.FoursquareId, opts.FoursquareId == "")
+		addIfValueNotZero(v, "foursquare_type", opts.FoursquareType, opts.FoursquareType == "")
+		addIfValueNotZero(v, "google_place_id", opts.GooglePlaceId, opts.GooglePlaceId == "")
+		addIfValueNotZero(v, "google_place_type", opts.GooglePlaceType, opts.GooglePlaceType == "")
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
+		addIfValueNotZero(v, "message_effect_id", opts.MessageEffectId, opts.MessageEffectId == "")
+		addIfValueNotZero(v, "suggested_post_parameters", opts.SuggestedPostParameters, opts.SuggestedPostParameters == nil)
+		addIfValueNotZero(v, "reply_parameters", opts.ReplyParameters, opts.ReplyParameters == nil)
+		addIfValueNotZero(v, "reply_markup", opts.ReplyMarkup, opts.ReplyMarkup == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -6187,23 +6848,25 @@ func (bot *Bot) SendVenueWithContext(ctx context.Context, chatId int64, latitude
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "sendVenue", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "sendVenue", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var m Message
-	return &m, json.Unmarshal(r, &m)
+	var m *Message
+	return m, json.Unmarshal(r, &m)
 }
 
 // SendVideoOpts is the set of optional fields for Bot.SendVideo and Bot.SendVideoWithContext.
 type SendVideoOpts struct {
 	// Unique identifier of the business connection on behalf of which the message will be sent
 	BusinessConnectionId string
-	// Unique identifier for the target message thread (topic) of the forum; for forum supergroups only
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
 	MessageThreadId int64
 	// Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat
 	DirectMessagesTopicId int64
+	// A JSON-serialized object containing the parameters of the ephemeral message to send
+	EphemeralMessageParameters *EphemeralMessageParameters
 	// Duration of sent video in seconds
 	Duration int64
 	// Video width
@@ -6222,7 +6885,7 @@ type SendVideoOpts struct {
 	ParseMode string
 	// A JSON-serialized list of special entities that appear in the caption, which can be specified instead of parse_mode
 	CaptionEntities []MessageEntity
-	// Pass True, if the caption must be shown above the message media
+	// Pass True if the caption must be shown above the message media
 	ShowCaptionAboveMedia bool
 	// Pass True if the video needs to be covered with a spoiler animation
 	HasSpoiler bool
@@ -6232,7 +6895,7 @@ type SendVideoOpts struct {
 	DisableNotification bool
 	// Protects the contents of the sent message from forwarding and saving
 	ProtectContent bool
-	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance
+	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance.
 	AllowPaidBroadcast bool
 	// Unique identifier of the message effect to be added to the message; for private chats only
 	MessageEffectId string
@@ -6240,7 +6903,7 @@ type SendVideoOpts struct {
 	SuggestedPostParameters *SuggestedPostParameters
 	// Description of the message to reply to
 	ReplyParameters *ReplyParameters
-	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user
+	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user.
 	ReplyMarkup ReplyMarkup
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -6249,7 +6912,7 @@ type SendVideoOpts struct {
 // SendVideo (https://core.telegram.org/bots/api#sendvideo)
 //
 // Use this method to send video files, Telegram clients support MPEG4 videos (other formats may be sent as Document). On success, the sent Message is returned. Bots can currently send video files of up to 50 MB in size, this limit may be changed in the future.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username; required unless the message is sent as an ephemeral reply to a callback query
 //   - video (type InputFileOrString): Video to send. Pass a file_id as String to send a video that exists on the Telegram servers (recommended), pass an HTTP URL as a String for Telegram to get a video from the Internet, or upload a new video using multipart/form-data. More information on Sending Files: https://core.telegram.org/bots/api#sending-files
 //   - opts (type SendVideoOpts): All optional parameters.
 func (bot *Bot) SendVideo(chatId int64, video InputFileOrString, opts *SendVideoOpts) (*Message, error) {
@@ -6258,87 +6921,33 @@ func (bot *Bot) SendVideo(chatId int64, video InputFileOrString, opts *SendVideo
 
 // SendVideoWithContext is the same as Bot.SendVideo, but with a context.Context parameter
 func (bot *Bot) SendVideoWithContext(ctx context.Context, chatId int64, video InputFileOrString, opts *SendVideoOpts) (*Message, error) {
-	v := map[string]string{}
-	data := map[string]FileReader{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	if video != nil {
-		err := video.Attach("video", data)
-		if err != nil {
-			return nil, fmt.Errorf("failed to attach 'video' input file: %w", err)
-		}
-		v["video"] = video.getValue()
-	}
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["video"] = video
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.MessageThreadId != 0 {
-			v["message_thread_id"] = strconv.FormatInt(opts.MessageThreadId, 10)
-		}
-		if opts.DirectMessagesTopicId != 0 {
-			v["direct_messages_topic_id"] = strconv.FormatInt(opts.DirectMessagesTopicId, 10)
-		}
-		if opts.Duration != 0 {
-			v["duration"] = strconv.FormatInt(opts.Duration, 10)
-		}
-		if opts.Width != 0 {
-			v["width"] = strconv.FormatInt(opts.Width, 10)
-		}
-		if opts.Height != 0 {
-			v["height"] = strconv.FormatInt(opts.Height, 10)
-		}
-		if opts.Thumbnail != nil {
-			err := opts.Thumbnail.Attach("thumbnail", data)
-			if err != nil {
-				return nil, fmt.Errorf("failed to attach 'thumbnail' input file: %w", err)
-			}
-			v["thumbnail"] = opts.Thumbnail.getValue()
-		}
-		if opts.Cover != nil {
-			err := opts.Cover.Attach("cover", data)
-			if err != nil {
-				return nil, fmt.Errorf("failed to attach 'cover' input file: %w", err)
-			}
-			v["cover"] = opts.Cover.getValue()
-		}
-		if opts.StartTimestamp != 0 {
-			v["start_timestamp"] = strconv.FormatInt(opts.StartTimestamp, 10)
-		}
-		v["caption"] = opts.Caption
-		v["parse_mode"] = opts.ParseMode
-		if opts.CaptionEntities != nil {
-			bs, err := json.Marshal(opts.CaptionEntities)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field caption_entities: %w", err)
-			}
-			v["caption_entities"] = string(bs)
-		}
-		v["show_caption_above_media"] = strconv.FormatBool(opts.ShowCaptionAboveMedia)
-		v["has_spoiler"] = strconv.FormatBool(opts.HasSpoiler)
-		v["supports_streaming"] = strconv.FormatBool(opts.SupportsStreaming)
-		v["disable_notification"] = strconv.FormatBool(opts.DisableNotification)
-		v["protect_content"] = strconv.FormatBool(opts.ProtectContent)
-		v["allow_paid_broadcast"] = strconv.FormatBool(opts.AllowPaidBroadcast)
-		v["message_effect_id"] = opts.MessageEffectId
-		if opts.SuggestedPostParameters != nil {
-			bs, err := json.Marshal(opts.SuggestedPostParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field suggested_post_parameters: %w", err)
-			}
-			v["suggested_post_parameters"] = string(bs)
-		}
-		if opts.ReplyParameters != nil {
-			bs, err := json.Marshal(opts.ReplyParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_parameters: %w", err)
-			}
-			v["reply_parameters"] = string(bs)
-		}
-		if opts.ReplyMarkup != nil {
-			bs, err := json.Marshal(opts.ReplyMarkup)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-			}
-			v["reply_markup"] = string(bs)
-		}
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "direct_messages_topic_id", opts.DirectMessagesTopicId, opts.DirectMessagesTopicId == 0)
+		addIfValueNotZero(v, "ephemeral_message_parameters", opts.EphemeralMessageParameters, opts.EphemeralMessageParameters == nil)
+		addIfValueNotZero(v, "duration", opts.Duration, opts.Duration == 0)
+		addIfValueNotZero(v, "width", opts.Width, opts.Width == 0)
+		addIfValueNotZero(v, "height", opts.Height, opts.Height == 0)
+		v["thumbnail"] = opts.Thumbnail
+		addIfValueNotZero(v, "cover", opts.Cover, opts.Cover == nil)
+		addIfValueNotZero(v, "start_timestamp", opts.StartTimestamp, opts.StartTimestamp == 0)
+		addIfValueNotZero(v, "caption", opts.Caption, opts.Caption == "")
+		addIfValueNotZero(v, "parse_mode", opts.ParseMode, opts.ParseMode == "")
+		addIfValueNotZero(v, "caption_entities", opts.CaptionEntities, opts.CaptionEntities == nil)
+		addIfValueNotZero(v, "show_caption_above_media", opts.ShowCaptionAboveMedia, opts.ShowCaptionAboveMedia == false)
+		addIfValueNotZero(v, "has_spoiler", opts.HasSpoiler, opts.HasSpoiler == false)
+		addIfValueNotZero(v, "supports_streaming", opts.SupportsStreaming, opts.SupportsStreaming == false)
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
+		addIfValueNotZero(v, "message_effect_id", opts.MessageEffectId, opts.MessageEffectId == "")
+		addIfValueNotZero(v, "suggested_post_parameters", opts.SuggestedPostParameters, opts.SuggestedPostParameters == nil)
+		addIfValueNotZero(v, "reply_parameters", opts.ReplyParameters, opts.ReplyParameters == nil)
+		addIfValueNotZero(v, "reply_markup", opts.ReplyMarkup, opts.ReplyMarkup == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -6346,23 +6955,25 @@ func (bot *Bot) SendVideoWithContext(ctx context.Context, chatId int64, video In
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "sendVideo", v, data, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "sendVideo", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var m Message
-	return &m, json.Unmarshal(r, &m)
+	var m *Message
+	return m, json.Unmarshal(r, &m)
 }
 
 // SendVideoNoteOpts is the set of optional fields for Bot.SendVideoNote and Bot.SendVideoNoteWithContext.
 type SendVideoNoteOpts struct {
 	// Unique identifier of the business connection on behalf of which the message will be sent
 	BusinessConnectionId string
-	// Unique identifier for the target message thread (topic) of the forum; for forum supergroups only
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
 	MessageThreadId int64
 	// Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat
 	DirectMessagesTopicId int64
+	// A JSON-serialized object containing the parameters of the ephemeral message to send
+	EphemeralMessageParameters *EphemeralMessageParameters
 	// Duration of sent video in seconds
 	Duration int64
 	// Video width and height, i.e. diameter of the video message
@@ -6373,7 +6984,7 @@ type SendVideoNoteOpts struct {
 	DisableNotification bool
 	// Protects the contents of the sent message from forwarding and saving
 	ProtectContent bool
-	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance
+	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance.
 	AllowPaidBroadcast bool
 	// Unique identifier of the message effect to be added to the message; for private chats only
 	MessageEffectId string
@@ -6381,7 +6992,7 @@ type SendVideoNoteOpts struct {
 	SuggestedPostParameters *SuggestedPostParameters
 	// Description of the message to reply to
 	ReplyParameters *ReplyParameters
-	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user
+	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user.
 	ReplyMarkup ReplyMarkup
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -6389,9 +7000,9 @@ type SendVideoNoteOpts struct {
 
 // SendVideoNote (https://core.telegram.org/bots/api#sendvideonote)
 //
-// As of v.4.0, Telegram clients support rounded square MPEG4 videos of up to 1 minute long. Use this method to send video messages. On success, the sent Message is returned.
-//   - chatId (type int64): Unique identifier for the target chat
-//   - videoNote (type InputFileOrString): Video note to send. Pass a file_id as String to send a video note that exists on the Telegram servers (recommended) or upload a new video using multipart/form-data. More information on Sending Files: https://core.telegram.org/bots/api#sending-files. Sending video notes by a URL is currently unsupported
+// Use this method to send a rounded square MPEG4 video of up to 1 minute long. On success, the sent Message is returned.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username; required unless the message is sent as an ephemeral reply to a callback query
+//   - videoNote (type InputFileOrString): Video note to send. Pass a file_id as String to send a video note that exists on the Telegram servers (recommended) or upload a new video using multipart/form-data. More information on Sending Files: https://core.telegram.org/bots/api#sending-files. Sending video notes by a URL is currently unsupported.
 //   - opts (type SendVideoNoteOpts): All optional parameters.
 func (bot *Bot) SendVideoNote(chatId int64, videoNote InputFileOrString, opts *SendVideoNoteOpts) (*Message, error) {
 	return bot.SendVideoNoteWithContext(context.Background(), chatId, videoNote, opts)
@@ -6399,62 +7010,24 @@ func (bot *Bot) SendVideoNote(chatId int64, videoNote InputFileOrString, opts *S
 
 // SendVideoNoteWithContext is the same as Bot.SendVideoNote, but with a context.Context parameter
 func (bot *Bot) SendVideoNoteWithContext(ctx context.Context, chatId int64, videoNote InputFileOrString, opts *SendVideoNoteOpts) (*Message, error) {
-	v := map[string]string{}
-	data := map[string]FileReader{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	if videoNote != nil {
-		err := videoNote.Attach("video_note", data)
-		if err != nil {
-			return nil, fmt.Errorf("failed to attach 'video_note' input file: %w", err)
-		}
-		v["video_note"] = videoNote.getValue()
-	}
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["video_note"] = videoNote
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.MessageThreadId != 0 {
-			v["message_thread_id"] = strconv.FormatInt(opts.MessageThreadId, 10)
-		}
-		if opts.DirectMessagesTopicId != 0 {
-			v["direct_messages_topic_id"] = strconv.FormatInt(opts.DirectMessagesTopicId, 10)
-		}
-		if opts.Duration != 0 {
-			v["duration"] = strconv.FormatInt(opts.Duration, 10)
-		}
-		if opts.Length != 0 {
-			v["length"] = strconv.FormatInt(opts.Length, 10)
-		}
-		if opts.Thumbnail != nil {
-			err := opts.Thumbnail.Attach("thumbnail", data)
-			if err != nil {
-				return nil, fmt.Errorf("failed to attach 'thumbnail' input file: %w", err)
-			}
-			v["thumbnail"] = opts.Thumbnail.getValue()
-		}
-		v["disable_notification"] = strconv.FormatBool(opts.DisableNotification)
-		v["protect_content"] = strconv.FormatBool(opts.ProtectContent)
-		v["allow_paid_broadcast"] = strconv.FormatBool(opts.AllowPaidBroadcast)
-		v["message_effect_id"] = opts.MessageEffectId
-		if opts.SuggestedPostParameters != nil {
-			bs, err := json.Marshal(opts.SuggestedPostParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field suggested_post_parameters: %w", err)
-			}
-			v["suggested_post_parameters"] = string(bs)
-		}
-		if opts.ReplyParameters != nil {
-			bs, err := json.Marshal(opts.ReplyParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_parameters: %w", err)
-			}
-			v["reply_parameters"] = string(bs)
-		}
-		if opts.ReplyMarkup != nil {
-			bs, err := json.Marshal(opts.ReplyMarkup)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-			}
-			v["reply_markup"] = string(bs)
-		}
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "direct_messages_topic_id", opts.DirectMessagesTopicId, opts.DirectMessagesTopicId == 0)
+		addIfValueNotZero(v, "ephemeral_message_parameters", opts.EphemeralMessageParameters, opts.EphemeralMessageParameters == nil)
+		addIfValueNotZero(v, "duration", opts.Duration, opts.Duration == 0)
+		addIfValueNotZero(v, "length", opts.Length, opts.Length == 0)
+		v["thumbnail"] = opts.Thumbnail
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
+		addIfValueNotZero(v, "message_effect_id", opts.MessageEffectId, opts.MessageEffectId == "")
+		addIfValueNotZero(v, "suggested_post_parameters", opts.SuggestedPostParameters, opts.SuggestedPostParameters == nil)
+		addIfValueNotZero(v, "reply_parameters", opts.ReplyParameters, opts.ReplyParameters == nil)
+		addIfValueNotZero(v, "reply_markup", opts.ReplyMarkup, opts.ReplyMarkup == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -6462,23 +7035,25 @@ func (bot *Bot) SendVideoNoteWithContext(ctx context.Context, chatId int64, vide
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "sendVideoNote", v, data, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "sendVideoNote", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var m Message
-	return &m, json.Unmarshal(r, &m)
+	var m *Message
+	return m, json.Unmarshal(r, &m)
 }
 
 // SendVoiceOpts is the set of optional fields for Bot.SendVoice and Bot.SendVoiceWithContext.
 type SendVoiceOpts struct {
 	// Unique identifier of the business connection on behalf of which the message will be sent
 	BusinessConnectionId string
-	// Unique identifier for the target message thread (topic) of the forum; for forum supergroups only
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
 	MessageThreadId int64
 	// Identifier of the direct messages topic to which the message will be sent; required if the message is sent to a direct messages chat
 	DirectMessagesTopicId int64
+	// A JSON-serialized object containing the parameters of the ephemeral message to send
+	EphemeralMessageParameters *EphemeralMessageParameters
 	// Voice message caption, 0-1024 characters after entities parsing
 	Caption string
 	// Mode for parsing entities in the voice message caption. See formatting options for more details.
@@ -6491,7 +7066,7 @@ type SendVoiceOpts struct {
 	DisableNotification bool
 	// Protects the contents of the sent message from forwarding and saving
 	ProtectContent bool
-	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance
+	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance.
 	AllowPaidBroadcast bool
 	// Unique identifier of the message effect to be added to the message; for private chats only
 	MessageEffectId string
@@ -6499,7 +7074,7 @@ type SendVoiceOpts struct {
 	SuggestedPostParameters *SuggestedPostParameters
 	// Description of the message to reply to
 	ReplyParameters *ReplyParameters
-	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user
+	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user.
 	ReplyMarkup ReplyMarkup
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -6508,7 +7083,7 @@ type SendVoiceOpts struct {
 // SendVoice (https://core.telegram.org/bots/api#sendvoice)
 //
 // Use this method to send audio files, if you want Telegram clients to display the file as a playable voice message. For this to work, your audio must be in an .OGG file encoded with OPUS, or in .MP3 format, or in .M4A format (other formats may be sent as Audio or Document). On success, the sent Message is returned. Bots can currently send voice messages of up to 50 MB in size, this limit may be changed in the future.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username; required unless the message is sent as an ephemeral reply to a callback query
 //   - voice (type InputFileOrString): Audio file to send. Pass a file_id as String to send a file that exists on the Telegram servers (recommended), pass an HTTP URL as a String for Telegram to get a file from the Internet, or upload a new one using multipart/form-data. More information on Sending Files: https://core.telegram.org/bots/api#sending-files
 //   - opts (type SendVoiceOpts): All optional parameters.
 func (bot *Bot) SendVoice(chatId int64, voice InputFileOrString, opts *SendVoiceOpts) (*Message, error) {
@@ -6517,61 +7092,25 @@ func (bot *Bot) SendVoice(chatId int64, voice InputFileOrString, opts *SendVoice
 
 // SendVoiceWithContext is the same as Bot.SendVoice, but with a context.Context parameter
 func (bot *Bot) SendVoiceWithContext(ctx context.Context, chatId int64, voice InputFileOrString, opts *SendVoiceOpts) (*Message, error) {
-	v := map[string]string{}
-	data := map[string]FileReader{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	if voice != nil {
-		err := voice.Attach("voice", data)
-		if err != nil {
-			return nil, fmt.Errorf("failed to attach 'voice' input file: %w", err)
-		}
-		v["voice"] = voice.getValue()
-	}
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["voice"] = voice
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.MessageThreadId != 0 {
-			v["message_thread_id"] = strconv.FormatInt(opts.MessageThreadId, 10)
-		}
-		if opts.DirectMessagesTopicId != 0 {
-			v["direct_messages_topic_id"] = strconv.FormatInt(opts.DirectMessagesTopicId, 10)
-		}
-		v["caption"] = opts.Caption
-		v["parse_mode"] = opts.ParseMode
-		if opts.CaptionEntities != nil {
-			bs, err := json.Marshal(opts.CaptionEntities)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field caption_entities: %w", err)
-			}
-			v["caption_entities"] = string(bs)
-		}
-		if opts.Duration != 0 {
-			v["duration"] = strconv.FormatInt(opts.Duration, 10)
-		}
-		v["disable_notification"] = strconv.FormatBool(opts.DisableNotification)
-		v["protect_content"] = strconv.FormatBool(opts.ProtectContent)
-		v["allow_paid_broadcast"] = strconv.FormatBool(opts.AllowPaidBroadcast)
-		v["message_effect_id"] = opts.MessageEffectId
-		if opts.SuggestedPostParameters != nil {
-			bs, err := json.Marshal(opts.SuggestedPostParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field suggested_post_parameters: %w", err)
-			}
-			v["suggested_post_parameters"] = string(bs)
-		}
-		if opts.ReplyParameters != nil {
-			bs, err := json.Marshal(opts.ReplyParameters)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_parameters: %w", err)
-			}
-			v["reply_parameters"] = string(bs)
-		}
-		if opts.ReplyMarkup != nil {
-			bs, err := json.Marshal(opts.ReplyMarkup)
-			if err != nil {
-				return nil, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-			}
-			v["reply_markup"] = string(bs)
-		}
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "direct_messages_topic_id", opts.DirectMessagesTopicId, opts.DirectMessagesTopicId == 0)
+		addIfValueNotZero(v, "ephemeral_message_parameters", opts.EphemeralMessageParameters, opts.EphemeralMessageParameters == nil)
+		addIfValueNotZero(v, "caption", opts.Caption, opts.Caption == "")
+		addIfValueNotZero(v, "parse_mode", opts.ParseMode, opts.ParseMode == "")
+		addIfValueNotZero(v, "caption_entities", opts.CaptionEntities, opts.CaptionEntities == nil)
+		addIfValueNotZero(v, "duration", opts.Duration, opts.Duration == 0)
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
+		addIfValueNotZero(v, "message_effect_id", opts.MessageEffectId, opts.MessageEffectId == "")
+		addIfValueNotZero(v, "suggested_post_parameters", opts.SuggestedPostParameters, opts.SuggestedPostParameters == nil)
+		addIfValueNotZero(v, "reply_parameters", opts.ReplyParameters, opts.ReplyParameters == nil)
+		addIfValueNotZero(v, "reply_markup", opts.ReplyMarkup, opts.ReplyMarkup == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -6579,13 +7118,102 @@ func (bot *Bot) SendVoiceWithContext(ctx context.Context, chatId int64, voice In
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "sendVoice", v, data, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "sendVoice", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var m Message
-	return &m, json.Unmarshal(r, &m)
+	var m *Message
+	return m, json.Unmarshal(r, &m)
+}
+
+// SendWidgetOpts is the set of optional fields for Bot.SendWidget and Bot.SendWidgetWithContext.
+type SendWidgetOpts struct {
+	// Unique identifier for the target message thread (topic) of a forum; for forum supergroups and private chats of bots with forum topic mode enabled only
+	MessageThreadId int64
+	// Width of the widget in logical pixels; omit if the widget must occupy the whole width of the message bubble. The width is clamped by the app to the range from 200 to the maximum width of the message bubble.
+	Width int64
+	// Height of the widget in logical pixels; omit if the height of the widget isn't fixed. The height is clamped by the app to the range 50-600.
+	Height int64
+	// Public data of the widget, 0-1024 bytes, which will be available wherever the widget is shown. If the widget is shared, then all messages with it will have the same public data.
+	PublicData string
+	// Data of the widget, which is specific to the message, 0-1024 bytes
+	ChatData string
+	// Widget caption, 0-1024 characters after entities parsing
+	Caption string
+	// Mode for parsing entities in the widget caption. See formatting options for more details.
+	ParseMode string
+	// A JSON-serialized list of special entities that appear in the caption, which can be specified instead of parse_mode
+	CaptionEntities []MessageEntity
+	// Pass True if the caption must be shown above the widget
+	ShowCaptionAboveMedia bool
+	// Pass True to allow the widget to send queries to the bot
+	AllowQueries bool
+	// Pass True to create a shared widget, which can be sent again using the method sendSharedWidget
+	IsShared bool
+	// Sends the message silently. Users will receive a notification with no sound.
+	DisableNotification bool
+	// Protects the contents of the sent message from forwarding and saving
+	ProtectContent bool
+	// Pass True to allow up to 1000 messages per second, ignoring broadcasting limits for a fee of 0.1 Telegram Stars per message. The relevant Stars will be withdrawn from the bot's balance.
+	AllowPaidBroadcast bool
+	// Unique identifier of the message effect to be added to the message; for private chats only
+	MessageEffectId string
+	// Description of the message to reply to
+	ReplyParameters *ReplyParameters
+	// Additional interface options. A JSON-serialized object for an inline keyboard, custom reply keyboard, instructions to remove a reply keyboard or to force a reply from the user.
+	ReplyMarkup ReplyMarkup
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// SendWidget (https://core.telegram.org/bots/api#sendwidget)
+//
+// Use this method to send a message with an HTML widget. Currently, in the production environment, widgets can be sent only to private chats, and sent widgets automatically have protected content and therefore can't be forwarded. On success, the sent Message is returned.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
+//   - html (type string): HTML code of the widget, 1-32768 bytes. The code must not exceed 4096 bytes when compressed by zlib with the maximum compression level.
+//   - opts (type SendWidgetOpts): All optional parameters.
+func (bot *Bot) SendWidget(chatId int64, html string, opts *SendWidgetOpts) (*Message, error) {
+	return bot.SendWidgetWithContext(context.Background(), chatId, html, opts)
+}
+
+// SendWidgetWithContext is the same as Bot.SendWidget, but with a context.Context parameter
+func (bot *Bot) SendWidgetWithContext(ctx context.Context, chatId int64, html string, opts *SendWidgetOpts) (*Message, error) {
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["html"] = html
+	if opts != nil {
+		addIfValueNotZero(v, "message_thread_id", opts.MessageThreadId, opts.MessageThreadId == 0)
+		addIfValueNotZero(v, "width", opts.Width, opts.Width == 0)
+		addIfValueNotZero(v, "height", opts.Height, opts.Height == 0)
+		addIfValueNotZero(v, "public_data", opts.PublicData, opts.PublicData == "")
+		addIfValueNotZero(v, "chat_data", opts.ChatData, opts.ChatData == "")
+		addIfValueNotZero(v, "caption", opts.Caption, opts.Caption == "")
+		addIfValueNotZero(v, "parse_mode", opts.ParseMode, opts.ParseMode == "")
+		addIfValueNotZero(v, "caption_entities", opts.CaptionEntities, opts.CaptionEntities == nil)
+		addIfValueNotZero(v, "show_caption_above_media", opts.ShowCaptionAboveMedia, opts.ShowCaptionAboveMedia == false)
+		addIfValueNotZero(v, "allow_queries", opts.AllowQueries, opts.AllowQueries == false)
+		addIfValueNotZero(v, "is_shared", opts.IsShared, opts.IsShared == false)
+		addIfValueNotZero(v, "disable_notification", opts.DisableNotification, opts.DisableNotification == false)
+		addIfValueNotZero(v, "protect_content", opts.ProtectContent, opts.ProtectContent == false)
+		addIfValueNotZero(v, "allow_paid_broadcast", opts.AllowPaidBroadcast, opts.AllowPaidBroadcast == false)
+		addIfValueNotZero(v, "message_effect_id", opts.MessageEffectId, opts.MessageEffectId == "")
+		addIfValueNotZero(v, "reply_parameters", opts.ReplyParameters, opts.ReplyParameters == nil)
+		addIfValueNotZero(v, "reply_markup", opts.ReplyMarkup, opts.ReplyMarkup == nil)
+	}
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "sendWidget", v, reqOpts)
+	if err != nil {
+		return nil, err
+	}
+
+	var m *Message
+	return m, json.Unmarshal(r, &m)
 }
 
 // SetBusinessAccountBioOpts is the set of optional fields for Bot.SetBusinessAccountBio and Bot.SetBusinessAccountBioWithContext.
@@ -6607,10 +7235,10 @@ func (bot *Bot) SetBusinessAccountBio(businessConnectionId string, opts *SetBusi
 
 // SetBusinessAccountBioWithContext is the same as Bot.SetBusinessAccountBio, but with a context.Context parameter
 func (bot *Bot) SetBusinessAccountBioWithContext(ctx context.Context, businessConnectionId string, opts *SetBusinessAccountBioOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["business_connection_id"] = businessConnectionId
 	if opts != nil {
-		v["bio"] = opts.Bio
+		addIfValueNotZero(v, "bio", opts.Bio, opts.Bio == "")
 	}
 
 	var reqOpts *RequestOpts
@@ -6618,7 +7246,7 @@ func (bot *Bot) SetBusinessAccountBioWithContext(ctx context.Context, businessCo
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setBusinessAccountBio", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setBusinessAccountBio", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -6637,7 +7265,7 @@ type SetBusinessAccountGiftSettingsOpts struct {
 //
 // Changes the privacy settings pertaining to incoming gifts in a managed business account. Requires the can_change_gift_settings business bot right. Returns True on success.
 //   - businessConnectionId (type string): Unique identifier of the business connection
-//   - showGiftButton (type bool): Pass True, if a button for sending a gift to the user or by the business account must always be shown in the input field
+//   - showGiftButton (type bool): Pass True if a button for sending a gift to the user or by the business account must always be shown in the input field
 //   - acceptedGiftTypes (type AcceptedGiftTypes): Types of gifts accepted by the business account
 //   - opts (type SetBusinessAccountGiftSettingsOpts): All optional parameters.
 func (bot *Bot) SetBusinessAccountGiftSettings(businessConnectionId string, showGiftButton bool, acceptedGiftTypes AcceptedGiftTypes, opts *SetBusinessAccountGiftSettingsOpts) (bool, error) {
@@ -6646,21 +7274,17 @@ func (bot *Bot) SetBusinessAccountGiftSettings(businessConnectionId string, show
 
 // SetBusinessAccountGiftSettingsWithContext is the same as Bot.SetBusinessAccountGiftSettings, but with a context.Context parameter
 func (bot *Bot) SetBusinessAccountGiftSettingsWithContext(ctx context.Context, businessConnectionId string, showGiftButton bool, acceptedGiftTypes AcceptedGiftTypes, opts *SetBusinessAccountGiftSettingsOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["business_connection_id"] = businessConnectionId
-	v["show_gift_button"] = strconv.FormatBool(showGiftButton)
-	bs, err := json.Marshal(acceptedGiftTypes)
-	if err != nil {
-		return false, fmt.Errorf("failed to marshal field accepted_gift_types: %w", err)
-	}
-	v["accepted_gift_types"] = string(bs)
+	v["show_gift_button"] = showGiftButton
+	v["accepted_gift_types"] = acceptedGiftTypes
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setBusinessAccountGiftSettings", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setBusinessAccountGiftSettings", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -6689,11 +7313,11 @@ func (bot *Bot) SetBusinessAccountName(businessConnectionId string, firstName st
 
 // SetBusinessAccountNameWithContext is the same as Bot.SetBusinessAccountName, but with a context.Context parameter
 func (bot *Bot) SetBusinessAccountNameWithContext(ctx context.Context, businessConnectionId string, firstName string, opts *SetBusinessAccountNameOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["business_connection_id"] = businessConnectionId
 	v["first_name"] = firstName
 	if opts != nil {
-		v["last_name"] = opts.LastName
+		addIfValueNotZero(v, "last_name", opts.LastName, opts.LastName == "")
 	}
 
 	var reqOpts *RequestOpts
@@ -6701,7 +7325,7 @@ func (bot *Bot) SetBusinessAccountNameWithContext(ctx context.Context, businessC
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setBusinessAccountName", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setBusinessAccountName", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -6730,15 +7354,11 @@ func (bot *Bot) SetBusinessAccountProfilePhoto(businessConnectionId string, phot
 
 // SetBusinessAccountProfilePhotoWithContext is the same as Bot.SetBusinessAccountProfilePhoto, but with a context.Context parameter
 func (bot *Bot) SetBusinessAccountProfilePhotoWithContext(ctx context.Context, businessConnectionId string, photo InputProfilePhoto, opts *SetBusinessAccountProfilePhotoOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["business_connection_id"] = businessConnectionId
-	bs, err := json.Marshal(photo)
-	if err != nil {
-		return false, fmt.Errorf("failed to marshal field photo: %w", err)
-	}
-	v["photo"] = string(bs)
+	v["photo"] = photo
 	if opts != nil {
-		v["is_public"] = strconv.FormatBool(opts.IsPublic)
+		addIfValueNotZero(v, "is_public", opts.IsPublic, opts.IsPublic == false)
 	}
 
 	var reqOpts *RequestOpts
@@ -6746,7 +7366,7 @@ func (bot *Bot) SetBusinessAccountProfilePhotoWithContext(ctx context.Context, b
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setBusinessAccountProfilePhoto", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setBusinessAccountProfilePhoto", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -6774,10 +7394,10 @@ func (bot *Bot) SetBusinessAccountUsername(businessConnectionId string, opts *Se
 
 // SetBusinessAccountUsernameWithContext is the same as Bot.SetBusinessAccountUsername, but with a context.Context parameter
 func (bot *Bot) SetBusinessAccountUsernameWithContext(ctx context.Context, businessConnectionId string, opts *SetBusinessAccountUsernameOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["business_connection_id"] = businessConnectionId
 	if opts != nil {
-		v["username"] = opts.Username
+		addIfValueNotZero(v, "username", opts.Username, opts.Username == "")
 	}
 
 	var reqOpts *RequestOpts
@@ -6785,7 +7405,7 @@ func (bot *Bot) SetBusinessAccountUsernameWithContext(ctx context.Context, busin
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setBusinessAccountUsername", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setBusinessAccountUsername", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -6803,7 +7423,7 @@ type SetChatAdministratorCustomTitleOpts struct {
 // SetChatAdministratorCustomTitle (https://core.telegram.org/bots/api#setchatadministratorcustomtitle)
 //
 // Use this method to set a custom title for an administrator in a supergroup promoted by the bot. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
 //   - userId (type int64): Unique identifier of the target user
 //   - customTitle (type string): New custom title for the administrator; 0-16 characters, emoji are not allowed
 //   - opts (type SetChatAdministratorCustomTitleOpts): All optional parameters.
@@ -6813,9 +7433,9 @@ func (bot *Bot) SetChatAdministratorCustomTitle(chatId int64, userId int64, cust
 
 // SetChatAdministratorCustomTitleWithContext is the same as Bot.SetChatAdministratorCustomTitle, but with a context.Context parameter
 func (bot *Bot) SetChatAdministratorCustomTitleWithContext(ctx context.Context, chatId int64, userId int64, customTitle string, opts *SetChatAdministratorCustomTitleOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["user_id"] = strconv.FormatInt(userId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["user_id"] = userId
 	v["custom_title"] = customTitle
 
 	var reqOpts *RequestOpts
@@ -6823,7 +7443,7 @@ func (bot *Bot) SetChatAdministratorCustomTitleWithContext(ctx context.Context, 
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setChatAdministratorCustomTitle", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setChatAdministratorCustomTitle", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -6843,7 +7463,7 @@ type SetChatDescriptionOpts struct {
 // SetChatDescription (https://core.telegram.org/bots/api#setchatdescription)
 //
 // Use this method to change the description of a group, a supergroup or a channel. The bot must be an administrator in the chat for this to work and must have the appropriate administrator rights. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target channel in the format @username
 //   - opts (type SetChatDescriptionOpts): All optional parameters.
 func (bot *Bot) SetChatDescription(chatId int64, opts *SetChatDescriptionOpts) (bool, error) {
 	return bot.SetChatDescriptionWithContext(context.Background(), chatId, opts)
@@ -6851,10 +7471,10 @@ func (bot *Bot) SetChatDescription(chatId int64, opts *SetChatDescriptionOpts) (
 
 // SetChatDescriptionWithContext is the same as Bot.SetChatDescription, but with a context.Context parameter
 func (bot *Bot) SetChatDescriptionWithContext(ctx context.Context, chatId int64, opts *SetChatDescriptionOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 	if opts != nil {
-		v["description"] = opts.Description
+		addIfValueNotZero(v, "description", opts.Description, opts.Description == "")
 	}
 
 	var reqOpts *RequestOpts
@@ -6862,7 +7482,48 @@ func (bot *Bot) SetChatDescriptionWithContext(ctx context.Context, chatId int64,
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setChatDescription", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setChatDescription", v, reqOpts)
+	if err != nil {
+		return false, err
+	}
+
+	var b bool
+	return b, json.Unmarshal(r, &b)
+}
+
+// SetChatMemberTagOpts is the set of optional fields for Bot.SetChatMemberTag and Bot.SetChatMemberTagWithContext.
+type SetChatMemberTagOpts struct {
+	// New tag for the member; 0-16 characters, emoji are not allowed
+	Tag string
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// SetChatMemberTag (https://core.telegram.org/bots/api#setchatmembertag)
+//
+// Use this method to set a tag for a regular member in a group or a supergroup. The bot must be an administrator in the chat for this to work and must have the can_manage_tags administrator right. Returns True on success.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
+//   - userId (type int64): Unique identifier of the target user
+//   - opts (type SetChatMemberTagOpts): All optional parameters.
+func (bot *Bot) SetChatMemberTag(chatId int64, userId int64, opts *SetChatMemberTagOpts) (bool, error) {
+	return bot.SetChatMemberTagWithContext(context.Background(), chatId, userId, opts)
+}
+
+// SetChatMemberTagWithContext is the same as Bot.SetChatMemberTag, but with a context.Context parameter
+func (bot *Bot) SetChatMemberTagWithContext(ctx context.Context, chatId int64, userId int64, opts *SetChatMemberTagOpts) (bool, error) {
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["user_id"] = userId
+	if opts != nil {
+		addIfValueNotZero(v, "tag", opts.Tag, opts.Tag == "")
+	}
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "setChatMemberTag", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -6873,9 +7534,9 @@ func (bot *Bot) SetChatDescriptionWithContext(ctx context.Context, chatId int64,
 
 // SetChatMenuButtonOpts is the set of optional fields for Bot.SetChatMenuButton and Bot.SetChatMenuButtonWithContext.
 type SetChatMenuButtonOpts struct {
-	// Unique identifier for the target private chat. If not specified, default bot's menu button will be changed
+	// Unique identifier for the target private chat. If not specified, the bot's default menu button will be changed.
 	ChatId *int64
-	// A JSON-serialized object for the bot's new menu button. Defaults to MenuButtonDefault
+	// A JSON-serialized object for the bot's new menu button. Defaults to MenuButtonDefault.
 	MenuButton MenuButton
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -6891,16 +7552,10 @@ func (bot *Bot) SetChatMenuButton(opts *SetChatMenuButtonOpts) (bool, error) {
 
 // SetChatMenuButtonWithContext is the same as Bot.SetChatMenuButton, but with a context.Context parameter
 func (bot *Bot) SetChatMenuButtonWithContext(ctx context.Context, opts *SetChatMenuButtonOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	if opts != nil {
-		if opts.ChatId != nil {
-			v["chat_id"] = strconv.FormatInt(*opts.ChatId, 10)
-		}
-		bs, err := json.Marshal(opts.MenuButton)
-		if err != nil {
-			return false, fmt.Errorf("failed to marshal field menu_button: %w", err)
-		}
-		v["menu_button"] = string(bs)
+		addIfValueNotZero(v, "chat_id", opts.ChatId, opts.ChatId == nil)
+		v["menu_button"] = opts.MenuButton
 	}
 
 	var reqOpts *RequestOpts
@@ -6908,7 +7563,7 @@ func (bot *Bot) SetChatMenuButtonWithContext(ctx context.Context, opts *SetChatM
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setChatMenuButton", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setChatMenuButton", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -6928,7 +7583,7 @@ type SetChatPermissionsOpts struct {
 // SetChatPermissions (https://core.telegram.org/bots/api#setchatpermissions)
 //
 // Use this method to set default chat permissions for all members. The bot must be an administrator in the group or a supergroup for this to work and must have the can_restrict_members administrator rights. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
 //   - permissions (type ChatPermissions): A JSON-serialized object for new default chat permissions
 //   - opts (type SetChatPermissionsOpts): All optional parameters.
 func (bot *Bot) SetChatPermissions(chatId int64, permissions ChatPermissions, opts *SetChatPermissionsOpts) (bool, error) {
@@ -6937,15 +7592,11 @@ func (bot *Bot) SetChatPermissions(chatId int64, permissions ChatPermissions, op
 
 // SetChatPermissionsWithContext is the same as Bot.SetChatPermissions, but with a context.Context parameter
 func (bot *Bot) SetChatPermissionsWithContext(ctx context.Context, chatId int64, permissions ChatPermissions, opts *SetChatPermissionsOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	bs, err := json.Marshal(permissions)
-	if err != nil {
-		return false, fmt.Errorf("failed to marshal field permissions: %w", err)
-	}
-	v["permissions"] = string(bs)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["permissions"] = permissions
 	if opts != nil {
-		v["use_independent_chat_permissions"] = strconv.FormatBool(opts.UseIndependentChatPermissions)
+		addIfValueNotZero(v, "use_independent_chat_permissions", opts.UseIndependentChatPermissions, opts.UseIndependentChatPermissions == false)
 	}
 
 	var reqOpts *RequestOpts
@@ -6953,7 +7604,7 @@ func (bot *Bot) SetChatPermissionsWithContext(ctx context.Context, chatId int64,
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setChatPermissions", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setChatPermissions", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -6971,7 +7622,7 @@ type SetChatPhotoOpts struct {
 // SetChatPhoto (https://core.telegram.org/bots/api#setchatphoto)
 //
 // Use this method to set a new profile photo for the chat. Photos can't be changed for private chats. The bot must be an administrator in the chat for this to work and must have the appropriate administrator rights. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target channel in the format @username
 //   - photo (type InputFile): New chat photo, uploaded using multipart/form-data
 //   - opts (type SetChatPhotoOpts): All optional parameters.
 func (bot *Bot) SetChatPhoto(chatId int64, photo InputFile, opts *SetChatPhotoOpts) (bool, error) {
@@ -6980,23 +7631,16 @@ func (bot *Bot) SetChatPhoto(chatId int64, photo InputFile, opts *SetChatPhotoOp
 
 // SetChatPhotoWithContext is the same as Bot.SetChatPhoto, but with a context.Context parameter
 func (bot *Bot) SetChatPhotoWithContext(ctx context.Context, chatId int64, photo InputFile, opts *SetChatPhotoOpts) (bool, error) {
-	v := map[string]string{}
-	data := map[string]FileReader{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	if photo != nil {
-		err := photo.Attach("photo", data)
-		if err != nil {
-			return false, fmt.Errorf("failed to attach 'photo' input file: %w", err)
-		}
-		v["photo"] = photo.getValue()
-	}
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["photo"] = photo
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setChatPhoto", v, data, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setChatPhoto", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -7014,7 +7658,7 @@ type SetChatStickerSetOpts struct {
 // SetChatStickerSet (https://core.telegram.org/bots/api#setchatstickerset)
 //
 // Use this method to set a new group sticker set for a supergroup. The bot must be an administrator in the chat for this to work and must have the appropriate administrator rights. Use the field can_set_sticker_set optionally returned in getChat requests to check if the bot can use this method. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
 //   - stickerSetName (type string): Name of the sticker set to be set as the group sticker set
 //   - opts (type SetChatStickerSetOpts): All optional parameters.
 func (bot *Bot) SetChatStickerSet(chatId int64, stickerSetName string, opts *SetChatStickerSetOpts) (bool, error) {
@@ -7023,8 +7667,8 @@ func (bot *Bot) SetChatStickerSet(chatId int64, stickerSetName string, opts *Set
 
 // SetChatStickerSetWithContext is the same as Bot.SetChatStickerSet, but with a context.Context parameter
 func (bot *Bot) SetChatStickerSetWithContext(ctx context.Context, chatId int64, stickerSetName string, opts *SetChatStickerSetOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 	v["sticker_set_name"] = stickerSetName
 
 	var reqOpts *RequestOpts
@@ -7032,7 +7676,7 @@ func (bot *Bot) SetChatStickerSetWithContext(ctx context.Context, chatId int64, 
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setChatStickerSet", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setChatStickerSet", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -7050,7 +7694,7 @@ type SetChatTitleOpts struct {
 // SetChatTitle (https://core.telegram.org/bots/api#setchattitle)
 //
 // Use this method to change the title of a chat. Titles can't be changed for private chats. The bot must be an administrator in the chat for this to work and must have the appropriate administrator rights. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target channel in the format @username
 //   - title (type string): New chat title, 1-128 characters
 //   - opts (type SetChatTitleOpts): All optional parameters.
 func (bot *Bot) SetChatTitle(chatId int64, title string, opts *SetChatTitleOpts) (bool, error) {
@@ -7059,8 +7703,8 @@ func (bot *Bot) SetChatTitle(chatId int64, title string, opts *SetChatTitleOpts)
 
 // SetChatTitleWithContext is the same as Bot.SetChatTitle, but with a context.Context parameter
 func (bot *Bot) SetChatTitleWithContext(ctx context.Context, chatId int64, title string, opts *SetChatTitleOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 	v["title"] = title
 
 	var reqOpts *RequestOpts
@@ -7068,7 +7712,7 @@ func (bot *Bot) SetChatTitleWithContext(ctx context.Context, chatId int64, title
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setChatTitle", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setChatTitle", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -7079,7 +7723,7 @@ func (bot *Bot) SetChatTitleWithContext(ctx context.Context, chatId int64, title
 
 // SetCustomEmojiStickerSetThumbnailOpts is the set of optional fields for Bot.SetCustomEmojiStickerSetThumbnail and Bot.SetCustomEmojiStickerSetThumbnailWithContext.
 type SetCustomEmojiStickerSetThumbnailOpts struct {
-	// Custom emoji identifier of a sticker from the sticker set; pass an empty string to drop the thumbnail and use the first sticker as the thumbnail.
+	// Custom emoji identifier of a sticker from the sticker set; pass an empty string to drop the thumbnail and use the first sticker as the thumbnail
 	CustomEmojiId string
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -7096,10 +7740,10 @@ func (bot *Bot) SetCustomEmojiStickerSetThumbnail(name string, opts *SetCustomEm
 
 // SetCustomEmojiStickerSetThumbnailWithContext is the same as Bot.SetCustomEmojiStickerSetThumbnail, but with a context.Context parameter
 func (bot *Bot) SetCustomEmojiStickerSetThumbnailWithContext(ctx context.Context, name string, opts *SetCustomEmojiStickerSetThumbnailOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["name"] = name
 	if opts != nil {
-		v["custom_emoji_id"] = opts.CustomEmojiId
+		addIfValueNotZero(v, "custom_emoji_id", opts.CustomEmojiId, opts.CustomEmojiId == "")
 	}
 
 	var reqOpts *RequestOpts
@@ -7107,7 +7751,7 @@ func (bot *Bot) SetCustomEmojiStickerSetThumbnailWithContext(ctx context.Context
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setCustomEmojiStickerSetThumbnail", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setCustomEmojiStickerSetThumbnail", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -7118,15 +7762,15 @@ func (bot *Bot) SetCustomEmojiStickerSetThumbnailWithContext(ctx context.Context
 
 // SetGameScoreOpts is the set of optional fields for Bot.SetGameScore and Bot.SetGameScoreWithContext.
 type SetGameScoreOpts struct {
-	// Pass True if the high score is allowed to decrease. This can be useful when fixing mistakes or banning cheaters
+	// Pass True if the high score is allowed to decrease. This can be useful when fixing mistakes or banning cheaters.
 	Force bool
 	// Pass True if the game message should not be automatically edited to include the current scoreboard
 	DisableEditMessage bool
-	// Required if inline_message_id is not specified. Unique identifier for the target chat
+	// Required if inline_message_id is not specified. Unique identifier for the target chat.
 	ChatId int64
-	// Required if inline_message_id is not specified. Identifier of the sent message
+	// Required if inline_message_id is not specified. Identifier of the sent message.
 	MessageId int64
-	// Required if chat_id and message_id are not specified. Identifier of the inline message
+	// Required if chat_id and message_id are not specified. Identifier of the inline message.
 	InlineMessageId string
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -7144,19 +7788,15 @@ func (bot *Bot) SetGameScore(userId int64, score int64, opts *SetGameScoreOpts) 
 
 // SetGameScoreWithContext is the same as Bot.SetGameScore, but with a context.Context parameter
 func (bot *Bot) SetGameScoreWithContext(ctx context.Context, userId int64, score int64, opts *SetGameScoreOpts) (*Message, bool, error) {
-	v := map[string]string{}
-	v["user_id"] = strconv.FormatInt(userId, 10)
-	v["score"] = strconv.FormatInt(score, 10)
+	v := map[string]any{}
+	v["user_id"] = userId
+	v["score"] = score
 	if opts != nil {
-		v["force"] = strconv.FormatBool(opts.Force)
-		v["disable_edit_message"] = strconv.FormatBool(opts.DisableEditMessage)
-		if opts.ChatId != 0 {
-			v["chat_id"] = strconv.FormatInt(opts.ChatId, 10)
-		}
-		if opts.MessageId != 0 {
-			v["message_id"] = strconv.FormatInt(opts.MessageId, 10)
-		}
-		v["inline_message_id"] = opts.InlineMessageId
+		addIfValueNotZero(v, "force", opts.Force, opts.Force == false)
+		addIfValueNotZero(v, "disable_edit_message", opts.DisableEditMessage, opts.DisableEditMessage == false)
+		addIfValueNotZero(v, "chat_id", opts.ChatId, opts.ChatId == 0)
+		addIfValueNotZero(v, "message_id", opts.MessageId, opts.MessageId == 0)
+		addIfValueNotZero(v, "inline_message_id", opts.InlineMessageId, opts.InlineMessageId == "")
 	}
 
 	var reqOpts *RequestOpts
@@ -7164,12 +7804,12 @@ func (bot *Bot) SetGameScoreWithContext(ctx context.Context, userId int64, score
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setGameScore", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setGameScore", v, reqOpts)
 	if err != nil {
 		return nil, false, err
 	}
 
-	var m Message
+	var m *Message
 	if err := json.Unmarshal(r, &m); err != nil {
 		var b bool
 		if err := json.Unmarshal(r, &b); err != nil {
@@ -7177,8 +7817,49 @@ func (bot *Bot) SetGameScoreWithContext(ctx context.Context, userId int64, score
 		}
 		return nil, b, nil
 	}
-	return &m, true, nil
+	return m, true, nil
 
+}
+
+// SetManagedBotAccessSettingsOpts is the set of optional fields for Bot.SetManagedBotAccessSettings and Bot.SetManagedBotAccessSettingsWithContext.
+type SetManagedBotAccessSettingsOpts struct {
+	// A JSON-serialized list of up to 10 identifiers of users who will have access to the bot in addition to its owner. Ignored if is_access_restricted is False.
+	AddedUserIds []int64
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// SetManagedBotAccessSettings (https://core.telegram.org/bots/api#setmanagedbotaccesssettings)
+//
+// Use this method to change the access settings of a managed bot. Returns True on success.
+//   - userId (type int64): User identifier of the managed bot whose access settings will be changed
+//   - isAccessRestricted (type bool): Pass True if only selected users can access the bot. The bot's owner can always access it.
+//   - opts (type SetManagedBotAccessSettingsOpts): All optional parameters.
+func (bot *Bot) SetManagedBotAccessSettings(userId int64, isAccessRestricted bool, opts *SetManagedBotAccessSettingsOpts) (bool, error) {
+	return bot.SetManagedBotAccessSettingsWithContext(context.Background(), userId, isAccessRestricted, opts)
+}
+
+// SetManagedBotAccessSettingsWithContext is the same as Bot.SetManagedBotAccessSettings, but with a context.Context parameter
+func (bot *Bot) SetManagedBotAccessSettingsWithContext(ctx context.Context, userId int64, isAccessRestricted bool, opts *SetManagedBotAccessSettingsOpts) (bool, error) {
+	v := map[string]any{}
+	v["user_id"] = userId
+	v["is_access_restricted"] = isAccessRestricted
+	if opts != nil {
+		addIfValueNotZero(v, "added_user_ids", opts.AddedUserIds, opts.AddedUserIds == nil)
+	}
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "setManagedBotAccessSettings", v, reqOpts)
+	if err != nil {
+		return false, err
+	}
+
+	var b bool
+	return b, json.Unmarshal(r, &b)
 }
 
 // SetMessageReactionOpts is the set of optional fields for Bot.SetMessageReaction and Bot.SetMessageReactionWithContext.
@@ -7194,7 +7875,7 @@ type SetMessageReactionOpts struct {
 // SetMessageReaction (https://core.telegram.org/bots/api#setmessagereaction)
 //
 // Use this method to change the chosen reactions on a message. Service messages of some types can't be reacted to. Automatically forwarded messages from a channel to its discussion group have the same available reactions as messages in the channel. Bots can't use paid reactions. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username
 //   - messageId (type int64): Identifier of the target message. If the message belongs to a media group, the reaction is set to the first non-deleted message in the group instead.
 //   - opts (type SetMessageReactionOpts): All optional parameters.
 func (bot *Bot) SetMessageReaction(chatId int64, messageId int64, opts *SetMessageReactionOpts) (bool, error) {
@@ -7203,18 +7884,12 @@ func (bot *Bot) SetMessageReaction(chatId int64, messageId int64, opts *SetMessa
 
 // SetMessageReactionWithContext is the same as Bot.SetMessageReaction, but with a context.Context parameter
 func (bot *Bot) SetMessageReactionWithContext(ctx context.Context, chatId int64, messageId int64, opts *SetMessageReactionOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["message_id"] = strconv.FormatInt(messageId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["message_id"] = messageId
 	if opts != nil {
-		if opts.Reaction != nil {
-			bs, err := json.Marshal(opts.Reaction)
-			if err != nil {
-				return false, fmt.Errorf("failed to marshal field reaction: %w", err)
-			}
-			v["reaction"] = string(bs)
-		}
-		v["is_big"] = strconv.FormatBool(opts.IsBig)
+		addIfValueNotZero(v, "reaction", opts.Reaction, opts.Reaction == nil)
+		addIfValueNotZero(v, "is_big", opts.IsBig, opts.IsBig == false)
 	}
 
 	var reqOpts *RequestOpts
@@ -7222,7 +7897,7 @@ func (bot *Bot) SetMessageReactionWithContext(ctx context.Context, chatId int64,
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setMessageReaction", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setMessageReaction", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -7235,7 +7910,7 @@ func (bot *Bot) SetMessageReactionWithContext(ctx context.Context, chatId int64,
 type SetMyCommandsOpts struct {
 	// A JSON-serialized object, describing scope of users for which the commands are relevant. Defaults to BotCommandScopeDefault.
 	Scope BotCommandScope
-	// A two-letter ISO 639-1 language code. If empty, commands will be applied to all users from the given scope, for whose language there are no dedicated commands
+	// A two-letter ISO 639-1 language code. If empty, commands will be applied to all users from the given scope, for whose language there are no dedicated commands.
 	LanguageCode string
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -7252,21 +7927,11 @@ func (bot *Bot) SetMyCommands(commands []BotCommand, opts *SetMyCommandsOpts) (b
 
 // SetMyCommandsWithContext is the same as Bot.SetMyCommands, but with a context.Context parameter
 func (bot *Bot) SetMyCommandsWithContext(ctx context.Context, commands []BotCommand, opts *SetMyCommandsOpts) (bool, error) {
-	v := map[string]string{}
-	if commands != nil {
-		bs, err := json.Marshal(commands)
-		if err != nil {
-			return false, fmt.Errorf("failed to marshal field commands: %w", err)
-		}
-		v["commands"] = string(bs)
-	}
+	v := map[string]any{}
+	v["commands"] = commands
 	if opts != nil {
-		bs, err := json.Marshal(opts.Scope)
-		if err != nil {
-			return false, fmt.Errorf("failed to marshal field scope: %w", err)
-		}
-		v["scope"] = string(bs)
-		v["language_code"] = opts.LanguageCode
+		v["scope"] = opts.Scope
+		addIfValueNotZero(v, "language_code", opts.LanguageCode, opts.LanguageCode == "")
 	}
 
 	var reqOpts *RequestOpts
@@ -7274,7 +7939,7 @@ func (bot *Bot) SetMyCommandsWithContext(ctx context.Context, commands []BotComm
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setMyCommands", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setMyCommands", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -7303,16 +7968,10 @@ func (bot *Bot) SetMyDefaultAdministratorRights(opts *SetMyDefaultAdministratorR
 
 // SetMyDefaultAdministratorRightsWithContext is the same as Bot.SetMyDefaultAdministratorRights, but with a context.Context parameter
 func (bot *Bot) SetMyDefaultAdministratorRightsWithContext(ctx context.Context, opts *SetMyDefaultAdministratorRightsOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	if opts != nil {
-		if opts.Rights != nil {
-			bs, err := json.Marshal(opts.Rights)
-			if err != nil {
-				return false, fmt.Errorf("failed to marshal field rights: %w", err)
-			}
-			v["rights"] = string(bs)
-		}
-		v["for_channels"] = strconv.FormatBool(opts.ForChannels)
+		addIfValueNotZero(v, "rights", opts.Rights, opts.Rights == nil)
+		addIfValueNotZero(v, "for_channels", opts.ForChannels, opts.ForChannels == false)
 	}
 
 	var reqOpts *RequestOpts
@@ -7320,7 +7979,7 @@ func (bot *Bot) SetMyDefaultAdministratorRightsWithContext(ctx context.Context, 
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setMyDefaultAdministratorRights", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setMyDefaultAdministratorRights", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -7349,10 +8008,10 @@ func (bot *Bot) SetMyDescription(opts *SetMyDescriptionOpts) (bool, error) {
 
 // SetMyDescriptionWithContext is the same as Bot.SetMyDescription, but with a context.Context parameter
 func (bot *Bot) SetMyDescriptionWithContext(ctx context.Context, opts *SetMyDescriptionOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	if opts != nil {
-		v["description"] = opts.Description
-		v["language_code"] = opts.LanguageCode
+		addIfValueNotZero(v, "description", opts.Description, opts.Description == "")
+		addIfValueNotZero(v, "language_code", opts.LanguageCode, opts.LanguageCode == "")
 	}
 
 	var reqOpts *RequestOpts
@@ -7360,7 +8019,7 @@ func (bot *Bot) SetMyDescriptionWithContext(ctx context.Context, opts *SetMyDesc
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setMyDescription", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setMyDescription", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -7389,10 +8048,10 @@ func (bot *Bot) SetMyName(opts *SetMyNameOpts) (bool, error) {
 
 // SetMyNameWithContext is the same as Bot.SetMyName, but with a context.Context parameter
 func (bot *Bot) SetMyNameWithContext(ctx context.Context, opts *SetMyNameOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	if opts != nil {
-		v["name"] = opts.Name
-		v["language_code"] = opts.LanguageCode
+		addIfValueNotZero(v, "name", opts.Name, opts.Name == "")
+		addIfValueNotZero(v, "language_code", opts.LanguageCode, opts.LanguageCode == "")
 	}
 
 	var reqOpts *RequestOpts
@@ -7400,7 +8059,120 @@ func (bot *Bot) SetMyNameWithContext(ctx context.Context, opts *SetMyNameOpts) (
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setMyName", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setMyName", v, reqOpts)
+	if err != nil {
+		return false, err
+	}
+
+	var b bool
+	return b, json.Unmarshal(r, &b)
+}
+
+// SetMyProfilePhotoOpts is the set of optional fields for Bot.SetMyProfilePhoto and Bot.SetMyProfilePhotoWithContext.
+type SetMyProfilePhotoOpts struct {
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// SetMyProfilePhoto (https://core.telegram.org/bots/api#setmyprofilephoto)
+//
+// Changes the profile photo of the bot. Returns True on success.
+//   - photo (type InputProfilePhoto): The new profile photo to set
+//   - opts (type SetMyProfilePhotoOpts): All optional parameters.
+func (bot *Bot) SetMyProfilePhoto(photo InputProfilePhoto, opts *SetMyProfilePhotoOpts) (bool, error) {
+	return bot.SetMyProfilePhotoWithContext(context.Background(), photo, opts)
+}
+
+// SetMyProfilePhotoWithContext is the same as Bot.SetMyProfilePhoto, but with a context.Context parameter
+func (bot *Bot) SetMyProfilePhotoWithContext(ctx context.Context, photo InputProfilePhoto, opts *SetMyProfilePhotoOpts) (bool, error) {
+	v := map[string]any{}
+	v["photo"] = photo
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "setMyProfilePhoto", v, reqOpts)
+	if err != nil {
+		return false, err
+	}
+
+	var b bool
+	return b, json.Unmarshal(r, &b)
+}
+
+// SetMySettingsOpts is the set of optional fields for Bot.SetMySettings and Bot.SetMySettingsWithContext.
+type SetMySettingsOpts struct {
+	// Pass True to enable inline mode for the bot or False to disable it
+	SupportsInlineQueries *bool
+	// New placeholder for inline queries, which is shown in the input field after the bot's username. Pass an empty string to use the default placeholder.
+	InlineQueryPlaceholder *string
+	// Pass True to request the location of the user with every inline query to the bot or False to stop requesting it
+	NeedsInlineQueryLocation *bool
+	// Denominator of the share of chosen inline results received by the bot; the bot receives 1 out of inline_feedback_share_denominator chosen results. Must be one of 1, 10, 100, or 1000. Pass 0 to stop receiving chosen inline results.
+	InlineFeedbackShareDenominator *int64
+	// Pass True to allow adding the bot to groups or False to disallow it
+	CanJoinGroups *bool
+	// Pass True to disable privacy mode for the bot or False to enable it
+	CanReadAllGroupMessages *bool
+	// Pass True to allow connecting the bot to user accounts to manage them or False to disallow it
+	CanConnectToBusiness *bool
+	// Pass True to allow creating other bots that will be controlled by the bot or False to disallow it
+	CanManageBots *bool
+	// Pass True to allow guest queries to the bot from chats it isn't a member of or False to disallow them
+	SupportsGuestQueries *bool
+	// Pass True to allow assigning the bot to process join request queries or False to disallow it
+	SupportsJoinRequestQueries *bool
+	// Pass True to enable forum topic mode in private chats with the bot or False to disable it
+	HasTopicsEnabled *bool
+	// Pass True to allow users to create and delete topics in private chats with the bot or False to disallow it
+	AllowsUsersToCreateTopics *bool
+	// Pass True to show topics in private chats with the bot in a sidebar or False to stop showing them in a sidebar
+	HasTopicSidebar *bool
+	// Pass True to allow the bot to communicate with other bots in groups, private chats, and through business accounts or False to disallow it
+	CanCommunicateWithBots *bool
+	// Mode in which the bot receives callback queries from buttons in messages sent by the bot. Must be one of "default" (the field message is always used and contains an InaccessibleMessage if the message is inaccessible to the bot), "auto" (the field inline_message_id is used instead of the field message if the message is inaccessible to the bot; the field message can still contain an inaccessible message if the message has just been deleted), or "inline" (the field inline_message_id is always used instead of the field message).
+	CallbackQueryMode *string
+	// RequestOpts are an additional optional field to configure timeouts for individual requests
+	RequestOpts *RequestOpts
+}
+
+// SetMySettings (https://core.telegram.org/bots/api#setmysettings)
+//
+// Use this method to change settings of the bot. Settings that aren't specified remain unchanged. Returns True on success.
+//   - opts (type SetMySettingsOpts): All optional parameters.
+func (bot *Bot) SetMySettings(opts *SetMySettingsOpts) (bool, error) {
+	return bot.SetMySettingsWithContext(context.Background(), opts)
+}
+
+// SetMySettingsWithContext is the same as Bot.SetMySettings, but with a context.Context parameter
+func (bot *Bot) SetMySettingsWithContext(ctx context.Context, opts *SetMySettingsOpts) (bool, error) {
+	v := map[string]any{}
+	if opts != nil {
+		addIfValueNotZero(v, "supports_inline_queries", opts.SupportsInlineQueries, opts.SupportsInlineQueries == nil)
+		addIfValueNotZero(v, "inline_query_placeholder", opts.InlineQueryPlaceholder, opts.InlineQueryPlaceholder == nil)
+		addIfValueNotZero(v, "needs_inline_query_location", opts.NeedsInlineQueryLocation, opts.NeedsInlineQueryLocation == nil)
+		addIfValueNotZero(v, "inline_feedback_share_denominator", opts.InlineFeedbackShareDenominator, opts.InlineFeedbackShareDenominator == nil)
+		addIfValueNotZero(v, "can_join_groups", opts.CanJoinGroups, opts.CanJoinGroups == nil)
+		addIfValueNotZero(v, "can_read_all_group_messages", opts.CanReadAllGroupMessages, opts.CanReadAllGroupMessages == nil)
+		addIfValueNotZero(v, "can_connect_to_business", opts.CanConnectToBusiness, opts.CanConnectToBusiness == nil)
+		addIfValueNotZero(v, "can_manage_bots", opts.CanManageBots, opts.CanManageBots == nil)
+		addIfValueNotZero(v, "supports_guest_queries", opts.SupportsGuestQueries, opts.SupportsGuestQueries == nil)
+		addIfValueNotZero(v, "supports_join_request_queries", opts.SupportsJoinRequestQueries, opts.SupportsJoinRequestQueries == nil)
+		addIfValueNotZero(v, "has_topics_enabled", opts.HasTopicsEnabled, opts.HasTopicsEnabled == nil)
+		addIfValueNotZero(v, "allows_users_to_create_topics", opts.AllowsUsersToCreateTopics, opts.AllowsUsersToCreateTopics == nil)
+		addIfValueNotZero(v, "has_topic_sidebar", opts.HasTopicSidebar, opts.HasTopicSidebar == nil)
+		addIfValueNotZero(v, "can_communicate_with_bots", opts.CanCommunicateWithBots, opts.CanCommunicateWithBots == nil)
+		addIfValueNotZero(v, "callback_query_mode", opts.CallbackQueryMode, opts.CallbackQueryMode == nil)
+	}
+
+	var reqOpts *RequestOpts
+	if opts != nil {
+		reqOpts = opts.RequestOpts
+	}
+
+	r, err := bot.RequestWithContext(ctx, "setMySettings", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -7429,10 +8201,10 @@ func (bot *Bot) SetMyShortDescription(opts *SetMyShortDescriptionOpts) (bool, er
 
 // SetMyShortDescriptionWithContext is the same as Bot.SetMyShortDescription, but with a context.Context parameter
 func (bot *Bot) SetMyShortDescriptionWithContext(ctx context.Context, opts *SetMyShortDescriptionOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	if opts != nil {
-		v["short_description"] = opts.ShortDescription
-		v["language_code"] = opts.LanguageCode
+		addIfValueNotZero(v, "short_description", opts.ShortDescription, opts.ShortDescription == "")
+		addIfValueNotZero(v, "language_code", opts.LanguageCode, opts.LanguageCode == "")
 	}
 
 	var reqOpts *RequestOpts
@@ -7440,7 +8212,7 @@ func (bot *Bot) SetMyShortDescriptionWithContext(ctx context.Context, opts *SetM
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setMyShortDescription", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setMyShortDescription", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -7460,7 +8232,7 @@ type SetPassportDataErrorsOpts struct {
 // Informs a user that some of the Telegram Passport elements they provided contains errors. The user will not be able to re-submit their Passport to you until the errors are fixed (the contents of the field for which you returned the error must change). Returns True on success.
 // Use this if the data submitted by the user doesn't satisfy the standards your service requires for any reason. For example, if a birthday date seems invalid, a submitted document is blurry, a scan shows evidence of tampering, etc. Supply some details in the error message to make sure the user knows how to correct the issues.
 //   - userId (type int64): User identifier
-//   - errors (type []PassportElementError): A JSON-serialized array describing the errors
+//   - errors (type []PassportElementError): A JSON-serialized Array describing the errors
 //   - opts (type SetPassportDataErrorsOpts): All optional parameters.
 func (bot *Bot) SetPassportDataErrors(userId int64, errors []PassportElementError, opts *SetPassportDataErrorsOpts) (bool, error) {
 	return bot.SetPassportDataErrorsWithContext(context.Background(), userId, errors, opts)
@@ -7468,22 +8240,16 @@ func (bot *Bot) SetPassportDataErrors(userId int64, errors []PassportElementErro
 
 // SetPassportDataErrorsWithContext is the same as Bot.SetPassportDataErrors, but with a context.Context parameter
 func (bot *Bot) SetPassportDataErrorsWithContext(ctx context.Context, userId int64, errors []PassportElementError, opts *SetPassportDataErrorsOpts) (bool, error) {
-	v := map[string]string{}
-	v["user_id"] = strconv.FormatInt(userId, 10)
-	if errors != nil {
-		bs, err := json.Marshal(errors)
-		if err != nil {
-			return false, fmt.Errorf("failed to marshal field errors: %w", err)
-		}
-		v["errors"] = string(bs)
-	}
+	v := map[string]any{}
+	v["user_id"] = userId
+	v["errors"] = errors
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setPassportDataErrors", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setPassportDataErrors", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -7510,29 +8276,16 @@ func (bot *Bot) SetStickerEmojiList(sticker InputFileOrString, emojiList []strin
 
 // SetStickerEmojiListWithContext is the same as Bot.SetStickerEmojiList, but with a context.Context parameter
 func (bot *Bot) SetStickerEmojiListWithContext(ctx context.Context, sticker InputFileOrString, emojiList []string, opts *SetStickerEmojiListOpts) (bool, error) {
-	v := map[string]string{}
-	data := map[string]FileReader{}
-	if sticker != nil {
-		err := sticker.Attach("sticker", data)
-		if err != nil {
-			return false, fmt.Errorf("failed to attach 'sticker' input file: %w", err)
-		}
-		v["sticker"] = sticker.getValue()
-	}
-	if emojiList != nil {
-		bs, err := json.Marshal(emojiList)
-		if err != nil {
-			return false, fmt.Errorf("failed to marshal field emoji_list: %w", err)
-		}
-		v["emoji_list"] = string(bs)
-	}
+	v := map[string]any{}
+	v["sticker"] = sticker
+	v["emoji_list"] = emojiList
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setStickerEmojiList", v, data, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setStickerEmojiList", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -7560,23 +8313,10 @@ func (bot *Bot) SetStickerKeywords(sticker InputFileOrString, opts *SetStickerKe
 
 // SetStickerKeywordsWithContext is the same as Bot.SetStickerKeywords, but with a context.Context parameter
 func (bot *Bot) SetStickerKeywordsWithContext(ctx context.Context, sticker InputFileOrString, opts *SetStickerKeywordsOpts) (bool, error) {
-	v := map[string]string{}
-	data := map[string]FileReader{}
-	if sticker != nil {
-		err := sticker.Attach("sticker", data)
-		if err != nil {
-			return false, fmt.Errorf("failed to attach 'sticker' input file: %w", err)
-		}
-		v["sticker"] = sticker.getValue()
-	}
+	v := map[string]any{}
+	v["sticker"] = sticker
 	if opts != nil {
-		if opts.Keywords != nil {
-			bs, err := json.Marshal(opts.Keywords)
-			if err != nil {
-				return false, fmt.Errorf("failed to marshal field keywords: %w", err)
-			}
-			v["keywords"] = string(bs)
-		}
+		addIfValueNotZero(v, "keywords", opts.Keywords, opts.Keywords == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -7584,7 +8324,7 @@ func (bot *Bot) SetStickerKeywordsWithContext(ctx context.Context, sticker Input
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setStickerKeywords", v, data, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setStickerKeywords", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -7612,23 +8352,10 @@ func (bot *Bot) SetStickerMaskPosition(sticker InputFileOrString, opts *SetStick
 
 // SetStickerMaskPositionWithContext is the same as Bot.SetStickerMaskPosition, but with a context.Context parameter
 func (bot *Bot) SetStickerMaskPositionWithContext(ctx context.Context, sticker InputFileOrString, opts *SetStickerMaskPositionOpts) (bool, error) {
-	v := map[string]string{}
-	data := map[string]FileReader{}
-	if sticker != nil {
-		err := sticker.Attach("sticker", data)
-		if err != nil {
-			return false, fmt.Errorf("failed to attach 'sticker' input file: %w", err)
-		}
-		v["sticker"] = sticker.getValue()
-	}
+	v := map[string]any{}
+	v["sticker"] = sticker
 	if opts != nil {
-		if opts.MaskPosition != nil {
-			bs, err := json.Marshal(opts.MaskPosition)
-			if err != nil {
-				return false, fmt.Errorf("failed to marshal field mask_position: %w", err)
-			}
-			v["mask_position"] = string(bs)
-		}
+		addIfValueNotZero(v, "mask_position", opts.MaskPosition, opts.MaskPosition == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -7636,7 +8363,7 @@ func (bot *Bot) SetStickerMaskPositionWithContext(ctx context.Context, sticker I
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setStickerMaskPosition", v, data, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setStickerMaskPosition", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -7663,23 +8390,16 @@ func (bot *Bot) SetStickerPositionInSet(sticker InputFileOrString, position int6
 
 // SetStickerPositionInSetWithContext is the same as Bot.SetStickerPositionInSet, but with a context.Context parameter
 func (bot *Bot) SetStickerPositionInSetWithContext(ctx context.Context, sticker InputFileOrString, position int64, opts *SetStickerPositionInSetOpts) (bool, error) {
-	v := map[string]string{}
-	data := map[string]FileReader{}
-	if sticker != nil {
-		err := sticker.Attach("sticker", data)
-		if err != nil {
-			return false, fmt.Errorf("failed to attach 'sticker' input file: %w", err)
-		}
-		v["sticker"] = sticker.getValue()
-	}
-	v["position"] = strconv.FormatInt(position, 10)
+	v := map[string]any{}
+	v["sticker"] = sticker
+	v["position"] = position
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setStickerPositionInSet", v, data, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setStickerPositionInSet", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -7709,19 +8429,12 @@ func (bot *Bot) SetStickerSetThumbnail(name string, userId int64, format string,
 
 // SetStickerSetThumbnailWithContext is the same as Bot.SetStickerSetThumbnail, but with a context.Context parameter
 func (bot *Bot) SetStickerSetThumbnailWithContext(ctx context.Context, name string, userId int64, format string, opts *SetStickerSetThumbnailOpts) (bool, error) {
-	v := map[string]string{}
-	data := map[string]FileReader{}
+	v := map[string]any{}
 	v["name"] = name
-	v["user_id"] = strconv.FormatInt(userId, 10)
+	v["user_id"] = userId
 	v["format"] = format
 	if opts != nil {
-		if opts.Thumbnail != nil {
-			err := opts.Thumbnail.Attach("thumbnail", data)
-			if err != nil {
-				return false, fmt.Errorf("failed to attach 'thumbnail' input file: %w", err)
-			}
-			v["thumbnail"] = opts.Thumbnail.getValue()
-		}
+		v["thumbnail"] = opts.Thumbnail
 	}
 
 	var reqOpts *RequestOpts
@@ -7729,7 +8442,7 @@ func (bot *Bot) SetStickerSetThumbnailWithContext(ctx context.Context, name stri
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setStickerSetThumbnail", v, data, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setStickerSetThumbnail", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -7756,7 +8469,7 @@ func (bot *Bot) SetStickerSetTitle(name string, title string, opts *SetStickerSe
 
 // SetStickerSetTitleWithContext is the same as Bot.SetStickerSetTitle, but with a context.Context parameter
 func (bot *Bot) SetStickerSetTitleWithContext(ctx context.Context, name string, title string, opts *SetStickerSetTitleOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["name"] = name
 	v["title"] = title
 
@@ -7765,7 +8478,7 @@ func (bot *Bot) SetStickerSetTitleWithContext(ctx context.Context, name string, 
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setStickerSetTitle", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setStickerSetTitle", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -7795,13 +8508,11 @@ func (bot *Bot) SetUserEmojiStatus(userId int64, opts *SetUserEmojiStatusOpts) (
 
 // SetUserEmojiStatusWithContext is the same as Bot.SetUserEmojiStatus, but with a context.Context parameter
 func (bot *Bot) SetUserEmojiStatusWithContext(ctx context.Context, userId int64, opts *SetUserEmojiStatusOpts) (bool, error) {
-	v := map[string]string{}
-	v["user_id"] = strconv.FormatInt(userId, 10)
+	v := map[string]any{}
+	v["user_id"] = userId
 	if opts != nil {
-		v["emoji_status_custom_emoji_id"] = opts.EmojiStatusCustomEmojiId
-		if opts.EmojiStatusExpirationDate != 0 {
-			v["emoji_status_expiration_date"] = strconv.FormatInt(opts.EmojiStatusExpirationDate, 10)
-		}
+		addIfValueNotZero(v, "emoji_status_custom_emoji_id", opts.EmojiStatusCustomEmojiId, opts.EmojiStatusCustomEmojiId == "")
+		addIfValueNotZero(v, "emoji_status_expiration_date", opts.EmojiStatusExpirationDate, opts.EmojiStatusExpirationDate == 0)
 	}
 
 	var reqOpts *RequestOpts
@@ -7809,7 +8520,7 @@ func (bot *Bot) SetUserEmojiStatusWithContext(ctx context.Context, userId int64,
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setUserEmojiStatus", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setUserEmojiStatus", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -7840,7 +8551,7 @@ type SetWebhookOpts struct {
 //
 // Use this method to specify a URL and receive incoming updates via an outgoing webhook. Whenever there is an update for the bot, we will send an HTTPS POST request to the specified URL, containing a JSON-serialized Update. In case of an unsuccessful request (a request with response HTTP status code different from 2XY), we will repeat the request and give up after a reasonable amount of attempts. Returns True on success.
 // If you'd like to make sure that the webhook was set by you, you can specify secret data in the parameter secret_token. If specified, the request will contain a header "X-Telegram-Bot-Api-Secret-Token" with the secret token as content.
-//   - url (type string): HTTPS URL to send updates to. Use an empty string to remove webhook integration
+//   - url (type string): HTTPS URL to send updates to. Use an empty string to remove webhook integration.
 //   - opts (type SetWebhookOpts): All optional parameters.
 func (bot *Bot) SetWebhook(url string, opts *SetWebhookOpts) (bool, error) {
 	return bot.SetWebhookWithContext(context.Background(), url, opts)
@@ -7848,30 +8559,15 @@ func (bot *Bot) SetWebhook(url string, opts *SetWebhookOpts) (bool, error) {
 
 // SetWebhookWithContext is the same as Bot.SetWebhook, but with a context.Context parameter
 func (bot *Bot) SetWebhookWithContext(ctx context.Context, url string, opts *SetWebhookOpts) (bool, error) {
-	v := map[string]string{}
-	data := map[string]FileReader{}
+	v := map[string]any{}
 	v["url"] = url
 	if opts != nil {
-		if opts.Certificate != nil {
-			err := opts.Certificate.Attach("certificate", data)
-			if err != nil {
-				return false, fmt.Errorf("failed to attach 'certificate' input file: %w", err)
-			}
-			v["certificate"] = opts.Certificate.getValue()
-		}
-		v["ip_address"] = opts.IpAddress
-		if opts.MaxConnections != 0 {
-			v["max_connections"] = strconv.FormatInt(opts.MaxConnections, 10)
-		}
-		if opts.AllowedUpdates != nil {
-			bs, err := json.Marshal(opts.AllowedUpdates)
-			if err != nil {
-				return false, fmt.Errorf("failed to marshal field allowed_updates: %w", err)
-			}
-			v["allowed_updates"] = string(bs)
-		}
-		v["drop_pending_updates"] = strconv.FormatBool(opts.DropPendingUpdates)
-		v["secret_token"] = opts.SecretToken
+		v["certificate"] = opts.Certificate
+		addIfValueNotZero(v, "ip_address", opts.IpAddress, opts.IpAddress == "")
+		addIfValueNotZero(v, "max_connections", opts.MaxConnections, opts.MaxConnections == 0)
+		addIfValueNotZero(v, "allowed_updates", opts.AllowedUpdates, opts.AllowedUpdates == nil)
+		addIfValueNotZero(v, "drop_pending_updates", opts.DropPendingUpdates, opts.DropPendingUpdates == false)
+		addIfValueNotZero(v, "secret_token", opts.SecretToken, opts.SecretToken == "")
 	}
 
 	var reqOpts *RequestOpts
@@ -7879,7 +8575,7 @@ func (bot *Bot) SetWebhookWithContext(ctx context.Context, url string, opts *Set
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "setWebhook", v, data, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "setWebhook", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -7892,13 +8588,13 @@ func (bot *Bot) SetWebhookWithContext(ctx context.Context, url string, opts *Set
 type StopMessageLiveLocationOpts struct {
 	// Unique identifier of the business connection on behalf of which the message to be edited was sent
 	BusinessConnectionId string
-	// Required if inline_message_id is not specified. Unique identifier for the target chat
+	// Required if inline_message_id is not specified. Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username.
 	ChatId int64
-	// Required if inline_message_id is not specified. Identifier of the message with live location to stop
+	// Required if inline_message_id is not specified. Identifier of the message with live location to stop.
 	MessageId int64
-	// Required if chat_id and message_id are not specified. Identifier of the inline message
+	// Required if chat_id and message_id are not specified. Identifier of the inline message.
 	InlineMessageId string
-	// A JSON-serialized object for a new inline keyboard.
+	// A JSON-serialized object for a new inline keyboard
 	ReplyMarkup InlineKeyboardMarkup
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -7914,21 +8610,13 @@ func (bot *Bot) StopMessageLiveLocation(opts *StopMessageLiveLocationOpts) (*Mes
 
 // StopMessageLiveLocationWithContext is the same as Bot.StopMessageLiveLocation, but with a context.Context parameter
 func (bot *Bot) StopMessageLiveLocationWithContext(ctx context.Context, opts *StopMessageLiveLocationOpts) (*Message, bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.ChatId != 0 {
-			v["chat_id"] = strconv.FormatInt(opts.ChatId, 10)
-		}
-		if opts.MessageId != 0 {
-			v["message_id"] = strconv.FormatInt(opts.MessageId, 10)
-		}
-		v["inline_message_id"] = opts.InlineMessageId
-		bs, err := json.Marshal(opts.ReplyMarkup)
-		if err != nil {
-			return nil, false, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-		}
-		v["reply_markup"] = string(bs)
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "chat_id", opts.ChatId, opts.ChatId == 0)
+		addIfValueNotZero(v, "message_id", opts.MessageId, opts.MessageId == 0)
+		addIfValueNotZero(v, "inline_message_id", opts.InlineMessageId, opts.InlineMessageId == "")
+		v["reply_markup"] = opts.ReplyMarkup
 	}
 
 	var reqOpts *RequestOpts
@@ -7936,12 +8624,12 @@ func (bot *Bot) StopMessageLiveLocationWithContext(ctx context.Context, opts *St
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "stopMessageLiveLocation", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "stopMessageLiveLocation", v, reqOpts)
 	if err != nil {
 		return nil, false, err
 	}
 
-	var m Message
+	var m *Message
 	if err := json.Unmarshal(r, &m); err != nil {
 		var b bool
 		if err := json.Unmarshal(r, &b); err != nil {
@@ -7949,7 +8637,7 @@ func (bot *Bot) StopMessageLiveLocationWithContext(ctx context.Context, opts *St
 		}
 		return nil, b, nil
 	}
-	return &m, true, nil
+	return m, true, nil
 
 }
 
@@ -7957,7 +8645,7 @@ func (bot *Bot) StopMessageLiveLocationWithContext(ctx context.Context, opts *St
 type StopPollOpts struct {
 	// Unique identifier of the business connection on behalf of which the message to be edited was sent
 	BusinessConnectionId string
-	// A JSON-serialized object for a new message inline keyboard.
+	// A JSON-serialized object for a new message inline keyboard
 	ReplyMarkup InlineKeyboardMarkup
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
@@ -7966,7 +8654,7 @@ type StopPollOpts struct {
 // StopPoll (https://core.telegram.org/bots/api#stoppoll)
 //
 // Use this method to stop a poll which was sent by the bot. On success, the stopped Poll is returned.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username
 //   - messageId (type int64): Identifier of the original message with the poll
 //   - opts (type StopPollOpts): All optional parameters.
 func (bot *Bot) StopPoll(chatId int64, messageId int64, opts *StopPollOpts) (*Poll, error) {
@@ -7975,16 +8663,12 @@ func (bot *Bot) StopPoll(chatId int64, messageId int64, opts *StopPollOpts) (*Po
 
 // StopPollWithContext is the same as Bot.StopPoll, but with a context.Context parameter
 func (bot *Bot) StopPollWithContext(ctx context.Context, chatId int64, messageId int64, opts *StopPollOpts) (*Poll, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["message_id"] = strconv.FormatInt(messageId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["message_id"] = messageId
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		bs, err := json.Marshal(opts.ReplyMarkup)
-		if err != nil {
-			return nil, fmt.Errorf("failed to marshal field reply_markup: %w", err)
-		}
-		v["reply_markup"] = string(bs)
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		v["reply_markup"] = opts.ReplyMarkup
 	}
 
 	var reqOpts *RequestOpts
@@ -7992,13 +8676,13 @@ func (bot *Bot) StopPollWithContext(ctx context.Context, chatId int64, messageId
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "stopPoll", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "stopPoll", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var p Poll
-	return &p, json.Unmarshal(r, &p)
+	var p *Poll
+	return p, json.Unmarshal(r, &p)
 }
 
 // TransferBusinessAccountStarsOpts is the set of optional fields for Bot.TransferBusinessAccountStars and Bot.TransferBusinessAccountStarsWithContext.
@@ -8019,16 +8703,16 @@ func (bot *Bot) TransferBusinessAccountStars(businessConnectionId string, starCo
 
 // TransferBusinessAccountStarsWithContext is the same as Bot.TransferBusinessAccountStars, but with a context.Context parameter
 func (bot *Bot) TransferBusinessAccountStarsWithContext(ctx context.Context, businessConnectionId string, starCount int64, opts *TransferBusinessAccountStarsOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["business_connection_id"] = businessConnectionId
-	v["star_count"] = strconv.FormatInt(starCount, 10)
+	v["star_count"] = starCount
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "transferBusinessAccountStars", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "transferBusinessAccountStars", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -8058,14 +8742,12 @@ func (bot *Bot) TransferGift(businessConnectionId string, ownedGiftId string, ne
 
 // TransferGiftWithContext is the same as Bot.TransferGift, but with a context.Context parameter
 func (bot *Bot) TransferGiftWithContext(ctx context.Context, businessConnectionId string, ownedGiftId string, newOwnerChatId int64, opts *TransferGiftOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["business_connection_id"] = businessConnectionId
 	v["owned_gift_id"] = ownedGiftId
-	v["new_owner_chat_id"] = strconv.FormatInt(newOwnerChatId, 10)
+	v["new_owner_chat_id"] = newOwnerChatId
 	if opts != nil {
-		if opts.StarCount != 0 {
-			v["star_count"] = strconv.FormatInt(opts.StarCount, 10)
-		}
+		addIfValueNotZero(v, "star_count", opts.StarCount, opts.StarCount == 0)
 	}
 
 	var reqOpts *RequestOpts
@@ -8073,7 +8755,7 @@ func (bot *Bot) TransferGiftWithContext(ctx context.Context, businessConnectionI
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "transferGift", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "transferGift", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -8093,7 +8775,7 @@ type UnbanChatMemberOpts struct {
 // UnbanChatMember (https://core.telegram.org/bots/api#unbanchatmember)
 //
 // Use this method to unban a previously banned user in a supergroup or channel. The user will not return to the group or channel automatically, but will be able to join via link, etc. The bot must be an administrator for this to work. By default, this method guarantees that after the call the user is not a member of the chat, but will be able to join it. So if the user is a member of the chat they will also be removed from the chat. If you don't want this, use the parameter only_if_banned. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target group
+//   - chatId (type int64): Unique identifier for the target group or username of the target supergroup or channel in the format @username
 //   - userId (type int64): Unique identifier of the target user
 //   - opts (type UnbanChatMemberOpts): All optional parameters.
 func (bot *Bot) UnbanChatMember(chatId int64, userId int64, opts *UnbanChatMemberOpts) (bool, error) {
@@ -8102,11 +8784,11 @@ func (bot *Bot) UnbanChatMember(chatId int64, userId int64, opts *UnbanChatMembe
 
 // UnbanChatMemberWithContext is the same as Bot.UnbanChatMember, but with a context.Context parameter
 func (bot *Bot) UnbanChatMemberWithContext(ctx context.Context, chatId int64, userId int64, opts *UnbanChatMemberOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["user_id"] = strconv.FormatInt(userId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["user_id"] = userId
 	if opts != nil {
-		v["only_if_banned"] = strconv.FormatBool(opts.OnlyIfBanned)
+		addIfValueNotZero(v, "only_if_banned", opts.OnlyIfBanned, opts.OnlyIfBanned == false)
 	}
 
 	var reqOpts *RequestOpts
@@ -8114,7 +8796,7 @@ func (bot *Bot) UnbanChatMemberWithContext(ctx context.Context, chatId int64, us
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "unbanChatMember", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "unbanChatMember", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -8132,7 +8814,7 @@ type UnbanChatSenderChatOpts struct {
 // UnbanChatSenderChat (https://core.telegram.org/bots/api#unbanchatsenderchat)
 //
 // Use this method to unban a previously banned channel chat in a supergroup or channel. The bot must be an administrator for this to work and must have the appropriate administrator rights. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target channel in the format @username
 //   - senderChatId (type int64): Unique identifier of the target sender chat
 //   - opts (type UnbanChatSenderChatOpts): All optional parameters.
 func (bot *Bot) UnbanChatSenderChat(chatId int64, senderChatId int64, opts *UnbanChatSenderChatOpts) (bool, error) {
@@ -8141,16 +8823,16 @@ func (bot *Bot) UnbanChatSenderChat(chatId int64, senderChatId int64, opts *Unba
 
 // UnbanChatSenderChatWithContext is the same as Bot.UnbanChatSenderChat, but with a context.Context parameter
 func (bot *Bot) UnbanChatSenderChatWithContext(ctx context.Context, chatId int64, senderChatId int64, opts *UnbanChatSenderChatOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["sender_chat_id"] = strconv.FormatInt(senderChatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["sender_chat_id"] = senderChatId
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "unbanChatSenderChat", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "unbanChatSenderChat", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -8168,7 +8850,7 @@ type UnhideGeneralForumTopicOpts struct {
 // UnhideGeneralForumTopic (https://core.telegram.org/bots/api#unhidegeneralforumtopic)
 //
 // Use this method to unhide the 'General' topic in a forum supergroup chat. The bot must be an administrator in the chat for this to work and must have the can_manage_topics administrator rights. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
 //   - opts (type UnhideGeneralForumTopicOpts): All optional parameters.
 func (bot *Bot) UnhideGeneralForumTopic(chatId int64, opts *UnhideGeneralForumTopicOpts) (bool, error) {
 	return bot.UnhideGeneralForumTopicWithContext(context.Background(), chatId, opts)
@@ -8176,15 +8858,15 @@ func (bot *Bot) UnhideGeneralForumTopic(chatId int64, opts *UnhideGeneralForumTo
 
 // UnhideGeneralForumTopicWithContext is the same as Bot.UnhideGeneralForumTopic, but with a context.Context parameter
 func (bot *Bot) UnhideGeneralForumTopicWithContext(ctx context.Context, chatId int64, opts *UnhideGeneralForumTopicOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "unhideGeneralForumTopic", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "unhideGeneralForumTopic", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -8202,7 +8884,7 @@ type UnpinAllChatMessagesOpts struct {
 // UnpinAllChatMessages (https://core.telegram.org/bots/api#unpinallchatmessages)
 //
 // Use this method to clear the list of pinned messages in a chat. In private chats and channel direct messages chats, no additional rights are required to unpin all pinned messages. Conversely, the bot must be an administrator with the 'can_pin_messages' right or the 'can_edit_messages' right to unpin all pinned messages in groups and channels respectively. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target channel in the format @username
 //   - opts (type UnpinAllChatMessagesOpts): All optional parameters.
 func (bot *Bot) UnpinAllChatMessages(chatId int64, opts *UnpinAllChatMessagesOpts) (bool, error) {
 	return bot.UnpinAllChatMessagesWithContext(context.Background(), chatId, opts)
@@ -8210,15 +8892,15 @@ func (bot *Bot) UnpinAllChatMessages(chatId int64, opts *UnpinAllChatMessagesOpt
 
 // UnpinAllChatMessagesWithContext is the same as Bot.UnpinAllChatMessages, but with a context.Context parameter
 func (bot *Bot) UnpinAllChatMessagesWithContext(ctx context.Context, chatId int64, opts *UnpinAllChatMessagesOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "unpinAllChatMessages", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "unpinAllChatMessages", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -8235,8 +8917,8 @@ type UnpinAllForumTopicMessagesOpts struct {
 
 // UnpinAllForumTopicMessages (https://core.telegram.org/bots/api#unpinallforumtopicmessages)
 //
-// Use this method to clear the list of pinned messages in a forum topic. The bot must be an administrator in the chat for this to work and must have the can_pin_messages administrator right in the supergroup. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+// Use this method to clear the list of pinned messages in a forum topic in a forum supergroup chat or a private chat with a user. In the case of a supergroup chat the bot must be an administrator in the chat for this to work and must have the can_pin_messages administrator right in the supergroup. Returns True on success.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
 //   - messageThreadId (type int64): Unique identifier for the target message thread of the forum topic
 //   - opts (type UnpinAllForumTopicMessagesOpts): All optional parameters.
 func (bot *Bot) UnpinAllForumTopicMessages(chatId int64, messageThreadId int64, opts *UnpinAllForumTopicMessagesOpts) (bool, error) {
@@ -8245,16 +8927,16 @@ func (bot *Bot) UnpinAllForumTopicMessages(chatId int64, messageThreadId int64, 
 
 // UnpinAllForumTopicMessagesWithContext is the same as Bot.UnpinAllForumTopicMessages, but with a context.Context parameter
 func (bot *Bot) UnpinAllForumTopicMessagesWithContext(ctx context.Context, chatId int64, messageThreadId int64, opts *UnpinAllForumTopicMessagesOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
-	v["message_thread_id"] = strconv.FormatInt(messageThreadId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
+	v["message_thread_id"] = messageThreadId
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "unpinAllForumTopicMessages", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "unpinAllForumTopicMessages", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -8272,7 +8954,7 @@ type UnpinAllGeneralForumTopicMessagesOpts struct {
 // UnpinAllGeneralForumTopicMessages (https://core.telegram.org/bots/api#unpinallgeneralforumtopicmessages)
 //
 // Use this method to clear the list of pinned messages in a General forum topic. The bot must be an administrator in the chat for this to work and must have the can_pin_messages administrator right in the supergroup. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target supergroup in the format @username
 //   - opts (type UnpinAllGeneralForumTopicMessagesOpts): All optional parameters.
 func (bot *Bot) UnpinAllGeneralForumTopicMessages(chatId int64, opts *UnpinAllGeneralForumTopicMessagesOpts) (bool, error) {
 	return bot.UnpinAllGeneralForumTopicMessagesWithContext(context.Background(), chatId, opts)
@@ -8280,15 +8962,15 @@ func (bot *Bot) UnpinAllGeneralForumTopicMessages(chatId int64, opts *UnpinAllGe
 
 // UnpinAllGeneralForumTopicMessagesWithContext is the same as Bot.UnpinAllGeneralForumTopicMessages, but with a context.Context parameter
 func (bot *Bot) UnpinAllGeneralForumTopicMessagesWithContext(ctx context.Context, chatId int64, opts *UnpinAllGeneralForumTopicMessagesOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 
 	var reqOpts *RequestOpts
 	if opts != nil {
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "unpinAllGeneralForumTopicMessages", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "unpinAllGeneralForumTopicMessages", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -8310,7 +8992,7 @@ type UnpinChatMessageOpts struct {
 // UnpinChatMessage (https://core.telegram.org/bots/api#unpinchatmessage)
 //
 // Use this method to remove a message from the list of pinned messages in a chat. In private chats and channel direct messages chats, all messages can be unpinned. Conversely, the bot must be an administrator with the 'can_pin_messages' right or the 'can_edit_messages' right to unpin messages in groups and channels respectively. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat
+//   - chatId (type int64): Unique identifier for the target chat or username of the target channel in the format @username
 //   - opts (type UnpinChatMessageOpts): All optional parameters.
 func (bot *Bot) UnpinChatMessage(chatId int64, opts *UnpinChatMessageOpts) (bool, error) {
 	return bot.UnpinChatMessageWithContext(context.Background(), chatId, opts)
@@ -8318,13 +9000,11 @@ func (bot *Bot) UnpinChatMessage(chatId int64, opts *UnpinChatMessageOpts) (bool
 
 // UnpinChatMessageWithContext is the same as Bot.UnpinChatMessage, but with a context.Context parameter
 func (bot *Bot) UnpinChatMessageWithContext(ctx context.Context, chatId int64, opts *UnpinChatMessageOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 	if opts != nil {
-		v["business_connection_id"] = opts.BusinessConnectionId
-		if opts.MessageId != nil {
-			v["message_id"] = strconv.FormatInt(*opts.MessageId, 10)
-		}
+		addIfValueNotZero(v, "business_connection_id", opts.BusinessConnectionId, opts.BusinessConnectionId == "")
+		addIfValueNotZero(v, "message_id", opts.MessageId, opts.MessageId == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -8332,7 +9012,7 @@ func (bot *Bot) UnpinChatMessageWithContext(ctx context.Context, chatId int64, o
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "unpinChatMessage", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "unpinChatMessage", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -8363,14 +9043,12 @@ func (bot *Bot) UpgradeGift(businessConnectionId string, ownedGiftId string, opt
 
 // UpgradeGiftWithContext is the same as Bot.UpgradeGift, but with a context.Context parameter
 func (bot *Bot) UpgradeGiftWithContext(ctx context.Context, businessConnectionId string, ownedGiftId string, opts *UpgradeGiftOpts) (bool, error) {
-	v := map[string]string{}
+	v := map[string]any{}
 	v["business_connection_id"] = businessConnectionId
 	v["owned_gift_id"] = ownedGiftId
 	if opts != nil {
-		v["keep_original_details"] = strconv.FormatBool(opts.KeepOriginalDetails)
-		if opts.StarCount != 0 {
-			v["star_count"] = strconv.FormatInt(opts.StarCount, 10)
-		}
+		addIfValueNotZero(v, "keep_original_details", opts.KeepOriginalDetails, opts.KeepOriginalDetails == false)
+		addIfValueNotZero(v, "star_count", opts.StarCount, opts.StarCount == 0)
 	}
 
 	var reqOpts *RequestOpts
@@ -8378,7 +9056,7 @@ func (bot *Bot) UpgradeGiftWithContext(ctx context.Context, businessConnectionId
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "upgradeGift", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "upgradeGift", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -8406,16 +9084,9 @@ func (bot *Bot) UploadStickerFile(userId int64, sticker InputFile, stickerFormat
 
 // UploadStickerFileWithContext is the same as Bot.UploadStickerFile, but with a context.Context parameter
 func (bot *Bot) UploadStickerFileWithContext(ctx context.Context, userId int64, sticker InputFile, stickerFormat string, opts *UploadStickerFileOpts) (*File, error) {
-	v := map[string]string{}
-	data := map[string]FileReader{}
-	v["user_id"] = strconv.FormatInt(userId, 10)
-	if sticker != nil {
-		err := sticker.Attach("sticker", data)
-		if err != nil {
-			return nil, fmt.Errorf("failed to attach 'sticker' input file: %w", err)
-		}
-		v["sticker"] = sticker.getValue()
-	}
+	v := map[string]any{}
+	v["user_id"] = userId
+	v["sticker"] = sticker
 	v["sticker_format"] = stickerFormat
 
 	var reqOpts *RequestOpts
@@ -8423,19 +9094,23 @@ func (bot *Bot) UploadStickerFileWithContext(ctx context.Context, userId int64, 
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "uploadStickerFile", v, data, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "uploadStickerFile", v, reqOpts)
 	if err != nil {
 		return nil, err
 	}
 
-	var f File
-	return &f, json.Unmarshal(r, &f)
+	var f *File
+	return f, json.Unmarshal(r, &f)
 }
 
 // VerifyChatOpts is the set of optional fields for Bot.VerifyChat and Bot.VerifyChatWithContext.
 type VerifyChatOpts struct {
 	// Custom description for the verification; 0-70 characters. Must be empty if the organization isn't allowed to provide a custom verification description.
 	CustomDescription string
+	// Mode for parsing entities in the custom description. See formatting options for more details. Only "text_link" entities are supported.
+	CustomDescriptionParseMode string
+	// A JSON-serialized list of special entities that appear in the custom description, which can be specified instead of custom_description_parse_mode. Only "text_link" entities are supported.
+	CustomDescriptionEntities []MessageEntity
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
 }
@@ -8443,7 +9118,7 @@ type VerifyChatOpts struct {
 // VerifyChat (https://core.telegram.org/bots/api#verifychat)
 //
 // Verifies a chat on behalf of the organization which is represented by the bot. Returns True on success.
-//   - chatId (type int64): Unique identifier for the target chat. Channel direct messages chats can't be verified.
+//   - chatId (type int64): Unique identifier for the target chat or username of the target bot, supergroup, or channel in the format @username. Channel direct messages chats can't be verified.
 //   - opts (type VerifyChatOpts): All optional parameters.
 func (bot *Bot) VerifyChat(chatId int64, opts *VerifyChatOpts) (bool, error) {
 	return bot.VerifyChatWithContext(context.Background(), chatId, opts)
@@ -8451,10 +9126,12 @@ func (bot *Bot) VerifyChat(chatId int64, opts *VerifyChatOpts) (bool, error) {
 
 // VerifyChatWithContext is the same as Bot.VerifyChat, but with a context.Context parameter
 func (bot *Bot) VerifyChatWithContext(ctx context.Context, chatId int64, opts *VerifyChatOpts) (bool, error) {
-	v := map[string]string{}
-	v["chat_id"] = strconv.FormatInt(chatId, 10)
+	v := map[string]any{}
+	addIfValueNotZero(v, "chat_id", chatId, chatId == 0)
 	if opts != nil {
-		v["custom_description"] = opts.CustomDescription
+		addIfValueNotZero(v, "custom_description", opts.CustomDescription, opts.CustomDescription == "")
+		addIfValueNotZero(v, "custom_description_parse_mode", opts.CustomDescriptionParseMode, opts.CustomDescriptionParseMode == "")
+		addIfValueNotZero(v, "custom_description_entities", opts.CustomDescriptionEntities, opts.CustomDescriptionEntities == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -8462,7 +9139,7 @@ func (bot *Bot) VerifyChatWithContext(ctx context.Context, chatId int64, opts *V
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "verifyChat", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "verifyChat", v, reqOpts)
 	if err != nil {
 		return false, err
 	}
@@ -8475,6 +9152,10 @@ func (bot *Bot) VerifyChatWithContext(ctx context.Context, chatId int64, opts *V
 type VerifyUserOpts struct {
 	// Custom description for the verification; 0-70 characters. Must be empty if the organization isn't allowed to provide a custom verification description.
 	CustomDescription string
+	// Mode for parsing entities in the custom description. See formatting options for more details. Only "text_link" entities are supported.
+	CustomDescriptionParseMode string
+	// A JSON-serialized list of special entities that appear in the custom description, which can be specified instead of custom_description_parse_mode. Only "text_link" entities are supported.
+	CustomDescriptionEntities []MessageEntity
 	// RequestOpts are an additional optional field to configure timeouts for individual requests
 	RequestOpts *RequestOpts
 }
@@ -8490,10 +9171,12 @@ func (bot *Bot) VerifyUser(userId int64, opts *VerifyUserOpts) (bool, error) {
 
 // VerifyUserWithContext is the same as Bot.VerifyUser, but with a context.Context parameter
 func (bot *Bot) VerifyUserWithContext(ctx context.Context, userId int64, opts *VerifyUserOpts) (bool, error) {
-	v := map[string]string{}
-	v["user_id"] = strconv.FormatInt(userId, 10)
+	v := map[string]any{}
+	v["user_id"] = userId
 	if opts != nil {
-		v["custom_description"] = opts.CustomDescription
+		addIfValueNotZero(v, "custom_description", opts.CustomDescription, opts.CustomDescription == "")
+		addIfValueNotZero(v, "custom_description_parse_mode", opts.CustomDescriptionParseMode, opts.CustomDescriptionParseMode == "")
+		addIfValueNotZero(v, "custom_description_entities", opts.CustomDescriptionEntities, opts.CustomDescriptionEntities == nil)
 	}
 
 	var reqOpts *RequestOpts
@@ -8501,7 +9184,7 @@ func (bot *Bot) VerifyUserWithContext(ctx context.Context, userId int64, opts *V
 		reqOpts = opts.RequestOpts
 	}
 
-	r, err := bot.RequestWithContext(ctx, "verifyUser", v, nil, reqOpts)
+	r, err := bot.RequestWithContext(ctx, "verifyUser", v, reqOpts)
 	if err != nil {
 		return false, err
 	}

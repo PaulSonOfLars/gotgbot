@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -16,6 +17,7 @@ type Command struct {
 	Triggers     []rune
 	AllowEdited  bool
 	AllowChannel bool
+	AllowBot     bool
 	Command      string // set to a lowercase value for case-insensitivity
 	Response     Response
 }
@@ -28,6 +30,7 @@ func NewCommand(c string, r Response) Command {
 		Triggers:     []rune{'/'},
 		AllowEdited:  false,
 		AllowChannel: false,
+		AllowBot:     false,
 		Command:      strings.ToLower(c),
 		Response:     r,
 	}
@@ -45,6 +48,12 @@ func (c Command) SetAllowChannel(allow bool) Command {
 	return c
 }
 
+// SetAllowBot Enables bot messages for this handler.
+func (c Command) SetAllowBot(allow bool) Command {
+	c.AllowBot = allow
+	return c
+}
+
 // SetTriggers sets the list of triggers to be used with this command.
 func (c Command) SetTriggers(triggers []rune) Command {
 	c.Triggers = triggers
@@ -52,32 +61,24 @@ func (c Command) SetTriggers(triggers []rune) Command {
 }
 
 func (c Command) CheckUpdate(b *gotgbot.Bot, ctx *ext.Context) bool {
+	if ctx.EffectiveSender != nil && ctx.EffectiveSender.IsBot() && !c.AllowBot {
+		return false
+	}
+
 	if ctx.Message != nil {
-		if ctx.Message.GetText() == "" {
-			return false
-		}
 		return c.checkMessage(b, ctx.Message)
 	}
 
 	// if no edits and message is edited
 	if c.AllowEdited && ctx.EditedMessage != nil {
-		if ctx.EditedMessage.GetText() == "" {
-			return false
-		}
 		return c.checkMessage(b, ctx.EditedMessage)
 	}
 	// if no channel and message is channel message
 	if c.AllowChannel && ctx.ChannelPost != nil {
-		if ctx.ChannelPost.GetText() == "" {
-			return false
-		}
 		return c.checkMessage(b, ctx.ChannelPost)
 	}
 	// if no channel, no edits, and post is edited
 	if c.AllowChannel && c.AllowEdited && ctx.EditedChannelPost != nil {
-		if ctx.EditedChannelPost.GetText() == "" {
-			return false
-		}
 		return c.checkMessage(b, ctx.EditedChannelPost)
 	}
 
@@ -93,29 +94,84 @@ func (c Command) Name() string {
 }
 
 func (c Command) checkMessage(b *gotgbot.Bot, msg *gotgbot.Message) bool {
-	ents := msg.GetEntities()
-	if len(ents) != 0 && ents[0].Offset == 0 && ents[0].Type != "bot_command" {
-		return false
+	if rich := msg.RichMessage; rich != nil {
+		cmd, _ := c.extractRichCommand(rich)
+		return cmd != "" && cmd == c.Command
 	}
 
 	text := msg.GetText()
-
-	var cmd string
-	for _, t := range c.Triggers {
-		if r, _ := utf8.DecodeRuneInString(text); r != t {
-			continue
-		}
-
-		split := strings.Split(strings.ToLower(strings.Fields(text)[0]), "@")
-		if len(split) > 1 && split[1] != strings.ToLower(b.User.Username) {
-			return false
-		}
-		cmd = split[0][1:]
-		break
-	}
-	if cmd == "" {
+	if text == "" {
 		return false
 	}
 
-	return cmd == c.Command
+	ents := msg.GetEntities()
+	if len(ents) != 0 && ents[0].Offset == 0 && ents[0].Type != gotgbot.MessageEntityTypeBotCommand {
+		return false
+	}
+
+	// Find the end of the first field without scanning the whole string
+	end := strings.IndexAny(text, " \t\n\v\f\r")
+	var firstField string
+	if end == -1 {
+		firstField = text
+	} else {
+		firstField = text[:end]
+	}
+
+	cmdText, target, hasTarget := strings.Cut(strings.ToLower(firstField), "@")
+
+	// If the command targets a specific bot, ensure it's this one
+	if hasTarget && !b.MatchesUsername(target) {
+		return false
+	}
+
+	command := c.extractCommand(cmdText)
+	return command != "" && command == c.Command
+}
+
+func (c Command) extractCommand(command string) string {
+	first, size := utf8.DecodeRuneInString(command)
+	if slices.Contains(c.Triggers, first) {
+		return command[size:]
+	}
+	return ""
+}
+
+func (c Command) extractRichCommand(rm *gotgbot.RichMessage) (command string, ok bool) {
+	if rm == nil || len(rm.Blocks) == 0 {
+		return "", false
+	}
+
+	paragraph, ok := rm.Blocks[0].(gotgbot.RichBlockParagraph)
+	if !ok {
+		return "", false
+	}
+
+	wholeText := strings.TrimLeft(gotgbot.RichBlockContent(paragraph), " \n\t")
+	return c.matchRichNode(paragraph.Text, wholeText)
+}
+
+func (c Command) matchRichNode(rt gotgbot.RichText, wholeText string) (string, bool) {
+	switch v := rt.(type) {
+	case gotgbot.RichTextArray:
+		if len(v) == 0 {
+			return "", false
+		}
+		return c.matchRichNode(v[0], wholeText)
+
+	case gotgbot.RichTextString:
+		cmd := c.extractCommand(string(v))
+		return cmd, cmd != ""
+
+	case gotgbot.RichTextBotCommand:
+		cmdString := gotgbot.RichTextContent(v) // rendered token, e.g. "/start@mybot"
+
+		cmd := c.extractCommand(cmdString)
+		if cmd == "" {
+			return "", false
+		}
+
+		return v.BotCommand, strings.HasPrefix(wholeText, cmdString)
+	}
+	return "", false
 }
