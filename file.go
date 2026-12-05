@@ -2,6 +2,7 @@ package gotgbot
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -35,11 +36,18 @@ var (
 	_ InputFile         = &FileReader{}
 )
 
+// ErrFileAlreadyRead is returned when trying to send a file whose data has already been read, and can't be rewound.
+// This can happen when a request gets retried or redirected, or when the same FileReader gets reused.
+// Use an io.Seeker (eg *os.File, *bytes.Reader, *strings.Reader) as the FileReader's Data to allow it to be resent.
+var ErrFileAlreadyRead = errors.New("file data was already read, and is not an io.Seeker so cannot be rewound")
+
 type FileReader struct {
 	Name string
 	Data io.Reader
 
 	value string
+	// read is set once Data has been (at least partially) read, to avoid resending non-seekable data.
+	read bool
 }
 
 func (f *FileReader) MarshalJSON() ([]byte, error) {
@@ -53,6 +61,8 @@ func (f *FileReader) justFiles() {}
 // if FileReader.Data is an io.Seeker, then we seek the start of the file to ensure that the entire thing is sent.
 // This also ensures that the request can be seamlessly retried.
 // A Seeker interface can be easily obtained by using an *os.File, *bytes.Reader, or *strings.Reader.
+// If FileReader.Data is not an io.Seeker and has already been read, ErrFileAlreadyRead is returned rather than sending
+// an empty or truncated file.
 func (f *FileReader) Attach(key string, w *multipart.Writer) error {
 	if f.Data == nil {
 		// if no data, this must be a string; nothing to "attach".
@@ -64,12 +74,17 @@ func (f *FileReader) Attach(key string, w *multipart.Writer) error {
 		fileName = key
 	}
 
+	seeker, canSeek := f.Data.(io.Seeker)
+	if !canSeek && f.read {
+		return fmt.Errorf("unable to send file for field %s and fileName %s: %w", key, fileName, ErrFileAlreadyRead)
+	}
+
 	part, err := w.CreateFormFile(key, fileName)
 	if err != nil {
 		return fmt.Errorf("failed to create form file for field %s and fileName %s: %w", key, fileName, err)
 	}
 
-	if seeker, ok := f.Data.(io.Seeker); ok {
+	if canSeek {
 		// If this is a seeker, then we reset to the start of the file, to ensure retries work as expected.
 		_, err := seeker.Seek(0, io.SeekStart)
 		if err != nil {
@@ -77,6 +92,7 @@ func (f *FileReader) Attach(key string, w *multipart.Writer) error {
 		}
 	}
 
+	f.read = true
 	_, err = io.Copy(part, f.Data)
 	if err != nil {
 		return fmt.Errorf("failed to copy file contents of field %s to form: %w", key, err)
