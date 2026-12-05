@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -176,19 +177,11 @@ func (bot *BaseBotClient) RequestWithContext(parentCtx context.Context, token st
 	return r.Result, nil
 }
 
-func allFilesSeekable(params map[string]any) bool {
-	for _, v := range params {
-		if f, ok := v.(*FileReader); ok && f.Data != nil {
-			if _, ok := f.Data.(io.Seeker); !ok {
-				return false
-			}
-		}
-	}
-	return true
-}
-
 func (bot *BaseBotClient) buildRequest(ctx context.Context, params map[string]any, token string, method string, opts *RequestOpts) (*http.Request, error) {
-	body, contentType := buildMultipart(ctx, params)
+	// Reuse one boundary for every attempt: the HTTP client copies the headers before following redirects, so
+	// changing the Content-Type for a rebuilt body wouldn't take effect.
+	boundary, contentType := newMultipartBoundary()
+	body := buildMultipartWithBoundary(ctx, params, boundary)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, bot.methodEndpoint(token, method, opts), body)
 	if err != nil {
@@ -197,23 +190,51 @@ func (bot *BaseBotClient) buildRequest(ctx context.Context, params map[string]an
 
 	req.Header.Set("Content-Type", contentType)
 
-	if allFilesSeekable(params) {
-		req.GetBody = func() (io.ReadCloser, error) {
-			retryBody, contentType := buildMultipart(ctx, params)
-			req.Header.Set("Content-Type", contentType)
-			return io.NopCloser(retryBody), nil
-		}
+	// GetBody is used for redirects and some retries (eg HTTP/2 GOAWAY). Non-seekable files can't be rewound, so
+	// FileReader.Attach fails those with ErrFileAlreadyRead.
+	var mu sync.Mutex
+	prev := body
+	req.GetBody = func() (io.ReadCloser, error) {
+		mu.Lock()
+		defer mu.Unlock()
+
+		// Stop the previous body's writer, and wait for it to exit before rebuilding; both bodies read (and seek)
+		// the same files, so they must never be written concurrently.
+		prev.Close()
+		<-prev.done
+
+		prev = buildMultipartWithBoundary(ctx, params, boundary)
+		return prev, nil
 	}
 	return req, nil
 }
 
-// buildMultipart creates a lazy multipart reader/writer which only writes while it gets read.
-// If the ctx gets closed, so does this.
-func buildMultipart(ctx context.Context, params map[string]any) (io.Reader, string) {
+// multipartBody is a lazily written multipart form, which is only written as it gets read.
+type multipartBody struct {
+	*io.PipeReader
+	// done is closed once the writer goroutine has exited, and will no longer read from any files.
+	done chan struct{}
+}
+
+// newMultipartBoundary returns a random multipart boundary, and the matching Content-Type header value.
+func newMultipartBoundary() (string, string) {
+	w := multipart.NewWriter(io.Discard)
+	return w.Boundary(), w.FormDataContentType()
+}
+
+// buildMultipartWithBoundary creates a lazy multipart reader/writer which only writes while it gets read, using the
+// given boundary (see newMultipartBoundary).
+// If the ctx gets closed, so does this. Closing the returned body stops the writer.
+func buildMultipartWithBoundary(ctx context.Context, params map[string]any, boundary string) *multipartBody {
 	pr, pw := io.Pipe()
 	w := multipart.NewWriter(pw)
+	// Boundary comes from newMultipartBoundary, so is always valid.
+	_ = w.SetBoundary(boundary)
+
+	body := &multipartBody{PipeReader: pr, done: make(chan struct{})}
 
 	go func() {
+		defer close(body.done)
 		done := make(chan struct{})
 
 		go func() {
@@ -255,7 +276,7 @@ func buildMultipart(ctx context.Context, params map[string]any) (io.Reader, stri
 		pw.Close()
 	}()
 
-	return pr, w.FormDataContentType()
+	return body
 }
 
 // Sanitize the error to avoid token leak.

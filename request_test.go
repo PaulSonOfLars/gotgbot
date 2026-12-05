@@ -102,7 +102,8 @@ func TestFileNotBufferedIntoMemory(t *testing.T) {
 		},
 	}
 
-	r, _ := buildMultipart(context.Background(), params)
+	boundary, _ := newMultipartBoundary()
+	r := buildMultipartWithBoundary(context.Background(), params, boundary)
 
 	// Before draining: file should not have been read yet (streaming, not buffered).
 	if cr.bytesRead != 0 {
@@ -221,7 +222,8 @@ func TestBuildMultipartContextHandling(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 
-		r, _ := buildMultipart(ctx, params)
+		boundary, _ := newMultipartBoundary()
+		r := buildMultipartWithBoundary(ctx, params, boundary)
 		_, err := io.ReadAll(r)
 		if err != nil {
 			t.Fatalf("expected clean read, got: %v", err)
@@ -231,7 +233,8 @@ func TestBuildMultipartContextHandling(t *testing.T) {
 	t.Run("body read fails after context cancelled", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 
-		r, _ := buildMultipart(ctx, params)
+		boundary, _ := newMultipartBoundary()
+		r := buildMultipartWithBoundary(ctx, params, boundary)
 		cancel()
 		time.Sleep(10 * time.Millisecond)
 
@@ -245,7 +248,8 @@ func TestBuildMultipartContextHandling(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
 		defer cancel()
 
-		r, _ := buildMultipart(ctx, params)
+		boundary, _ := newMultipartBoundary()
+		r := buildMultipartWithBoundary(ctx, params, boundary)
 		time.Sleep(20 * time.Millisecond)
 
 		_, err := io.ReadAll(r)
@@ -257,7 +261,8 @@ func TestBuildMultipartContextHandling(t *testing.T) {
 	t.Run("mid-read fails after context cancelled", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 
-		r, _ := buildMultipart(ctx, params)
+		boundary, _ := newMultipartBoundary()
+		r := buildMultipartWithBoundary(ctx, params, boundary)
 
 		buf := make([]byte, 4)
 		if _, err := r.Read(buf); err != nil {
@@ -315,7 +320,8 @@ func TestRichMessageNestedFilesAttached(t *testing.T) {
 		},
 	}
 
-	r, contentType := buildMultipart(context.Background(), params)
+	boundary, contentType := newMultipartBoundary()
+	r := buildMultipartWithBoundary(context.Background(), params, boundary)
 	body, err := io.ReadAll(r)
 	if err != nil {
 		t.Fatalf("failed to read multipart body: %v", err)
@@ -336,5 +342,137 @@ func TestRichMessageNestedFilesAttached(t *testing.T) {
 		if !bytes.Contains(richMessageJSON, []byte(ref)) {
 			t.Errorf("rich_message JSON does not reference %s: %s", ref, richMessageJSON)
 		}
+	}
+}
+
+// nonSeekableReader is an io.Reader which can't be rewound, such as a network stream or a pipe.
+type nonSeekableReader struct{ io.Reader }
+
+// Regression test: replaying a request containing nested non-seekable files must fail, rather than silently sending
+// empty files.
+func TestGetBodyNestedNonSeekableFilesFail(t *testing.T) {
+	params := map[string]any{
+		"media": InputMedias{InputMediaPhoto{Media: InputFileByReader("photo.jpg", nonSeekableReader{bytes.NewReader([]byte("photo"))})}},
+	}
+
+	req, err := (&BaseBotClient{}).buildRequest(context.Background(), params, "test-token", "sendMediaGroup", nil)
+	if err != nil {
+		t.Fatalf("unexpected error building request: %v", err)
+	}
+
+	contentType := req.Header.Get("Content-Type")
+	originalBody, err := io.ReadAll(req.Body)
+	if err != nil {
+		t.Fatalf("failed to read original body: %v", err)
+	}
+	if got := extractFileFromMultipart(t, contentType, originalBody, "media_0"); string(got) != "photo" {
+		t.Errorf("unexpected original file contents: %q", got)
+	}
+
+	retryBody, err := req.GetBody()
+	if err != nil {
+		t.Fatalf("GetBody returned error: %v", err)
+	}
+	if _, err := io.ReadAll(retryBody); !errors.Is(err, ErrFileAlreadyRead) {
+		t.Errorf("expected retry body to fail with ErrFileAlreadyRead, got %v", err)
+	}
+}
+
+// Regression test: retried requests must re-send nested files in full, and must not modify the request headers.
+func TestGetBodyNestedFilesRetried(t *testing.T) {
+	fileContents := bytes.Repeat([]byte("0123456789"), 100_000) // Large enough that the first body is mid-write.
+	params := map[string]any{
+		"media": InputMedias{InputMediaPhoto{Media: InputFileByReader("photo.jpg", bytes.NewReader(fileContents))}},
+	}
+
+	req, err := (&BaseBotClient{}).buildRequest(context.Background(), params, "test-token", "sendMediaGroup", nil)
+	if err != nil {
+		t.Fatalf("unexpected error building request: %v", err)
+	}
+	if req.GetBody == nil {
+		t.Fatal("GetBody should be set for nested seekable files")
+	}
+	contentType := req.Header.Get("Content-Type")
+
+	// Partially read the first body, as a transport might before the connection fails.
+	if _, err := io.ReadFull(req.Body, make([]byte, 1024)); err != nil {
+		t.Fatalf("failed to partially read original body: %v", err)
+	}
+
+	// Get the retry body while the first one is still being written; this must not race on the shared file reader.
+	retryBody, err := req.GetBody()
+	if err != nil {
+		t.Fatalf("GetBody returned error: %v", err)
+	}
+	retryBodyBytes, err := io.ReadAll(retryBody)
+	if err != nil {
+		t.Fatalf("failed to read retry body: %v", err)
+	}
+
+	if got := req.Header.Get("Content-Type"); got != contentType {
+		t.Errorf("Content-Type header changed by GetBody: got %q, want %q", got, contentType)
+	}
+	if got := extractFileFromMultipart(t, contentType, retryBodyBytes, "media_0"); !bytes.Equal(got, fileContents) {
+		t.Errorf("retried file does not match original: got %d bytes, want %d", len(got), len(fileContents))
+	}
+
+	if _, err := io.ReadAll(req.Body); !errors.Is(err, io.ErrClosedPipe) {
+		t.Errorf("expected original body to be closed, got %v", err)
+	}
+}
+
+// Regression test: redirects (which use GetBody) must not silently upload empty files for nested non-seekable readers.
+func TestRedirectWithNestedFiles(t *testing.T) {
+	fileContents := []byte("photo contents")
+
+	for name, tc := range map[string]struct {
+		reader         io.Reader
+		wantDelivered  bool
+		wantRequestErr bool
+	}{
+		"seekable files are resent on redirect": {
+			reader:        bytes.NewReader(fileContents),
+			wantDelivered: true,
+		},
+		"non-seekable files fail instead of being resent empty": {
+			reader:         nonSeekableReader{bytes.NewReader(fileContents)},
+			wantRequestErr: true,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var received []byte
+			mux := http.NewServeMux()
+			mux.HandleFunc("/redirected", func(w http.ResponseWriter, r *http.Request) {
+				// Note: no t.Fatal calls here, since this runs outside the test goroutine.
+				// Failed bodies are aborted mid-request, so may not contain the file.
+				if f, _, err := r.FormFile("media_0"); err == nil {
+					received, _ = io.ReadAll(f)
+				}
+				_, _ = w.Write([]byte(`{"ok":true,"result":[]}`))
+			})
+			mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+				_, _ = io.Copy(io.Discard, r.Body)
+				http.Redirect(w, r, "/redirected", http.StatusTemporaryRedirect)
+			})
+			server := httptest.NewServer(mux)
+			defer server.Close()
+
+			b := &Bot{Token: "1:token", BotClient: &BaseBotClient{DefaultRequestOpts: &RequestOpts{APIURL: server.URL}}}
+			_, err := b.SendMediaGroup(1, []InputMedia{InputMediaPhoto{Media: InputFileByReader("photo.jpg", tc.reader)}}, nil)
+			if tc.wantRequestErr {
+				if !errors.Is(err, ErrFileAlreadyRead) {
+					t.Fatalf("expected request to fail with ErrFileAlreadyRead, got: %v", err)
+				}
+			} else if err != nil {
+				t.Fatalf("unexpected request error: %v", err)
+			}
+
+			if tc.wantDelivered && !bytes.Equal(received, fileContents) {
+				t.Errorf("redirected request received %q, want %q", received, fileContents)
+			}
+			if !tc.wantDelivered && received != nil {
+				t.Errorf("redirected request should not contain the file, but received %q", received)
+			}
+		})
 	}
 }
