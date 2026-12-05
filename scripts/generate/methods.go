@@ -243,13 +243,17 @@ if opts.Type == "quiz" {
 		return "", fmt.Errorf("method %s contains a 'required for' field %s which may require special handling", methodName, f.Name)
 	}
 
-	// Telegram types can't be compared; we just add them automatically
-	if _, ok := d.Types[fieldType]; ok {
+	defaultVal := getDefaultTypeVal(d, fieldType)
+
+	// Telegram struct types can't be compared; we just add them automatically.
+	// Interfaces (eg InputFile, BotCommandScope) can be nil-checked, so are handled below; otherwise they'd get sent as
+	// "null".
+	if _, ok := d.Types[fieldType]; ok && defaultVal != "nil" {
 		return "\n	v[\"" + f.Name + "\"] = " + goParam, nil
 	}
 
 	// otherwise, we only add the field if it's non-zero; this avoids us sending unnecessary data to tg
-	return fmt.Sprintf("\naddIfValueNotZero(v, \"%s\", %s, %s == %s)", f.Name, goParam, goParam, getDefaultTypeVal(d, fieldType)), nil
+	return fmt.Sprintf("\naddIfValueNotZero(v, \"%s\", %s, %s == %s)", f.Name, goParam, goParam, defaultVal), nil
 }
 
 func getRetVarName(retType string) string {
