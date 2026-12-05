@@ -320,8 +320,8 @@ type AddWebhookOpts struct {
 
 // AddWebhook prepares the webhook server to receive webhook updates for one bot, on a specific path.
 func (u *Updater) AddWebhook(b *gotgbot.Bot, urlPath string, opts *AddWebhookOpts) error {
-	// We expect webhooks to use unique URL paths; otherwise, we wouldnt be able to differentiate them from polling, or
-	// from each other.
+	// An empty urlPath is rejected to avoid accidentally serving on an unintended path.
+	// To receive webhooks on the root path, pass "/" explicitly.
 	if urlPath == "" {
 		return fmt.Errorf("expected a non-empty url path: %w", ErrEmptyPath)
 	}
@@ -344,6 +344,9 @@ func (u *Updater) AddWebhook(b *gotgbot.Bot, urlPath string, opts *AddWebhookOpt
 // SetAllBotWebhooks sets all the webhooks for the bots that have been added to this updater via AddWebhook.
 func (u *Updater) SetAllBotWebhooks(domain string, opts *gotgbot.SetWebhookOpts) error {
 	for _, data := range u.botMapping.getBots() {
+		if !data.isWebhook {
+			continue
+		}
 		_, err := data.bot.SetWebhook(strings.Join([]string{strings.TrimSuffix(domain, "/"), data.urlPath}, "/"), opts)
 		if err != nil {
 			// Extract the botID, so we don't intentionally log the token
