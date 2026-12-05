@@ -48,6 +48,7 @@ var (
 
 // The UpdateDispatcher interface is used to abstract away common Dispatcher implementations.
 // It assumes that all incoming updates come through a JSON channel.
+// Start must return once the updates channel is closed, as Updater.Stop waits for it.
 type UpdateDispatcher interface {
 	Start(b *gotgbot.Bot, updates <-chan json.RawMessage)
 	Stop()
