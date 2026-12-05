@@ -357,6 +357,9 @@ func getChildEntities(ent MessageEntity, ents []MessageEntity) []MessageEntity {
 		if e.Offset < ent.Offset || e == ent {
 			continue
 		}
+		if e.Offset == ent.Offset && e.Length == ent.Length {
+			continue
+		}
 		if e.Offset >= end {
 			break
 		}
