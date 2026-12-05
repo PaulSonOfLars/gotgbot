@@ -11,6 +11,7 @@ import (
 
 var (
 	attachTmpl                = template.Must(template.New("attachMethod").Parse(attachMethod))
+	emptyAttachTmpl           = template.Must(template.New("emptyAttachMethod").Parse(emptyAttachMethod))
 	customMarshalTmpl         = template.Must(template.New("customMarshal").Parse(customMarshal))
 	customUnmarshalTmpl       = template.Must(template.New("customUnmarshal").Parse(customUnmarshal))
 	customStructUnmarshalTmpl = template.Must(template.New("customStructUnmarshal").Parse(customStructUnmarshal))
@@ -32,6 +33,10 @@ import (
 )
 `)
 
+	// Snapshot the type list before generating anything; generation can add internal helper types (eg RichTextArray)
+	// to d.Types as a side effect, and those must not be generated as standalone types.
+	tgTypeNames := orderedTgTypes(d)
+
 	// the reply_markup field is weird; this allows it to support multiple types.
 	replyMarkupInterface, err := generateGenericInterfaceType(d, typeReplyMarkup, getReplyMarkupTypes(d))
 	if err != nil {
@@ -40,7 +45,7 @@ import (
 
 	file.WriteString(replyMarkupInterface)
 
-	for _, tgTypeName := range orderedTgTypes(d) {
+	for _, tgTypeName := range tgTypeNames {
 		tgType := d.Types[tgTypeName]
 
 		typeDef, err := generateTypeDef(d, tgType)
@@ -84,31 +89,28 @@ func generateTypeDef(d APIDescription, tgType TypeDescription) (string, error) {
 		typeDef.WriteString(customUnmarshalDef)
 	}
 
-	interfaces, err := fulfillParentTypeInterfaces(d, tgType)
+	interfaces, forceAttach, err := fulfillParentTypeInterfaces(d, tgType)
 	if err != nil {
 		return "", fmt.Errorf("failed to generate parent type interfaces %s: %w", tgType.Name, err)
 	}
 	typeDef.WriteString(interfaces)
 
-	inputField, err := findInputFile(d, tgType, map[string]bool{})
+	attachFields, err := getAttachFields(d, tgType)
 	if err != nil {
 		return "", fmt.Errorf("failed to check if type requires special handling: %w", err)
 	}
-	if inputField != nil {
-		fType, err := inputField.getPreferredType(d)
-		if err != nil {
-			return "", fmt.Errorf("failed to get type for %s: %w", tgType.Name, err)
-		}
-
-		// TODO: Investigate if thumbnails need special handling too.
+	if len(attachFields) > 0 {
 		err = attachTmpl.Execute(&typeDef, attachMethodData{
-			Type:      tgType.Name,
-			Field:     snakeToTitle(inputField.Name),
-			Thumbnail: containsThumbnail(tgType),
-			IsPointer: isPointer(fType),
+			Type:   tgType.Name,
+			Fields: attachFields,
 		})
 		if err != nil {
 			return "", fmt.Errorf("failed to generate %s attachment methods: %w", tgType.Name, err)
+		}
+	} else if forceAttach {
+		err = emptyAttachTmpl.Execute(&typeDef, attachMethodData{Type: tgType.Name})
+		if err != nil {
+			return "", fmt.Errorf("failed to generate %s empty attachment methods: %w", tgType.Name, err)
 		}
 	}
 
@@ -140,57 +142,133 @@ func enforceTypeAssertion(d APIDescription, name string, subtypes []TypeDescript
 }
 
 func containsInputFile(d APIDescription, tgType TypeDescription) bool {
-	for _, subtype := range tgType.Subtypes {
-		inputF, _ := findInputFile(d, d.Types[subtype], map[string]bool{})
-		if inputF != nil {
-			return true
+	ok, _ := typeContainsInputFile(d, tgType)
+	return ok
+}
+
+// inputFileTypesCache caches the result of inputFileTypes, since it requires walking the entire type graph.
+var inputFileTypesCache map[string]bool
+
+// inputFileTypes returns the set of telegram types which can (transitively) contain an InputFile; whether through a
+// field, an array, or (for interfaces) one of their subtypes.
+// This is computed as a fixpoint over all types, so the result doesn't depend on map iteration order.
+func inputFileTypes(d APIDescription) (map[string]bool, error) {
+	if inputFileTypesCache != nil {
+		return inputFileTypesCache, nil
+	}
+
+	found := map[string]bool{}
+	for changed := true; changed; {
+		changed = false
+		// Iterate over a snapshot, since getPreferredType can add internal types to d.Types.
+		for _, name := range orderedTgTypes(d) {
+			tgType := d.Types[name]
+			if found[name] {
+				continue
+			}
+
+			ok, err := directlyContainsInputFile(d, tgType, found)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				found[name] = true
+				changed = true
+			}
 		}
 	}
 
-	inputF, _ := findInputFile(d, tgType, map[string]bool{})
-	return inputF != nil
+	inputFileTypesCache = found
+	return found, nil
 }
 
-// findInputFile returns a boolean to indicate whether or not tgType contains an InputFile.
-// If true, it also returns the field name of that inputfile.
-func findInputFile(d APIDescription, tgType TypeDescription, checked map[string]bool) (*Field, error) {
-	// If already checked, we don't need to check again. This avoids infinite recursive loops.
-	if checked[tgType.Name] {
-		return nil, nil
+// directlyContainsInputFile returns true if any of tgType's fields or subtypes is an InputFile, or is a type already
+// known to contain one.
+func directlyContainsInputFile(d APIDescription, tgType TypeDescription, known map[string]bool) (bool, error) {
+	for _, f := range tgType.Fields {
+		goType, err := f.getPreferredType(d)
+		if err != nil {
+			return false, fmt.Errorf("failed to get type of field %s of %s: %w", f.Name, tgType.Name, err)
+		}
+		if isInputFileOrKnown(goType, known) {
+			return true, nil
+		}
 	}
-	checked[tgType.Name] = true
 
+	// Interface types have no fields; check whether any of the concrete implementations contain inputfiles.
+	for _, st := range tgType.Subtypes {
+		if isInputFileOrKnown(st, known) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func isInputFileOrKnown(goType string, known map[string]bool) bool {
+	coreType := stripPointersAndArrays(goType)
+	return coreType == tgTypeInputFile || coreType == typeInputFileOrString || coreType == typeInputString || known[coreType]
+}
+
+// goTypeContainsInputFile returns true if a value of the given go type can (transitively) contain an InputFile.
+func goTypeContainsInputFile(d APIDescription, goType string) (bool, error) {
+	known, err := inputFileTypes(d)
+	if err != nil {
+		return false, err
+	}
+	return isInputFileOrKnown(goType, known), nil
+}
+
+// typeContainsInputFile returns true if tgType has a field, or a subtype, which can (transitively) contain an InputFile.
+func typeContainsInputFile(d APIDescription, tgType TypeDescription) (bool, error) {
+	known, err := inputFileTypes(d)
+	if err != nil {
+		return false, err
+	}
+	return directlyContainsInputFile(d, tgType, known)
+}
+
+// getAttachFields returns the data required to generate the Attach method for all the fields of tgType which may
+// contain an InputFile.
+func getAttachFields(d APIDescription, tgType TypeDescription) ([]attachFieldData, error) {
+	var out []attachFieldData
 	for _, f := range tgType.Fields {
 		goType, err := f.getPreferredType(d)
 		if err != nil {
 			return nil, err
 		}
 
-		if goType == tgTypeInputFile || goType == typeInputFileOrString || goType == typeInputString {
-			return &f, nil
+		ok, err := goTypeContainsInputFile(d, goType)
+		if err != nil {
+			return nil, fmt.Errorf("failed to check if field %s of %s contains inputfiles: %w", f.Name, tgType.Name, err)
+		}
+		if !ok {
+			continue
 		}
 
-		if isTgType(d, goType) {
-			subFile, err := findInputFile(d, d.Types[goType], checked)
-			if err != nil {
-				return nil, fmt.Errorf("failed to check if %s contains inputfiles: %w", goType, err)
-			}
-			if subFile != nil {
-				// return current, not subfile -> on purpose
-				return &f, nil
-			}
+		elemType, isArr := strings.CutPrefix(goType, "[]")
+		if strings.HasPrefix(elemType, "[]") {
+			return nil, fmt.Errorf("nested arrays with inputfiles are not supported (field %s of %s)", f.Name, tgType.Name)
 		}
-	}
-	return nil, nil
-}
 
-func containsThumbnail(tgType TypeDescription) bool {
-	for _, f := range tgType.Fields {
-		if f.Name == "thumbnail" {
-			return true
+		// The first file field uses the given mediaName; subsequent ones are suffixed to keep multipart keys unique.
+		suffix := ""
+		if len(out) > 0 {
+			suffix = "-" + f.Name
 		}
+
+		checkType := goType
+		if isArr {
+			checkType = elemType
+		}
+		out = append(out, attachFieldData{
+			Field:    snakeToTitle(f.Name),
+			JSONName: f.Name,
+			Suffix:   suffix,
+			IsArray:  isArr,
+			Nilable:  isPointer(checkType) || (isTgType(d, checkType) && len(d.Types[checkType].Subtypes) > 0),
+		})
 	}
-	return false
+	return out, nil
 }
 
 func generateParentType(d APIDescription, tgType TypeDescription) (string, error) {
@@ -375,12 +453,13 @@ func filterSupertypes(types []string) []string {
 	return result
 }
 
-func fulfillParentTypeInterfaces(d APIDescription, tgType TypeDescription) (string, error) {
+func fulfillParentTypeInterfaces(d APIDescription, tgType TypeDescription) (string, bool, error) {
 	typeInterfaces := strings.Builder{}
 
 	// Collect supertypes to reduce the amount of implemented interfaces (causes duplicate shared fields)
 	supertypes := filterSupertypes(tgType.SubtypeOf)
 
+	forceAttachment := false
 	for _, parentTypeName := range tgType.SubtypeOf {
 		// Implement our interface method for this parent type.
 		typeInterfaces.WriteString(generateGenericInterfaceMethod(tgType.Name, parentTypeName))
@@ -393,12 +472,25 @@ func fulfillParentTypeInterfaces(d APIDescription, tgType TypeDescription) (stri
 		// If it is - get the type, generate the common fields from it, and create helpers.
 		parentType, err := getTypeByName(d, parentTypeName)
 		if err != nil {
-			return "", fmt.Errorf("failed to get parent type %s of %s: %w", parentTypeName, tgType.Name, err)
+			return "", false, fmt.Errorf("failed to get parent type %s of %s: %w", parentTypeName, tgType.Name, err)
 		}
 
-		commonFields, err := commonFieldGenerator(d, tgType, parentType)
+		siblingTypes, err := getTypesByName(d, parentType.Name, parentType.Subtypes)
 		if err != nil {
-			return "", err
+			return "", false, fmt.Errorf("failed to get subtypes of interface %s : %w", tgType.Name, err)
+		}
+
+		hasInput, err := interfaceHasInputfiles(d, parentType.Name, siblingTypes)
+		if err != nil {
+			return "", false, fmt.Errorf("failed to check if interface %s has input files: %w", tgType.Name, err)
+		}
+		if hasInput {
+			forceAttachment = true
+		}
+
+		commonFields, err := commonFieldGenerator(d, tgType, parentType, siblingTypes)
+		if err != nil {
+			return "", false, err
 		}
 
 		typeInterfaces.WriteString(commonFields)
@@ -411,7 +503,7 @@ func fulfillParentTypeInterfaces(d APIDescription, tgType TypeDescription) (stri
 		}
 	}
 
-	return typeInterfaces.String(), nil
+	return typeInterfaces.String(), forceAttachment, nil
 }
 
 func generateGenericInterfaceMethod(typeName string, parentType string) string {
@@ -459,7 +551,12 @@ type %s struct{
 	Data json.RawMessage
 }`, unknownType.Name, snakeToTitle(constantField.Name)))
 
-	unknownTypeDef, err := commonFieldGenerator(d, unknownType, tgType)
+	siblingTypes, err := getTypesByName(d, tgType.Name, tgType.Subtypes)
+	if err != nil {
+		return "", fmt.Errorf("failed to get subtypes of interface %s : %w", tgType.Name, err)
+	}
+
+	unknownTypeDef, err := commonFieldGenerator(d, unknownType, tgType, siblingTypes)
 	if err != nil {
 		return "", fmt.Errorf("failed to generate unknown type for %s: %w", tgType.Name, err)
 	}
@@ -488,13 +585,8 @@ func getUnknownType(interfaceName string) TypeDescription {
 	}
 }
 
-func commonFieldGenerator(d APIDescription, tgType TypeDescription, parentType TypeDescription) (string, error) {
-	subTypes, err := getTypesByName(d, parentType.Name, parentType.Subtypes)
-	if err != nil {
-		return "", fmt.Errorf("failed to get subtypes of parent type %s of %s: %w", parentType.Name, tgType.Name, err)
-	}
-
-	commonFields := getCommonFields(subTypes)
+func commonFieldGenerator(d APIDescription, tgType TypeDescription, parentType TypeDescription, siblingTypes []TypeDescription) (string, error) {
+	commonFields := getCommonFields(siblingTypes)
 	if len(commonFields) == 0 {
 		return "", nil
 	}
@@ -522,7 +614,7 @@ func commonFieldGenerator(d APIDescription, tgType TypeDescription, parentType T
 
 		// We only generate the merge func if there is a common field, and if the types match across all children.
 		// If they didn't match, then compilation would fail.
-		if needsMergeFunc(d, constantField, parentType.Name, commonFields, subTypes) {
+		if needsMergeFunc(d, constantField, parentType.Name, commonFields, siblingTypes) {
 			mergeFunc, err := generateMergeFunc(d, tgType, shortName, parentType.Name, constantField)
 			if err != nil {
 				return "", err
@@ -636,12 +728,10 @@ func generateGenericInterfaceType(d APIDescription, name string, subtypes []Type
 		return "", fmt.Errorf("failed to get constant fields: %w", err)
 	}
 
-	field, err := findInputFile(d, subtypes[0], map[string]bool{})
+	hasInputFile, err := interfaceHasInputfiles(d, name, subtypes)
 	if err != nil {
-		return "", fmt.Errorf("failed to check if %s types all contain inputfiles: %w", name, err)
+		return "", fmt.Errorf("failed to check for interface input files: %w", err)
 	}
-	// If the inputfile is a common field, then the interface contains fields.
-	hasInputFile := field != nil && slices.Contains(getFieldNames(commonFields), field.Name)
 
 	bd := strings.Builder{}
 	bd.WriteString(fmt.Sprintf("\ntype %s interface{", name))
@@ -718,6 +808,21 @@ func (v Merged%s) Merge%s() Merged%s {
 	}
 
 	return bd.String(), nil
+}
+
+func interfaceHasInputfiles(d APIDescription, name string, subtypes []TypeDescription) (bool, error) {
+	for _, st := range subtypes {
+		ok, err := typeContainsInputFile(d, st)
+		if err != nil {
+			return false, fmt.Errorf("failed to check if %s (subtype of %s) contains inputfiles: %w", st.Name, name, err)
+		}
+
+		// If any of the subtypes have inputfiles, we need an Attach
+		if ok {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func generateMergedStruct(d APIDescription, name string, subtypes []TypeDescription) (string, error) {
@@ -957,34 +1062,57 @@ func (v {{.Type}}) MarshalJSON() ([]byte, error) {
 `
 
 type attachMethodData struct {
-	Type      string
-	Field     string
-	Thumbnail bool
-	IsPointer bool
+	Type   string
+	Fields []attachFieldData
 }
 
+type attachFieldData struct {
+	// Field is the go struct field name.
+	Field string
+	// JSONName is the telegram field name.
+	JSONName string
+	// Suffix is appended to the mediaName to keep the multipart keys unique when a type has multiple attachable fields.
+	Suffix string
+	// IsArray is true if the field is a list of attachable items.
+	IsArray bool
+	// Nilable is true if the field (or array item) may be nil, and needs checking before attaching.
+	Nilable bool
+}
+
+const emptyAttachMethod = `
+// Attach is an empty method to ensure {{.Type}} satisfies any parent interfaces for inputfile containing items.
+func (v {{.Type}}) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+`
 const attachMethod = `
 func (v {{.Type}}) Attach(mediaName string, w *multipart.Writer) error {
-	{{- if .IsPointer }}
+	{{- range .Fields }}
+	{{- if .IsArray }}
+	for idx, item := range v.{{.Field}} {
+		{{- if .Nilable }}
+		if item == nil {
+			continue
+		}
+		{{- end }}
+		err := item.Attach(mediaName+"{{.Suffix}}_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach '{{.JSONName}}' input file %d for %s: %w", idx, mediaName, err)
+		}
+	}
+	{{- else if .Nilable }}
 	if v.{{.Field}} != nil {
-	{{- end }}
-		err := v.{{.Field}}.Attach(mediaName, w)
+		err := v.{{.Field}}.Attach(mediaName{{if .Suffix}}+"{{.Suffix}}"{{end}}, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
-		}
-	{{- if .IsPointer }}
-	}
-	{{- end }}
-
-	{{ if .Thumbnail }}
-	if v.Thumbnail != nil {
-		err := v.Thumbnail.Attach(mediaName+"-thumbnail", w)
-		if err != nil {
-			return fmt.Errorf("failed to attach 'thumbnail' input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach '{{.JSONName}}' input file for %s: %w", mediaName, err)
 		}
 	}
+	{{- else }}
+	if err := v.{{.Field}}.Attach(mediaName{{if .Suffix}}+"{{.Suffix}}"{{end}}, w); err != nil {
+		return fmt.Errorf("failed to attach '{{.JSONName}}' input file for %s: %w", mediaName, err)
+	}
 	{{- end }}
-
+	{{ end }}
 	return nil
 }
 `

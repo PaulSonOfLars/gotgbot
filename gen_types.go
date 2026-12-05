@@ -1096,6 +1096,48 @@ type BotDescription struct {
 	Description string `json:"description"`
 }
 
+// BotFullInfo (https://core.telegram.org/bots/api#botfullinfo)
+//
+// This object contains full information about the bot itself.
+type BotFullInfo struct {
+	// Unique identifier for this bot. This number may have more than 32 significant bits and some programming languages may have difficulty/silent defects in interpreting it. But it has at most 52 significant bits, so a 64-bit integer or double-precision float type are safe for storing this identifier.
+	Id int64 `json:"id"`
+	// Always True
+	IsBot bool `json:"is_bot"`
+	// Bot's first name
+	FirstName string `json:"first_name"`
+	// Optional. Bot's username
+	Username string `json:"username,omitempty"`
+	// Optional. If non-empty, the list of all active usernames of the bot
+	ActiveUsernames []string `json:"active_usernames,omitempty"`
+	// True, if the bot can be added to groups
+	CanJoinGroups bool `json:"can_join_groups"`
+	// True, if privacy mode is disabled for the bot
+	CanReadAllGroupMessages bool `json:"can_read_all_group_messages"`
+	// True, if the bot supports guest queries from chats it is not a member of
+	SupportsGuestQueries bool `json:"supports_guest_queries"`
+	// True, if the bot supports inline queries
+	SupportsInlineQueries bool `json:"supports_inline_queries"`
+	// Optional. Placeholder for inline queries, which is shown in the input field after the bot's username; omitted if the default placeholder is used
+	InlineQueryPlaceholder string `json:"inline_query_placeholder,omitempty"`
+	// True, if the bot requests the location of the user with every inline query
+	NeedsInlineQueryLocation bool `json:"needs_inline_query_location"`
+	// True, if the bot can be connected to a user account to manage it
+	CanConnectToBusiness bool `json:"can_connect_to_business"`
+	// True, if the bot has a main Web App
+	HasMainWebApp bool `json:"has_main_web_app"`
+	// True, if the bot has forum topic mode enabled in private chats
+	HasTopicsEnabled bool `json:"has_topics_enabled"`
+	// True, if the bot allows users to create and delete topics in private chats
+	AllowsUsersToCreateTopics bool `json:"allows_users_to_create_topics"`
+	// True, if topics in private chats with the bot are shown in a sidebar
+	HasTopicSidebar bool `json:"has_topic_sidebar"`
+	// True, if other bots can be created to be controlled by the bot
+	CanManageBots bool `json:"can_manage_bots"`
+	// True, if the bot supports join request queries and can be assigned to process them
+	SupportsJoinRequestQueries bool `json:"supports_join_request_queries"`
+}
+
 // BotName (https://core.telegram.org/bots/api#botname)
 //
 // This object represents the bot's name.
@@ -1237,7 +1279,7 @@ type CallbackGame struct{}
 
 // CallbackQuery (https://core.telegram.org/bots/api#callbackquery)
 //
-// This object represents an incoming callback query from a callback button in an inline keyboard. If the button that originated the query was attached to a message sent by the bot, the field message will be present. If the button was attached to a message sent via the bot (in inline mode), the field inline_message_id will be present. Exactly one of the fields data or game_short_name will be present.
+// This object represents an incoming callback query from a callback button in an inline keyboard or in a rich message. If the button that originated the query belongs to a message sent by the bot, the field message will be present, unless the field inline_message_id is used instead as specified by the parameter callback_query_mode of the method setMySettings. If the button belongs to a message sent via the bot (in inline mode), the field inline_message_id will be present. Exactly one of the fields data or game_short_name will be present.
 type CallbackQuery struct {
 	// Unique identifier for this query
 	Id string `json:"id"`
@@ -1245,7 +1287,7 @@ type CallbackQuery struct {
 	From User `json:"from"`
 	// Optional. Message sent by the bot with the callback button that originated the query
 	Message MaybeInaccessibleMessage `json:"message,omitempty"`
-	// Optional. Identifier of the message sent via the bot in inline mode, that originated the query
+	// Optional. Identifier of the message sent via the bot in inline mode, that originated the query. Can also be present for messages sent by the bot, depending on the parameter callback_query_mode of the method setMySettings.
 	InlineMessageId string `json:"inline_message_id,omitempty"`
 	// Global identifier, uniquely corresponding to the chat to which the message with the callback button was sent. Useful for high scores in games.
 	ChatInstance string `json:"chat_instance"`
@@ -3114,13 +3156,13 @@ type ChecklistTasksDone struct {
 // ChosenInlineResult (https://core.telegram.org/bots/api#choseninlineresult)
 //
 // Represents a result of an inline query that was chosen by the user and sent to their chat partner.
-// Note: It is necessary to enable inline feedback via @BotFather in order to receive these objects in updates.
+// Note: It is necessary to enable inline feedback via @BotFather or using the parameter inline_feedback_share_denominator of the method setMySettings in order to receive these objects in updates.
 type ChosenInlineResult struct {
 	// The unique identifier for the result that was chosen
 	ResultId string `json:"result_id"`
 	// The user that chose the result
 	From User `json:"from"`
-	// Optional. Sender location, only for bots that require user location
+	// Optional. Sender location, only for bots that enabled user location requests via @BotFather or using the parameter needs_inline_query_location of the method setMySettings
 	Location *Location `json:"location,omitempty"`
 	// Optional. Identifier of the sent inline message. Available only if there is an inline keyboard attached to the message. Will be also received in callback queries and can be used to edit the message.
 	InlineMessageId string `json:"inline_message_id,omitempty"`
@@ -3978,7 +4020,7 @@ type InlineQuery struct {
 	Offset string `json:"offset"`
 	// Optional. Type of the chat from which the inline query was sent. Can be either "sender" for a private chat with the inline query sender, "private", "group", "supergroup", or "channel". The chat type should be always known for requests sent from official clients and most third-party clients, unless the request was sent from a secret chat.
 	ChatType string `json:"chat_type,omitempty"`
-	// Optional. Sender location, only for bots that request user location
+	// Optional. Sender location, only for bots that enabled user location requests via @BotFather or using the parameter needs_inline_query_location of the method setMySettings
 	Location *Location `json:"location,omitempty"`
 }
 
@@ -4010,6 +4052,8 @@ type InlineQuery struct {
 type InlineQueryResult interface {
 	GetType() string
 	GetId() string
+	// Attach allows for uploading attachments with files.
+	Attach
 	// MergeInlineQueryResult returns a MergedInlineQueryResult struct to simplify working with complex telegram types in a non-generic world.
 	MergeInlineQueryResult() MergedInlineQueryResult
 	// inlineQueryResult exists to avoid external types implementing this interface.
@@ -4184,6 +4228,19 @@ func (v MergedInlineQueryResult) MergeInlineQueryResult() MergedInlineQueryResul
 	return v
 }
 
+type InlineQueryResults []InlineQueryResult
+
+func (ts InlineQueryResults) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultArticle (https://core.telegram.org/bots/api#inlinequeryresultarticle)
 //
 // Represents a link to an article or web page.
@@ -4248,6 +4305,17 @@ func (v InlineQueryResultArticle) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultArticle) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultAudio (https://core.telegram.org/bots/api#inlinequeryresultaudio)
@@ -4319,6 +4387,17 @@ func (v InlineQueryResultAudio) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultAudio) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultCachedAudio (https://core.telegram.org/bots/api#inlinequeryresultcachedaudio)
 //
 // Represents a link to an MP3 audio file stored on the Telegram servers. By default, this audio file will be sent by the user. Alternatively, you can use input_message_content to send a message with the specified content instead of the audio.
@@ -4377,6 +4456,17 @@ func (v InlineQueryResultCachedAudio) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultCachedAudio) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultCachedDocument (https://core.telegram.org/bots/api#inlinequeryresultcacheddocument)
@@ -4445,6 +4535,17 @@ func (v InlineQueryResultCachedDocument) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultCachedDocument) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultCachedGif (https://core.telegram.org/bots/api#inlinequeryresultcachedgif)
 //
 // Represents a link to an animated GIF file stored on the Telegram servers. By default, this animated GIF file will be sent by the user with an optional caption. Alternatively, you can use input_message_content to send a message with specified content instead of the animation.
@@ -4511,6 +4612,17 @@ func (v InlineQueryResultCachedGif) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultCachedGif) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultCachedMpeg4Gif (https://core.telegram.org/bots/api#inlinequeryresultcachedmpeg4gif)
 //
 // Represents a link to a video animation (H.264/MPEG-4 AVC video without sound) stored on the Telegram servers. By default, this animated MPEG-4 file will be sent by the user with an optional caption. Alternatively, you can use input_message_content to send a message with the specified content instead of the animation.
@@ -4575,6 +4687,17 @@ func (v InlineQueryResultCachedMpeg4Gif) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultCachedMpeg4Gif) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultCachedPhoto (https://core.telegram.org/bots/api#inlinequeryresultcachedphoto)
@@ -4646,6 +4769,17 @@ func (v InlineQueryResultCachedPhoto) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultCachedPhoto) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultCachedSticker (https://core.telegram.org/bots/api#inlinequeryresultcachedsticker)
 //
 // Represents a link to a sticker stored on the Telegram servers. By default, this sticker will be sent by the user. Alternatively, you can use input_message_content to send a message with the specified content instead of the sticker.
@@ -4695,6 +4829,17 @@ func (v InlineQueryResultCachedSticker) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultCachedSticker) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultCachedVideo (https://core.telegram.org/bots/api#inlinequeryresultcachedvideo)
@@ -4766,6 +4911,17 @@ func (v InlineQueryResultCachedVideo) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultCachedVideo) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultCachedVoice (https://core.telegram.org/bots/api#inlinequeryresultcachedvoice)
 //
 // Represents a link to a voice message stored on the Telegram servers. By default, this voice message will be sent by the user. Alternatively, you can use input_message_content to send a message with the specified content instead of the voice message.
@@ -4827,6 +4983,17 @@ func (v InlineQueryResultCachedVoice) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultCachedVoice) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultContact (https://core.telegram.org/bots/api#inlinequeryresultcontact)
@@ -4896,6 +5063,17 @@ func (v InlineQueryResultContact) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultContact) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultDocument (https://core.telegram.org/bots/api#inlinequeryresultdocument)
@@ -4976,6 +5154,17 @@ func (v InlineQueryResultDocument) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultDocument) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultGame (https://core.telegram.org/bots/api#inlinequeryresultgame)
 //
 // Represents a Game.
@@ -5022,6 +5211,11 @@ func (v InlineQueryResultGame) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InlineQueryResultGame satisfies any parent interfaces for inputfile containing items.
+func (v InlineQueryResultGame) Attach(_ string, _ *multipart.Writer) error {
+	return nil
 }
 
 // InlineQueryResultGif (https://core.telegram.org/bots/api#inlinequeryresultgif)
@@ -5105,6 +5299,17 @@ func (v InlineQueryResultGif) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultGif) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultLocation (https://core.telegram.org/bots/api#inlinequeryresultlocation)
 //
 // Represents a location on a map. By default, the location will be sent by the user. Alternatively, you can use input_message_content to send a message with the specified content instead of the location.
@@ -5181,6 +5386,17 @@ func (v InlineQueryResultLocation) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultLocation) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultMpeg4Gif (https://core.telegram.org/bots/api#inlinequeryresultmpeg4gif)
@@ -5264,6 +5480,17 @@ func (v InlineQueryResultMpeg4Gif) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultMpeg4Gif) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultPhoto (https://core.telegram.org/bots/api#inlinequeryresultphoto)
 //
 // Represents a link to a photo. By default, this photo will be sent by the user with optional caption. Alternatively, you can use input_message_content to send a message with the specified content instead of the photo.
@@ -5340,6 +5567,17 @@ func (v InlineQueryResultPhoto) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultPhoto) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultVenue (https://core.telegram.org/bots/api#inlinequeryresultvenue)
@@ -5421,6 +5659,17 @@ func (v InlineQueryResultVenue) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultVenue) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultVideo (https://core.telegram.org/bots/api#inlinequeryresultvideo)
@@ -5507,6 +5756,17 @@ func (v InlineQueryResultVideo) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultVideo) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultVoice (https://core.telegram.org/bots/api#inlinequeryresultvoice)
 //
 // Represents a link to a voice recording in an .OGG container encoded with OPUS. By default, this voice recording will be sent by the user. Alternatively, you can use input_message_content to send a message with the specified content instead of the the voice message.
@@ -5573,6 +5833,17 @@ func (v InlineQueryResultVoice) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultVoice) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultsButton (https://core.telegram.org/bots/api#inlinequeryresultsbutton)
 //
 // This object represents a button to be shown above inline query results. You must use exactly one of the optional fields.
@@ -5634,6 +5905,11 @@ type InputContactMessageContent struct {
 // InputContactMessageContent.inputMessageContent is a dummy method to avoid interface implementation.
 func (v InputContactMessageContent) inputMessageContent() {}
 
+// Attach is an empty method to ensure InputContactMessageContent satisfies any parent interfaces for inputfile containing items.
+func (v InputContactMessageContent) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputFile (https://core.telegram.org/bots/api#inputfile)
 //
 // This object represents the contents of a file to be uploaded. Must be posted using multipart/form-data in the usual way that files are uploaded via the browser.
@@ -5686,6 +5962,11 @@ type InputInvoiceMessageContent struct {
 // InputInvoiceMessageContent.inputMessageContent is a dummy method to avoid interface implementation.
 func (v InputInvoiceMessageContent) inputMessageContent() {}
 
+// Attach is an empty method to ensure InputInvoiceMessageContent satisfies any parent interfaces for inputfile containing items.
+func (v InputInvoiceMessageContent) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputLocationMessageContent (https://core.telegram.org/bots/api#inputlocationmessagecontent)
 //
 // Represents the content of a location message to be sent as the result of an inline query.
@@ -5706,6 +5987,11 @@ type InputLocationMessageContent struct {
 
 // InputLocationMessageContent.inputMessageContent is a dummy method to avoid interface implementation.
 func (v InputLocationMessageContent) inputMessageContent() {}
+
+// Attach is an empty method to ensure InputLocationMessageContent satisfies any parent interfaces for inputfile containing items.
+func (v InputLocationMessageContent) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
 
 // InputMedia (https://core.telegram.org/bots/api#inputmedia)
 //
@@ -5810,7 +6096,7 @@ func (v InputMediaAnimation) Attach(mediaName string, w *multipart.Writer) error
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -5879,7 +6165,7 @@ func (v InputMediaAudio) Attach(mediaName string, w *multipart.Writer) error {
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -5944,7 +6230,7 @@ func (v InputMediaDocument) Attach(mediaName string, w *multipart.Writer) error 
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -5985,6 +6271,11 @@ func (v InputMediaLink) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputMediaLink satisfies any parent interfaces for inputfile containing items.
+func (v InputMediaLink) Attach(_ string, _ *multipart.Writer) error {
+	return nil
 }
 
 // InputMediaLivePhoto (https://core.telegram.org/bots/api#inputmedialivephoto)
@@ -6043,7 +6334,7 @@ func (v InputMediaLivePhoto) Attach(mediaName string, w *multipart.Writer) error
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -6085,6 +6376,11 @@ func (v InputMediaLocation) MarshalJSON() ([]byte, error) {
 
 // InputMediaLocation.inputPollOptionMedia is a dummy method to avoid interface implementation.
 func (v InputMediaLocation) inputPollOptionMedia() {}
+
+// Attach is an empty method to ensure InputMediaLocation satisfies any parent interfaces for inputfile containing items.
+func (v InputMediaLocation) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
 
 // InputMediaPhoto (https://core.telegram.org/bots/api#inputmediaphoto)
 //
@@ -6140,7 +6436,7 @@ func (v InputMediaPhoto) Attach(mediaName string, w *multipart.Writer) error {
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -6182,7 +6478,7 @@ func (v InputMediaSticker) Attach(mediaName string, w *multipart.Writer) error {
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -6234,6 +6530,11 @@ func (v InputMediaVenue) MarshalJSON() ([]byte, error) {
 
 // InputMediaVenue.inputPollOptionMedia is a dummy method to avoid interface implementation.
 func (v InputMediaVenue) inputPollOptionMedia() {}
+
+// Attach is an empty method to ensure InputMediaVenue satisfies any parent interfaces for inputfile containing items.
+func (v InputMediaVenue) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
 
 // InputMediaVideo (https://core.telegram.org/bots/api#inputmediavideo)
 //
@@ -6303,7 +6604,7 @@ func (v InputMediaVideo) Attach(mediaName string, w *multipart.Writer) error {
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -6339,7 +6640,7 @@ func (v InputMediaVoiceNote) Attach(mediaName string, w *multipart.Writer) error
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -6358,6 +6659,8 @@ func (v InputMediaVoiceNote) Attach(mediaName string, w *multipart.Writer) error
 //   - InputWidgetMessageContent
 //   - InputSharedWidgetMessageContent
 type InputMessageContent interface {
+	// Attach allows for uploading attachments with files.
+	Attach
 	// inputMessageContent exists to avoid external types implementing this interface.
 	inputMessageContent()
 }
@@ -6449,7 +6752,7 @@ func (v InputPaidMediaLivePhoto) Attach(mediaName string, w *multipart.Writer) e
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -6494,7 +6797,7 @@ func (v InputPaidMediaPhoto) Attach(mediaName string, w *multipart.Writer) error
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -6553,7 +6856,7 @@ func (v InputPaidMediaVideo) Attach(mediaName string, w *multipart.Writer) error
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -6580,6 +6883,8 @@ func (v InputPaidMediaVideo) Attach(mediaName string, w *multipart.Writer) error
 //   - InputMediaVideo
 type InputPollMedia interface {
 	GetType() string
+	// Attach allows for uploading attachments with files.
+	Attach
 	// inputPollMedia exists to avoid external types implementing this interface.
 	inputPollMedia()
 }
@@ -6610,6 +6915,30 @@ type InputPollOption struct {
 	Media InputPollOptionMedia `json:"media,omitempty"`
 }
 
+func (v InputPollOption) Attach(mediaName string, w *multipart.Writer) error {
+	if v.Media != nil {
+		err := v.Media.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
+type InputPollOptions []InputPollOption
+
+func (ts InputPollOptions) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
+}
+
 // InputPollOptionMedia (https://core.telegram.org/bots/api#inputpolloptionmedia)
 //
 // This object represents the content of a poll option to be sent. It should be one of
@@ -6623,6 +6952,8 @@ type InputPollOption struct {
 //   - InputMediaVideo
 type InputPollOptionMedia interface {
 	GetType() string
+	// Attach allows for uploading attachments with files.
+	Attach
 	// inputPollOptionMedia exists to avoid external types implementing this interface.
 	inputPollOptionMedia()
 }
@@ -6789,6 +7120,8 @@ func (v InputProfilePhotoStatic) MarshalJSON() ([]byte, error) {
 //   - InputRichBlockThinking
 type InputRichBlock interface {
 	GetType() string
+	// Attach allows for uploading attachments with files.
+	Attach
 	// inputRichBlock exists to avoid external types implementing this interface.
 	inputRichBlock()
 }
@@ -6850,6 +7183,11 @@ func (v InputRichBlockAnchor) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+// Attach is an empty method to ensure InputRichBlockAnchor satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockAnchor) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputRichBlockAnimation (https://core.telegram.org/bots/api#inputrichblockanimation)
 //
 // A block with an animation, corresponding to the HTML tag <video>.
@@ -6882,9 +7220,8 @@ func (v InputRichBlockAnimation) MarshalJSON() ([]byte, error) {
 }
 
 func (v InputRichBlockAnimation) Attach(mediaName string, w *multipart.Writer) error {
-	err := v.Animation.Attach(mediaName, w)
-	if err != nil {
-		return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+	if err := v.Animation.Attach(mediaName, w); err != nil {
+		return fmt.Errorf("failed to attach 'animation' input file for %s: %w", mediaName, err)
 	}
 
 	return nil
@@ -6922,9 +7259,8 @@ func (v InputRichBlockAudio) MarshalJSON() ([]byte, error) {
 }
 
 func (v InputRichBlockAudio) Attach(mediaName string, w *multipart.Writer) error {
-	err := v.Audio.Attach(mediaName, w)
-	if err != nil {
-		return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+	if err := v.Audio.Attach(mediaName, w); err != nil {
+		return fmt.Errorf("failed to attach 'audio' input file for %s: %w", mediaName, err)
 	}
 
 	return nil
@@ -6961,6 +7297,20 @@ func (v InputRichBlockBlockQuotation) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InputRichBlockBlockQuotation) Attach(mediaName string, w *multipart.Writer) error {
+	for idx, item := range v.Blocks {
+		if item == nil {
+			continue
+		}
+		err := item.Attach(mediaName+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'blocks' input file %d for %s: %w", idx, mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InputRichBlockButtons (https://core.telegram.org/bots/api#inputrichblockbuttons)
 //
 // A block containing a list of buttons that are shown in one row, corresponding to the custom HTML tag <tg-button-row>.
@@ -6992,6 +7342,11 @@ func (v InputRichBlockButtons) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+// Attach is an empty method to ensure InputRichBlockButtons satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockButtons) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputRichBlockCollage (https://core.telegram.org/bots/api#inputrichblockcollage)
 //
 // A collage, corresponding to the custom HTML tag <tg-collage>.
@@ -7021,6 +7376,20 @@ func (v InputRichBlockCollage) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InputRichBlockCollage) Attach(mediaName string, w *multipart.Writer) error {
+	for idx, item := range v.Blocks {
+		if item == nil {
+			continue
+		}
+		err := item.Attach(mediaName+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'blocks' input file %d for %s: %w", idx, mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InputRichBlockDetails (https://core.telegram.org/bots/api#inputrichblockdetails)
@@ -7056,6 +7425,20 @@ func (v InputRichBlockDetails) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InputRichBlockDetails) Attach(mediaName string, w *multipart.Writer) error {
+	for idx, item := range v.Blocks {
+		if item == nil {
+			continue
+		}
+		err := item.Attach(mediaName+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'blocks' input file %d for %s: %w", idx, mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InputRichBlockDivider (https://core.telegram.org/bots/api#inputrichblockdivider)
 //
 // A divider, corresponding to the HTML tag <hr/>.
@@ -7080,6 +7463,11 @@ func (v InputRichBlockDivider) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputRichBlockDivider satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockDivider) Attach(_ string, _ *multipart.Writer) error {
+	return nil
 }
 
 // InputRichBlockDocument (https://core.telegram.org/bots/api#inputrichblockdocument)
@@ -7114,9 +7502,8 @@ func (v InputRichBlockDocument) MarshalJSON() ([]byte, error) {
 }
 
 func (v InputRichBlockDocument) Attach(mediaName string, w *multipart.Writer) error {
-	err := v.Document.Attach(mediaName, w)
-	if err != nil {
-		return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+	if err := v.Document.Attach(mediaName, w); err != nil {
+		return fmt.Errorf("failed to attach 'document' input file for %s: %w", mediaName, err)
 	}
 
 	return nil
@@ -7127,7 +7514,7 @@ func (v InputRichBlockDocument) Attach(mediaName string, w *multipart.Writer) er
 // A block quotation, corresponding to the HTML tag <blockquote> with custom attribute "expandable".
 type InputRichBlockExpandableBlockQuotation struct {
 	// Content of the block
-	Text RichText `json:"text"`
+	Blocks []InputRichBlock `json:"blocks,omitempty"`
 	// Optional. Credit of the block
 	Credit RichText `json:"credit,omitempty"`
 }
@@ -7151,6 +7538,20 @@ func (v InputRichBlockExpandableBlockQuotation) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InputRichBlockExpandableBlockQuotation) Attach(mediaName string, w *multipart.Writer) error {
+	for idx, item := range v.Blocks {
+		if item == nil {
+			continue
+		}
+		err := item.Attach(mediaName+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'blocks' input file %d for %s: %w", idx, mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InputRichBlockFooter (https://core.telegram.org/bots/api#inputrichblockfooter)
@@ -7182,6 +7583,11 @@ func (v InputRichBlockFooter) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+// Attach is an empty method to ensure InputRichBlockFooter satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockFooter) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputRichBlockList (https://core.telegram.org/bots/api#inputrichblocklist)
 //
 // A list of blocks, corresponding to the HTML tag <ul> or <ol> with multiple nested tags <li>.
@@ -7211,6 +7617,17 @@ func (v InputRichBlockList) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InputRichBlockList) Attach(mediaName string, w *multipart.Writer) error {
+	for idx, item := range v.Items {
+		err := item.Attach(mediaName+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'items' input file %d for %s: %w", idx, mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InputRichBlockListItem (https://core.telegram.org/bots/api#inputrichblocklistitem)
 //
 // An item of a list to be sent.
@@ -7225,6 +7642,20 @@ type InputRichBlockListItem struct {
 	Value int64 `json:"value,omitempty"`
 	// Optional. For ordered lists, the type of the item label; must be one of "a" for lowercase letters, "A" for uppercase letters, "i" for lowercase Roman numerals, "I" for uppercase Roman numerals, or "1" for decimal numbers
 	Type string `json:"type,omitempty"`
+}
+
+func (v InputRichBlockListItem) Attach(mediaName string, w *multipart.Writer) error {
+	for idx, item := range v.Blocks {
+		if item == nil {
+			continue
+		}
+		err := item.Attach(mediaName+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'blocks' input file %d for %s: %w", idx, mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InputRichBlockMap (https://core.telegram.org/bots/api#inputrichblockmap)
@@ -7264,6 +7695,11 @@ func (v InputRichBlockMap) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+// Attach is an empty method to ensure InputRichBlockMap satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockMap) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputRichBlockMathematicalExpression (https://core.telegram.org/bots/api#inputrichblockmathematicalexpression)
 //
 // A block with a mathematical expression in LaTeX format, corresponding to the custom HTML tag <tg-math-block>.
@@ -7293,6 +7729,11 @@ func (v InputRichBlockMathematicalExpression) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+// Attach is an empty method to ensure InputRichBlockMathematicalExpression satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockMathematicalExpression) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputRichBlockParagraph (https://core.telegram.org/bots/api#inputrichblockparagraph)
 //
 // A text paragraph, corresponding to the HTML tag <p>.
@@ -7320,6 +7761,11 @@ func (v InputRichBlockParagraph) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputRichBlockParagraph satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockParagraph) Attach(_ string, _ *multipart.Writer) error {
+	return nil
 }
 
 // InputRichBlockPhoto (https://core.telegram.org/bots/api#inputrichblockphoto)
@@ -7354,9 +7800,8 @@ func (v InputRichBlockPhoto) MarshalJSON() ([]byte, error) {
 }
 
 func (v InputRichBlockPhoto) Attach(mediaName string, w *multipart.Writer) error {
-	err := v.Photo.Attach(mediaName, w)
-	if err != nil {
-		return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+	if err := v.Photo.Attach(mediaName, w); err != nil {
+		return fmt.Errorf("failed to attach 'photo' input file for %s: %w", mediaName, err)
 	}
 
 	return nil
@@ -7393,6 +7838,11 @@ func (v InputRichBlockPreformatted) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+// Attach is an empty method to ensure InputRichBlockPreformatted satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockPreformatted) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputRichBlockPullQuotation (https://core.telegram.org/bots/api#inputrichblockpullquotation)
 //
 // A quotation with centered text, loosely corresponding to the HTML tag <aside>.
@@ -7422,6 +7872,11 @@ func (v InputRichBlockPullQuotation) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputRichBlockPullQuotation satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockPullQuotation) Attach(_ string, _ *multipart.Writer) error {
+	return nil
 }
 
 // InputRichBlockSectionHeading (https://core.telegram.org/bots/api#inputrichblocksectionheading)
@@ -7455,6 +7910,11 @@ func (v InputRichBlockSectionHeading) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+// Attach is an empty method to ensure InputRichBlockSectionHeading satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockSectionHeading) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputRichBlockSlideshow (https://core.telegram.org/bots/api#inputrichblockslideshow)
 //
 // A slideshow, corresponding to the custom HTML tag <tg-slideshow>.
@@ -7484,6 +7944,20 @@ func (v InputRichBlockSlideshow) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InputRichBlockSlideshow) Attach(mediaName string, w *multipart.Writer) error {
+	for idx, item := range v.Blocks {
+		if item == nil {
+			continue
+		}
+		err := item.Attach(mediaName+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'blocks' input file %d for %s: %w", idx, mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InputRichBlockTable (https://core.telegram.org/bots/api#inputrichblocktable)
@@ -7523,6 +7997,11 @@ func (v InputRichBlockTable) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+// Attach is an empty method to ensure InputRichBlockTable satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockTable) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputRichBlockThinking (https://core.telegram.org/bots/api#inputrichblockthinking)
 //
 // A block with a "Thinking..." placeholder, corresponding to the custom HTML tag <tg-thinking>. The block may be used only in sendRichMessageDraft, therefore it can't be received in messages. See https://t.me/addemoji/AIActions for examples of custom emoji that are recommended for usage in the block.
@@ -7550,6 +8029,11 @@ func (v InputRichBlockThinking) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputRichBlockThinking satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockThinking) Attach(_ string, _ *multipart.Writer) error {
+	return nil
 }
 
 // InputRichBlockVideo (https://core.telegram.org/bots/api#inputrichblockvideo)
@@ -7584,9 +8068,8 @@ func (v InputRichBlockVideo) MarshalJSON() ([]byte, error) {
 }
 
 func (v InputRichBlockVideo) Attach(mediaName string, w *multipart.Writer) error {
-	err := v.Video.Attach(mediaName, w)
-	if err != nil {
-		return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+	if err := v.Video.Attach(mediaName, w); err != nil {
+		return fmt.Errorf("failed to attach 'video' input file for %s: %w", mediaName, err)
 	}
 
 	return nil
@@ -7624,9 +8107,8 @@ func (v InputRichBlockVoiceNote) MarshalJSON() ([]byte, error) {
 }
 
 func (v InputRichBlockVoiceNote) Attach(mediaName string, w *multipart.Writer) error {
-	err := v.VoiceNote.Attach(mediaName, w)
-	if err != nil {
-		return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+	if err := v.VoiceNote.Attach(mediaName, w); err != nil {
+		return fmt.Errorf("failed to attach 'voice_note' input file for %s: %w", mediaName, err)
 	}
 
 	return nil
@@ -7650,6 +8132,27 @@ type InputRichMessage struct {
 	SkipEntityDetection bool `json:"skip_entity_detection,omitempty"`
 }
 
+func (v InputRichMessage) Attach(mediaName string, w *multipart.Writer) error {
+	for idx, item := range v.Blocks {
+		if item == nil {
+			continue
+		}
+		err := item.Attach(mediaName+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'blocks' input file %d for %s: %w", idx, mediaName, err)
+		}
+	}
+
+	for idx, item := range v.Media {
+		err := item.Attach(mediaName+"-media_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'media' input file %d for %s: %w", idx, mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InputRichMessageContent (https://core.telegram.org/bots/api#inputrichmessagecontent)
 //
 // Represents the content of a rich message to be sent as the result of an inline query.
@@ -7661,6 +8164,14 @@ type InputRichMessageContent struct {
 // InputRichMessageContent.inputMessageContent is a dummy method to avoid interface implementation.
 func (v InputRichMessageContent) inputMessageContent() {}
 
+func (v InputRichMessageContent) Attach(mediaName string, w *multipart.Writer) error {
+	if err := v.RichMessage.Attach(mediaName, w); err != nil {
+		return fmt.Errorf("failed to attach 'rich_message' input file for %s: %w", mediaName, err)
+	}
+
+	return nil
+}
+
 // InputRichMessageMedia (https://core.telegram.org/bots/api#inputrichmessagemedia)
 //
 // Describes a media element embedded in an outgoing rich message.
@@ -7669,6 +8180,17 @@ type InputRichMessageMedia struct {
 	Id string `json:"id"`
 	// The media to be sent. Everything except the media itself and its properties is ignored.
 	Media InputMedia `json:"media"`
+}
+
+func (v InputRichMessageMedia) Attach(mediaName string, w *multipart.Writer) error {
+	if v.Media != nil {
+		err := v.Media.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InputSharedWidgetMessageContent (https://core.telegram.org/bots/api#inputsharedwidgetmessagecontent)
@@ -7692,6 +8214,11 @@ type InputSharedWidgetMessageContent struct {
 // InputSharedWidgetMessageContent.inputMessageContent is a dummy method to avoid interface implementation.
 func (v InputSharedWidgetMessageContent) inputMessageContent() {}
 
+// Attach is an empty method to ensure InputSharedWidgetMessageContent satisfies any parent interfaces for inputfile containing items.
+func (v InputSharedWidgetMessageContent) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputSticker (https://core.telegram.org/bots/api#inputsticker)
 //
 // This object describes a sticker to be added to a sticker set.
@@ -7712,7 +8239,7 @@ func (v InputSticker) Attach(mediaName string, w *multipart.Writer) error {
 	if v.Sticker != nil {
 		err := v.Sticker.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'sticker' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -7880,6 +8407,11 @@ type InputTextMessageContent struct {
 // InputTextMessageContent.inputMessageContent is a dummy method to avoid interface implementation.
 func (v InputTextMessageContent) inputMessageContent() {}
 
+// Attach is an empty method to ensure InputTextMessageContent satisfies any parent interfaces for inputfile containing items.
+func (v InputTextMessageContent) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputVenueMessageContent (https://core.telegram.org/bots/api#inputvenuemessagecontent)
 //
 // Represents the content of a venue message to be sent as the result of an inline query.
@@ -7904,6 +8436,11 @@ type InputVenueMessageContent struct {
 
 // InputVenueMessageContent.inputMessageContent is a dummy method to avoid interface implementation.
 func (v InputVenueMessageContent) inputMessageContent() {}
+
+// Attach is an empty method to ensure InputVenueMessageContent satisfies any parent interfaces for inputfile containing items.
+func (v InputVenueMessageContent) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
 
 // InputWidgetMessageContent (https://core.telegram.org/bots/api#inputwidgetmessagecontent)
 //
@@ -7936,6 +8473,11 @@ type InputWidgetMessageContent struct {
 // InputWidgetMessageContent.inputMessageContent is a dummy method to avoid interface implementation.
 func (v InputWidgetMessageContent) inputMessageContent() {}
 
+// Attach is an empty method to ensure InputWidgetMessageContent satisfies any parent interfaces for inputfile containing items.
+func (v InputWidgetMessageContent) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // Invoice (https://core.telegram.org/bots/api#invoice)
 //
 // This object contains basic information about an invoice.
@@ -7966,7 +8508,7 @@ type KeyboardButton struct {
 	RequestUsers *KeyboardButtonRequestUsers `json:"request_users,omitempty"`
 	// Optional. If specified, pressing the button will open a list of suitable chats. Tapping on a chat will send its identifier to the bot in a "chat_shared" service message. Available in private chats only.
 	RequestChat *KeyboardButtonRequestChat `json:"request_chat,omitempty"`
-	// Optional. If specified, pressing the button will ask the user to create and share a bot that will be managed by the current bot. Available for bots that enabled management of other bots in the @BotFather Mini App. Available in private chats only.
+	// Optional. If specified, pressing the button will ask the user to create and share a bot that will be managed by the current bot. Available for bots that enabled management of other bots in the @BotFather Mini App or using the parameter can_manage_bots of the method setMySettings. Available in private chats only.
 	RequestManagedBot *KeyboardButtonRequestManagedBot `json:"request_managed_bot,omitempty"`
 	// Optional. If True, the user's phone number will be sent as a contact when the button is pressed. Available in private chats only.
 	RequestContact bool `json:"request_contact,omitempty"`
@@ -8649,7 +9191,7 @@ type Message struct {
 	GiftUpgradeSent *GiftInfo `json:"gift_upgrade_sent,omitempty"`
 	// Optional. The domain name of the website on which the user has logged in. More about Telegram Login: https://core.telegram.org/widgets/login
 	ConnectedWebsite string `json:"connected_website,omitempty"`
-	// Optional. Service message: the user allowed the bot to write messages after adding it to the attachment or side menu, launching a Web App from a link, or accepting an explicit request from a Web App sent by the method requestWriteAccess
+	// Optional. Service message: the user allowed the bot to write messages after adding it to the attachment or side menu, launching a Web App from a link, or accepting an explicit request from a Web App sent by the method requestWriteAccess, or the user was invited to the private chat with the bot by the owner of the bot
 	WriteAccessAllowed *WriteAccessAllowed `json:"write_access_allowed,omitempty"`
 	// Optional. Telegram Passport data
 	PassportData *PassportData `json:"passport_data,omitempty"`
@@ -12183,7 +12725,7 @@ func (v RichBlockDocument) MarshalJSON() ([]byte, error) {
 // A block quotation, corresponding to the HTML tag <blockquote> with custom attribute "expandable".
 type RichBlockExpandableBlockQuotation struct {
 	// Content of the block
-	Text RichText `json:"text"`
+	Blocks RichBlockArray `json:"blocks"`
 	// Optional. Credit of the block
 	Credit RichText `json:"credit,omitempty"`
 }
@@ -12192,7 +12734,7 @@ type RichBlockExpandableBlockQuotation struct {
 func (v *RichBlockExpandableBlockQuotation) UnmarshalJSON(b []byte) error {
 	// All fields in RichBlockExpandableBlockQuotation, with interface fields as json.RawMessage
 	type tmp struct {
-		Text   json.RawMessage `json:"text"`
+		Blocks json.RawMessage `json:"blocks"`
 		Credit json.RawMessage `json:"credit"`
 	}
 	t := tmp{}
@@ -12201,9 +12743,9 @@ func (v *RichBlockExpandableBlockQuotation) UnmarshalJSON(b []byte) error {
 		return fmt.Errorf("failed to unmarshal RichBlockExpandableBlockQuotation JSON into tmp struct: %w", err)
 	}
 
-	v.Text, err = unmarshalRichText(t.Text)
+	v.Blocks, err = unmarshalRichBlockArray(t.Blocks)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+		return fmt.Errorf("failed to unmarshal custom JSON field Blocks: %w", err)
 	}
 	v.Credit, err = unmarshalRichText(t.Credit)
 	if err != nil {
@@ -16189,7 +16731,7 @@ type Update struct {
 	MessageReactionCount *MessageReactionCountUpdated `json:"message_reaction_count,omitempty"`
 	// Optional. New incoming inline query
 	InlineQuery *InlineQuery `json:"inline_query,omitempty"`
-	// Optional. The result of an inline query that was chosen by a user and sent to their chat partner. Please see our documentation on the feedback collecting for details on how to enable these updates for your bot.
+	// Optional. The result of an inline query that was chosen by a user and sent to their chat partner. Please see our documentation on the feedback collecting for details on how to enable these updates for your bot. The updates can also be enabled using the parameter inline_feedback_share_denominator of the method setMySettings.
 	ChosenInlineResult *ChosenInlineResult `json:"chosen_inline_result,omitempty"`
 	// Optional. New incoming callback query
 	CallbackQuery *CallbackQuery `json:"callback_query,omitempty"`
@@ -16245,26 +16787,6 @@ type User struct {
 	IsPremium bool `json:"is_premium,omitempty"`
 	// Optional. True, if this user added the bot to the attachment menu
 	AddedToAttachmentMenu bool `json:"added_to_attachment_menu,omitempty"`
-	// Optional. True, if the bot can be invited to groups. Returned only in getMe.
-	CanJoinGroups bool `json:"can_join_groups,omitempty"`
-	// Optional. True, if privacy mode is disabled for the bot. Returned only in getMe.
-	CanReadAllGroupMessages bool `json:"can_read_all_group_messages,omitempty"`
-	// Optional. True, if the bot supports guest queries from chats it is not a member of. Returned only in getMe.
-	SupportsGuestQueries bool `json:"supports_guest_queries,omitempty"`
-	// Optional. True, if the bot supports inline queries. Returned only in getMe.
-	SupportsInlineQueries bool `json:"supports_inline_queries,omitempty"`
-	// Optional. True, if the bot can be connected to a user account to manage it. Returned only in getMe.
-	CanConnectToBusiness bool `json:"can_connect_to_business,omitempty"`
-	// Optional. True, if the bot has a main Web App. Returned only in getMe.
-	HasMainWebApp bool `json:"has_main_web_app,omitempty"`
-	// Optional. True, if the bot has forum topic mode enabled in private chats. Returned only in getMe.
-	HasTopicsEnabled bool `json:"has_topics_enabled,omitempty"`
-	// Optional. True, if the bot allows users to create and delete topics in private chats. Returned only in getMe.
-	AllowsUsersToCreateTopics bool `json:"allows_users_to_create_topics,omitempty"`
-	// Optional. True, if other bots can be created to be controlled by the bot. Returned only in getMe.
-	CanManageBots bool `json:"can_manage_bots,omitempty"`
-	// Optional. True, if the bot supports join request queries and can be assigned to process them. Returned only in getMe.
-	SupportsJoinRequestQueries bool `json:"supports_join_request_queries,omitempty"`
 }
 
 // UserChatBoosts (https://core.telegram.org/bots/api#userchatboosts)
@@ -16845,7 +17367,7 @@ type WidgetQueryWallet struct {
 
 // WriteAccessAllowed (https://core.telegram.org/bots/api#writeaccessallowed)
 //
-// This object represents a service message about a user allowing a bot to write messages after adding it to the attachment menu, launching a Web App from a link, or accepting an explicit request from a Web App sent by the method requestWriteAccess.
+// This object represents a service message about a user allowing a bot to write messages after adding it to the attachment menu, launching a Web App from a link, or accepting an explicit request from a Web App sent by the method requestWriteAccess, or about a user being invited to the private chat with the bot by the owner of the bot.
 type WriteAccessAllowed struct {
 	// Optional. True, if the access was granted after the user accepted an explicit request from a Web App sent by the method requestWriteAccess
 	FromRequest bool `json:"from_request,omitempty"`
@@ -16853,4 +17375,6 @@ type WriteAccessAllowed struct {
 	WebAppName string `json:"web_app_name,omitempty"`
 	// Optional. True, if the access was granted when the bot was added to the attachment or side menu
 	FromAttachmentMenu bool `json:"from_attachment_menu,omitempty"`
+	// Optional. The owner of the bot, if the access was granted when the owner invited the user to the private chat with the bot. Bot owners can invite up to 10 users at once by pressing the link https://t.me/botinvite/<bot_username>.
+	Inviter *User `json:"inviter,omitempty"`
 }
