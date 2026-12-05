@@ -20,14 +20,8 @@ type botData struct {
 
 	// updateChan represents the incoming updates channel.
 	updateChan chan json.RawMessage
-	// pollingContextCloser allows one to stop polling instantly without waiting for the return
-	pollingContextCloser context.CancelFunc
-	// updateWriterControl is used to count the number of current writers on the update channel.
-	// This is required to ensure that we can safely close the channel, and thus stop processing incoming updates.
-	// While this remains non-zero, it is unsafe to close the update channel.
-	updateWriterControl *sync.WaitGroup
-	// stopUpdates allows us to close the stopUpdates loop.
-	stopUpdates chan struct{}
+	// writers tracks the goroutines writing to updateChan. Shared by pointer across botData copies.
+	writers *updateWriters
 
 	// isWebhook distinguishes webhook bots (including root path "/") from polling bots.
 	isWebhook bool
@@ -35,6 +29,47 @@ type botData struct {
 	urlPath string
 	// webhookSecret stores the webhook secret for this bot.
 	webhookSecret string
+}
+
+// updateWriters tracks the goroutines writing to updateChan, so that it can be closed safely.
+// Writers must acquire() before sending, and release() when done.
+type updateWriters struct {
+	// mu ensures no writer can register once closeAndWait has cancelled ctx.
+	mu sync.RWMutex
+	// ctx is cancelled when the bot stops.
+	ctx    context.Context
+	cancel context.CancelFunc
+	wg     sync.WaitGroup
+}
+
+func newUpdateWriters() *updateWriters {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &updateWriters{ctx: ctx, cancel: cancel}
+}
+
+// acquire registers a writer, returning false if the bot is stopping.
+func (w *updateWriters) acquire() bool {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+
+	if w.ctx.Err() != nil {
+		return false
+	}
+	w.wg.Add(1)
+	return true
+}
+
+func (w *updateWriters) release() {
+	w.wg.Done()
+}
+
+// closeAndWait blocks new writers, and waits for existing ones to finish.
+func (w *updateWriters) closeAndWait() {
+	w.mu.Lock()
+	w.cancel()
+	w.mu.Unlock()
+
+	w.wg.Wait()
 }
 
 // botMapping Ensures that all botData is stored in a thread-safe manner.
@@ -53,16 +88,16 @@ var (
 )
 
 func (m *botMapping) addWebhookBot(b *gotgbot.Bot, urlPath string, webhookSecret string) (*botData, error) {
-	return m.addBot(b, true, urlPath, webhookSecret, nil)
+	return m.addBot(b, true, urlPath, webhookSecret)
 }
 
-func (m *botMapping) addPollingBot(b *gotgbot.Bot, ctxClose context.CancelFunc) (*botData, error) {
-	return m.addBot(b, false, "", "", ctxClose)
+func (m *botMapping) addPollingBot(b *gotgbot.Bot) (*botData, error) {
+	return m.addBot(b, false, "", "")
 }
 
 // addBot Adds a new bot to the botMapping structure.
 // Pass isWebhook=false and empty urlPath/webhookSecret if using polling instead of webhooks.
-func (m *botMapping) addBot(b *gotgbot.Bot, isWebhook bool, urlPath string, webhookSecret string, ctxClose context.CancelFunc) (*botData, error) {
+func (m *botMapping) addBot(b *gotgbot.Bot, isWebhook bool, urlPath string, webhookSecret string) (*botData, error) {
 	// Clean up the URLPath such that it remains consistent.
 	urlPath = strings.TrimPrefix(urlPath, "/")
 
@@ -87,14 +122,12 @@ func (m *botMapping) addBot(b *gotgbot.Bot, isWebhook bool, urlPath string, webh
 	}
 
 	bData := botData{
-		bot:                  b,
-		updateChan:           make(chan json.RawMessage),
-		pollingContextCloser: ctxClose,
-		stopUpdates:          make(chan struct{}),
-		updateWriterControl:  &sync.WaitGroup{},
-		isWebhook:            isWebhook,
-		urlPath:              urlPath,
-		webhookSecret:        webhookSecret,
+		bot:           b,
+		updateChan:    make(chan json.RawMessage),
+		writers:       newUpdateWriters(),
+		isWebhook:     isWebhook,
+		urlPath:       urlPath,
+		webhookSecret: webhookSecret,
 	}
 
 	m.mapping[bData.bot.Token] = bData
@@ -184,13 +217,11 @@ func (m *botMapping) getHandlerFunc(logger *slog.Logger, errFunc ErrorFunc, pref
 			return
 		}
 
-		b.updateWriterControl.Add(1)
-		defer b.updateWriterControl.Done()
-
-		if b.shouldStopUpdates() {
+		if !b.writers.acquire() {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
+		defer b.writers.release()
 
 		headerSecret := r.Header.Get("X-Telegram-Bot-Api-Secret-Token")
 		if b.webhookSecret != "" && b.webhookSecret != headerSecret {
@@ -215,30 +246,6 @@ func (m *botMapping) getHandlerFunc(logger *slog.Logger, errFunc ErrorFunc, pref
 }
 
 func (b *botData) stop() {
-	// Close stopUpdates loops first, to ensure any updates currently being polled have the time to be sent to the updateChan.
-	if b.stopUpdates != nil {
-		close(b.stopUpdates)
-	}
-
-	// If we have a context to close, close it. This will stop polling immediately.
-	if b.pollingContextCloser != nil {
-		b.pollingContextCloser()
-	}
-
-	// Wait for all writers to finish writing to the updateChannel
-	b.updateWriterControl.Wait()
-
-	// Then, close the updates channel.
+	b.writers.closeAndWait()
 	close(b.updateChan)
-}
-
-func (b *botData) shouldStopUpdates() bool {
-	select {
-	case <-b.stopUpdates:
-		// if anything comes in on the closing channel, we know the channel is closed.
-		return true
-	default:
-		// otherwise, continue as usual
-		return false
-	}
 }

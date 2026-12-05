@@ -18,7 +18,7 @@ func Test_botMapping(t *testing.T) {
 	t.Run("addBot", func(t *testing.T) {
 		// check that bots can be added fine
 		var err error
-		origBdata, err = bm.addPollingBot(b, nil)
+		origBdata, err = bm.addPollingBot(b)
 		if err != nil {
 			t.Errorf("expected to be able to add a new bot fine: %s", err.Error())
 			t.FailNow()
@@ -31,7 +31,7 @@ func Test_botMapping(t *testing.T) {
 
 	t.Run("doubleAdd", func(t *testing.T) {
 		// Adding the same bot twice should fail
-		_, err := bm.addPollingBot(b, nil)
+		_, err := bm.addPollingBot(b)
 		if err == nil {
 			t.Errorf("adding the same bot twice should throw an error")
 			t.FailNow()
@@ -49,8 +49,8 @@ func Test_botMapping(t *testing.T) {
 			t.Errorf("failed to get bot with token %s", b.Token)
 			t.FailNow()
 		}
-		if bdata.stopUpdates != origBdata.stopUpdates {
-			t.Errorf("stopUpdates channel was not the same")
+		if bdata.writers != origBdata.writers {
+			t.Errorf("writers were not the same")
 			t.FailNow()
 		}
 		if bdata.updateChan != origBdata.updateChan {
@@ -83,26 +83,23 @@ func Test_botData_isUpdateChannelStopped(t *testing.T) {
 		BotClient: &gotgbot.BaseBotClient{},
 	}
 
-	ctxCancelled := false
-	bData, err := bm.addPollingBot(b, func() {
-		ctxCancelled = true
-	})
+	bData, err := bm.addPollingBot(b)
 	if err != nil {
 		t.Errorf("bot with token %s should not have failed to be added", b.Token)
 		return
 	}
-	if bData.shouldStopUpdates() {
+	if bData.writers.ctx.Err() != nil {
 		t.Errorf("bot with token %s should not be stopped yet", b.Token)
 		return
 	}
 
 	bData.stop()
-	if !bData.shouldStopUpdates() {
+	if bData.writers.ctx.Err() == nil {
 		t.Errorf("bot with token %s should be stopped", b.Token)
 		return
 	}
-	if !ctxCancelled {
-		t.Errorf("bot with token %s should have a cancelled context ", b.Token)
+	if bData.writers.acquire() {
+		t.Errorf("bot with token %s should not accept new writers once stopped", b.Token)
 	}
 }
 
@@ -118,7 +115,7 @@ func Test_botMapping_rootWebhookAndPollingCoexistence(t *testing.T) {
 	if _, err := bm.addWebhookBot(wh2, "/", ""); !errors.Is(err, ErrBotUrlPathAlreadyExists) {
 		t.Fatalf("duplicate root webhook err = %v, want %v", err, ErrBotUrlPathAlreadyExists)
 	}
-	if _, err := bm.addPollingBot(poll, nil); err != nil {
+	if _, err := bm.addPollingBot(poll); err != nil {
 		t.Fatalf("addPollingBot: %v", err)
 	}
 	if _, ok := bm.removeBot(poll.Token); !ok {

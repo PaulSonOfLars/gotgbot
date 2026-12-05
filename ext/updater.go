@@ -152,21 +152,22 @@ func (u *Updater) StartPolling(b *gotgbot.Bot, opts *PollingOpts) error {
 		}
 	}
 
-	ctx, closeFn := context.WithCancel(context.Background())
-
-	bData, err := u.botMapping.addPollingBot(b, closeFn)
+	bData, err := u.botMapping.addPollingBot(b)
 	if err != nil {
 		return fmt.Errorf("failed to add bot with long polling: %w", err)
 	}
 
 	u.startDispatcher(b, bData.updateChan)
 
-	bData.updateWriterControl.Add(1)
+	if !bData.writers.acquire() {
+		// Stopped before polling started.
+		return nil
+	}
 	go func() {
 		// defer, so it gets called even in case of panics.
-		defer bData.updateWriterControl.Done()
+		defer bData.writers.release()
 
-		u.pollingLoop(ctx, bData, reqOpts, v)
+		u.pollingLoop(bData.writers.ctx, bData, reqOpts, v)
 	}()
 
 	return nil
@@ -174,8 +175,7 @@ func (u *Updater) StartPolling(b *gotgbot.Bot, opts *PollingOpts) error {
 
 func (u *Updater) pollingLoop(ctx context.Context, bData *botData, opts *gotgbot.RequestOpts, v map[string]any) {
 	for {
-		// Check if updater loop has been terminated.
-		if bData.shouldStopUpdates() {
+		if ctx.Err() != nil {
 			return
 		}
 
@@ -192,7 +192,11 @@ func (u *Updater) pollingLoop(ctx context.Context, bData *botData, opts *gotgbot
 				u.UnhandledErrFunc(err)
 			} else {
 				u.Logger.Error("failed to get updates; sleeping 1s", "error", err)
-				time.Sleep(time.Second)
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(time.Second):
+				}
 			}
 			continue
 
