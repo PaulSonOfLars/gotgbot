@@ -79,6 +79,24 @@ type Animation struct {
 	FileSize int64 `json:"file_size,omitempty"`
 }
 
+// AreaPosition (https://core.telegram.org/bots/api#areaposition)
+//
+// Describes the position of a rectangle area on a story media or a TON wallet card.
+type AreaPosition struct {
+	// The abscissa of the area's center, as a percentage of the media or the card width
+	XPercentage float64 `json:"x_percentage"`
+	// The ordinate of the area's center, as a percentage of the media or the card height
+	YPercentage float64 `json:"y_percentage"`
+	// The width of the area's rectangle, as a percentage of the media or the card width
+	WidthPercentage float64 `json:"width_percentage"`
+	// The height of the area's rectangle, as a percentage of the media or the card height
+	HeightPercentage float64 `json:"height_percentage"`
+	// The clockwise rotation angle of the rectangle, in degrees; 0-360
+	RotationAngle float64 `json:"rotation_angle"`
+	// The radius of the rectangle corner rounding, as a percentage of the media or the card width
+	CornerRadiusPercentage float64 `json:"corner_radius_percentage"`
+}
+
 // Audio (https://core.telegram.org/bots/api#audio)
 //
 // This object represents an audio file to be treated as music by the Telegram clients.
@@ -148,10 +166,31 @@ func (v MergedBackgroundFill) GetType() string {
 // MergedBackgroundFill.backgroundFill is a dummy method to avoid interface implementation.
 func (v MergedBackgroundFill) backgroundFill() {}
 
-// MergeBackgroundFill returns a MergedBackgroundFill struct to simplify working with types in a non-generic world.
+// MergeBackgroundFill returns itself, as it is already merged.
 func (v MergedBackgroundFill) MergeBackgroundFill() MergedBackgroundFill {
 	return v
 }
+
+type BackgroundFillUnknown struct {
+	RawType string
+	Data    json.RawMessage
+}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v BackgroundFillUnknown) GetType() string {
+	return v.RawType
+}
+
+// MergeBackgroundFill returns a MergedBackgroundFill struct to simplify working with types in a non-generic world.
+func (v BackgroundFillUnknown) MergeBackgroundFill() MergedBackgroundFill {
+	return MergedBackgroundFill{}
+}
+func (v BackgroundFillUnknown) MarshalJSON() ([]byte, error) {
+	return v.Data, nil
+}
+
+// BackgroundFillUnknown.backgroundFill is a dummy method to avoid interface implementation.
+func (v BackgroundFillUnknown) backgroundFill() {}
 
 // unmarshalBackgroundFillArray is a JSON unmarshalling helper which allows unmarshalling an array of interfaces
 // using unmarshalBackgroundFill.
@@ -219,7 +258,7 @@ func unmarshalBackgroundFill(d json.RawMessage) (BackgroundFill, error) {
 		return s, nil
 
 	}
-	return nil, fmt.Errorf("unknown interface for BackgroundFill with Type %v", t.Type)
+	return BackgroundFillUnknown{RawType: t.Type, Data: d}, nil
 }
 
 // BackgroundFillFreeformGradient (https://core.telegram.org/bots/api#backgroundfillfreeformgradient)
@@ -392,10 +431,31 @@ func (v MergedBackgroundType) GetType() string {
 // MergedBackgroundType.backgroundType is a dummy method to avoid interface implementation.
 func (v MergedBackgroundType) backgroundType() {}
 
-// MergeBackgroundType returns a MergedBackgroundType struct to simplify working with types in a non-generic world.
+// MergeBackgroundType returns itself, as it is already merged.
 func (v MergedBackgroundType) MergeBackgroundType() MergedBackgroundType {
 	return v
 }
+
+type BackgroundTypeUnknown struct {
+	RawType string
+	Data    json.RawMessage
+}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v BackgroundTypeUnknown) GetType() string {
+	return v.RawType
+}
+
+// MergeBackgroundType returns a MergedBackgroundType struct to simplify working with types in a non-generic world.
+func (v BackgroundTypeUnknown) MergeBackgroundType() MergedBackgroundType {
+	return MergedBackgroundType{}
+}
+func (v BackgroundTypeUnknown) MarshalJSON() ([]byte, error) {
+	return v.Data, nil
+}
+
+// BackgroundTypeUnknown.backgroundType is a dummy method to avoid interface implementation.
+func (v BackgroundTypeUnknown) backgroundType() {}
 
 // unmarshalBackgroundTypeArray is a JSON unmarshalling helper which allows unmarshalling an array of interfaces
 // using unmarshalBackgroundType.
@@ -471,7 +531,7 @@ func unmarshalBackgroundType(d json.RawMessage) (BackgroundType, error) {
 		return s, nil
 
 	}
-	return nil, fmt.Errorf("unknown interface for BackgroundType with Type %v", t.Type)
+	return BackgroundTypeUnknown{RawType: t.Type, Data: d}, nil
 }
 
 // BackgroundTypeChatTheme (https://core.telegram.org/bots/api#backgroundtypechattheme)
@@ -726,6 +786,8 @@ type BotCommand struct {
 	Command string `json:"command"`
 	// Description of the command; 1-256 characters
 	Description string `json:"description"`
+	// Optional. True, if the command sends an ephemeral message, which can be seen only by the sender of the message and the bot
+	IsEphemeral bool `json:"is_ephemeral,omitempty"`
 }
 
 // BotCommandScope (https://core.telegram.org/bots/api#botcommandscope)
@@ -775,7 +837,7 @@ func (v MergedBotCommandScope) GetType() string {
 // MergedBotCommandScope.botCommandScope is a dummy method to avoid interface implementation.
 func (v MergedBotCommandScope) botCommandScope() {}
 
-// MergeBotCommandScope returns a MergedBotCommandScope struct to simplify working with types in a non-generic world.
+// MergeBotCommandScope returns itself, as it is already merged.
 func (v MergedBotCommandScope) MergeBotCommandScope() MergedBotCommandScope {
 	return v
 }
@@ -1034,6 +1096,48 @@ type BotDescription struct {
 	Description string `json:"description"`
 }
 
+// BotFullInfo (https://core.telegram.org/bots/api#botfullinfo)
+//
+// This object contains full information about the bot itself.
+type BotFullInfo struct {
+	// Unique identifier for this bot. This number may have more than 32 significant bits and some programming languages may have difficulty/silent defects in interpreting it. But it has at most 52 significant bits, so a 64-bit integer or double-precision float type are safe for storing this identifier.
+	Id int64 `json:"id"`
+	// Always True
+	IsBot bool `json:"is_bot"`
+	// Bot's first name
+	FirstName string `json:"first_name"`
+	// Optional. Bot's username
+	Username string `json:"username,omitempty"`
+	// Optional. If non-empty, the list of all active usernames of the bot
+	ActiveUsernames []string `json:"active_usernames,omitempty"`
+	// True, if the bot can be added to groups
+	CanJoinGroups bool `json:"can_join_groups"`
+	// True, if privacy mode is disabled for the bot
+	CanReadAllGroupMessages bool `json:"can_read_all_group_messages"`
+	// True, if the bot supports guest queries from chats it is not a member of
+	SupportsGuestQueries bool `json:"supports_guest_queries"`
+	// True, if the bot supports inline queries
+	SupportsInlineQueries bool `json:"supports_inline_queries"`
+	// Optional. Placeholder for inline queries, which is shown in the input field after the bot's username; omitted if the default placeholder is used
+	InlineQueryPlaceholder string `json:"inline_query_placeholder,omitempty"`
+	// True, if the bot requests the location of the user with every inline query
+	NeedsInlineQueryLocation bool `json:"needs_inline_query_location"`
+	// True, if the bot can be connected to a user account to manage it
+	CanConnectToBusiness bool `json:"can_connect_to_business"`
+	// True, if the bot has a main Web App
+	HasMainWebApp bool `json:"has_main_web_app"`
+	// True, if the bot has forum topic mode enabled in private chats
+	HasTopicsEnabled bool `json:"has_topics_enabled"`
+	// True, if the bot allows users to create and delete topics in private chats
+	AllowsUsersToCreateTopics bool `json:"allows_users_to_create_topics"`
+	// True, if topics in private chats with the bot are shown in a sidebar
+	HasTopicSidebar bool `json:"has_topic_sidebar"`
+	// True, if other bots can be created to be controlled by the bot
+	CanManageBots bool `json:"can_manage_bots"`
+	// True, if the bot supports join request queries and can be assigned to process them
+	SupportsJoinRequestQueries bool `json:"supports_join_request_queries"`
+}
+
 // BotName (https://core.telegram.org/bots/api#botname)
 //
 // This object represents the bot's name.
@@ -1048,6 +1152,18 @@ type BotName struct {
 type BotShortDescription struct {
 	// The bot's short description
 	ShortDescription string `json:"short_description"`
+}
+
+// BotSubscriptionUpdated (https://core.telegram.org/bots/api#botsubscriptionupdated)
+//
+// This object contains information about changes to a user payment subscription toward the current bot.
+type BotSubscriptionUpdated struct {
+	// User who subscribed for payments toward the bot
+	User User `json:"user"`
+	// Bot-specified invoice payload
+	InvoicePayload string `json:"invoice_payload"`
+	// The new state of the subscription. Currently, it can be one of "canceled" if the user canceled the subscription, "active" if the user re-enabled a previously canceled subscription, or "failed" if payment for the subscription failed.
+	State string `json:"state"`
 }
 
 // BusinessBotRights (https://core.telegram.org/bots/api#businessbotrights)
@@ -1163,7 +1279,7 @@ type CallbackGame struct{}
 
 // CallbackQuery (https://core.telegram.org/bots/api#callbackquery)
 //
-// This object represents an incoming callback query from a callback button in an inline keyboard. If the button that originated the query was attached to a message sent by the bot, the field message will be present. If the button was attached to a message sent via the bot (in inline mode), the field inline_message_id will be present. Exactly one of the fields data or game_short_name will be present.
+// This object represents an incoming callback query from a callback button in an inline keyboard or in a rich message. If the button that originated the query belongs to a message sent by the bot, the field message will be present, unless the field inline_message_id is used instead as specified by the parameter callback_query_mode of the method setMySettings. If the button belongs to a message sent via the bot (in inline mode), the field inline_message_id will be present. Exactly one of the fields data or game_short_name will be present.
 type CallbackQuery struct {
 	// Unique identifier for this query
 	Id string `json:"id"`
@@ -1171,7 +1287,7 @@ type CallbackQuery struct {
 	From User `json:"from"`
 	// Optional. Message sent by the bot with the callback button that originated the query
 	Message MaybeInaccessibleMessage `json:"message,omitempty"`
-	// Optional. Identifier of the message sent via the bot in inline mode, that originated the query
+	// Optional. Identifier of the message sent via the bot in inline mode, that originated the query. Can also be present for messages sent by the bot, depending on the parameter callback_query_mode of the method setMySettings.
 	InlineMessageId string `json:"inline_message_id,omitempty"`
 	// Global identifier, uniquely corresponding to the chat to which the message with the callback button was sent. Useful for high scores in games.
 	ChatInstance string `json:"chat_instance"`
@@ -1271,8 +1387,10 @@ type ChatAdministratorRights struct {
 	CanManageTopics bool `json:"can_manage_topics,omitempty"`
 	// Optional. True, if the administrator can manage direct messages of the channel and decline suggested posts; for channels only
 	CanManageDirectMessages bool `json:"can_manage_direct_messages,omitempty"`
-	// Optional. True, if the administrator can edit the tags of regular members; for groups and supergroups only. If omitted defaults to the value of can_pin_messages.
-	CanManageTags *bool `json:"can_manage_tags,omitempty"`
+	// Optional. True, if the administrator can edit the tags of regular members; for groups and supergroups only
+	CanManageTags bool `json:"can_manage_tags,omitempty"`
+	// True, if the administrator can manage chat welcome messages or directly send them in the case of bots
+	CanSendWelcomeMessages bool `json:"can_send_welcome_messages"`
 }
 
 // ChatBackground (https://core.telegram.org/bots/api#chatbackground)
@@ -1434,10 +1552,31 @@ func (v MergedChatBoostSource) GetSource() string {
 // MergedChatBoostSource.chatBoostSource is a dummy method to avoid interface implementation.
 func (v MergedChatBoostSource) chatBoostSource() {}
 
-// MergeChatBoostSource returns a MergedChatBoostSource struct to simplify working with types in a non-generic world.
+// MergeChatBoostSource returns itself, as it is already merged.
 func (v MergedChatBoostSource) MergeChatBoostSource() MergedChatBoostSource {
 	return v
 }
+
+type ChatBoostSourceUnknown struct {
+	RawSource string
+	Data      json.RawMessage
+}
+
+// GetSource is a helper method to easily access the common fields of an interface.
+func (v ChatBoostSourceUnknown) GetSource() string {
+	return v.RawSource
+}
+
+// MergeChatBoostSource returns a MergedChatBoostSource struct to simplify working with types in a non-generic world.
+func (v ChatBoostSourceUnknown) MergeChatBoostSource() MergedChatBoostSource {
+	return MergedChatBoostSource{}
+}
+func (v ChatBoostSourceUnknown) MarshalJSON() ([]byte, error) {
+	return v.Data, nil
+}
+
+// ChatBoostSourceUnknown.chatBoostSource is a dummy method to avoid interface implementation.
+func (v ChatBoostSourceUnknown) chatBoostSource() {}
 
 // unmarshalChatBoostSourceArray is a JSON unmarshalling helper which allows unmarshalling an array of interfaces
 // using unmarshalChatBoostSource.
@@ -1505,7 +1644,7 @@ func unmarshalChatBoostSource(d json.RawMessage) (ChatBoostSource, error) {
 		return s, nil
 
 	}
-	return nil, fmt.Errorf("unknown interface for ChatBoostSource with Source %v", t.Source)
+	return ChatBoostSourceUnknown{RawSource: t.Source, Data: d}, nil
 }
 
 // ChatBoostSourceGiftCode (https://core.telegram.org/bots/api#chatboostsourcegiftcode)
@@ -1744,6 +1883,14 @@ type ChatFullInfo struct {
 	UniqueGiftColors *UniqueGiftColors `json:"unique_gift_colors,omitempty"`
 	// Optional. The number of Telegram Stars a general user has to pay to send a message to the chat
 	PaidMessageStarCount int64 `json:"paid_message_star_count,omitempty"`
+	// Optional. The bot that processes join request queries in the chat. The field is only available to chat administrators.
+	GuardBot *User `json:"guard_bot,omitempty"`
+	// Optional. The Community to which the chat belongs
+	Community *Community `json:"community,omitempty"`
+	// Optional. For private chats, the TON wallet card of the user, which is shown on their profile page
+	TonWalletCard *TonWalletCard `json:"ton_wallet_card,omitempty"`
+	// Optional. For private chats, supergroups and channels, the theme of the screen for sharing a link to the user or the chat; omitted if the default theme is used
+	ShareTheme ChatShareTheme `json:"share_theme,omitempty"`
 }
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
@@ -1801,6 +1948,10 @@ func (v *ChatFullInfo) UnmarshalJSON(b []byte) error {
 		FirstProfileAudio                  *Audio                `json:"first_profile_audio"`
 		UniqueGiftColors                   *UniqueGiftColors     `json:"unique_gift_colors"`
 		PaidMessageStarCount               int64                 `json:"paid_message_star_count"`
+		GuardBot                           *User                 `json:"guard_bot"`
+		Community                          *Community            `json:"community"`
+		TonWalletCard                      *TonWalletCard        `json:"ton_wallet_card"`
+		ShareTheme                         json.RawMessage       `json:"share_theme"`
 	}
 	t := tmp{}
 	err := json.Unmarshal(b, &t)
@@ -1862,6 +2013,13 @@ func (v *ChatFullInfo) UnmarshalJSON(b []byte) error {
 	v.FirstProfileAudio = t.FirstProfileAudio
 	v.UniqueGiftColors = t.UniqueGiftColors
 	v.PaidMessageStarCount = t.PaidMessageStarCount
+	v.GuardBot = t.GuardBot
+	v.Community = t.Community
+	v.TonWalletCard = t.TonWalletCard
+	v.ShareTheme, err = unmarshalChatShareTheme(t.ShareTheme)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field ShareTheme: %w", err)
+	}
 
 	return nil
 }
@@ -1910,6 +2068,8 @@ type ChatJoinRequest struct {
 	Bio string `json:"bio,omitempty"`
 	// Optional. Chat invite link that was used by the user to send the join request
 	InviteLink *ChatInviteLink `json:"invite_link,omitempty"`
+	// Optional. Identifier of the join request query; for bots assigned to process join requests only. If present, then the bot must call sendChatJoinRequestWebApp or directly call answerChatJoinRequestQuery within 10 seconds.
+	QueryId string `json:"query_id,omitempty"`
 }
 
 // ChatLocation (https://core.telegram.org/bots/api#chatlocation)
@@ -1992,15 +2152,17 @@ type MergedChatMember struct {
 	CanManageTopics bool `json:"can_manage_topics,omitempty"`
 	// Optional. True, if the administrator can manage direct messages of the channel and decline suggested posts; for channels only (Only for administrator)
 	CanManageDirectMessages bool `json:"can_manage_direct_messages,omitempty"`
-	// Optional. True, if the administrator can edit the tags of regular members; for groups and supergroups only. If omitted defaults to the value of can_pin_messages. (Only for administrator)
-	CanManageTags *bool `json:"can_manage_tags,omitempty"`
+	// Optional. True, if the administrator can edit the tags of regular members; for groups and supergroups only (Only for administrator)
+	CanManageTags bool `json:"can_manage_tags,omitempty"`
+	// Optional. True, if the administrator can manage chat welcome messages or directly send them in the case of bots (Only for administrator)
+	CanSendWelcomeMessages bool `json:"can_send_welcome_messages,omitempty"`
 	// Optional. Tag of the member (Only for member, restricted)
 	Tag string `json:"tag,omitempty"`
 	// Optional. Date when the user's subscription will expire; Unix time (Only for member, restricted, kicked)
 	UntilDate int64 `json:"until_date,omitempty"`
 	// Optional. True, if the user is a member of the chat at the moment of the request (Only for restricted)
 	IsMember bool `json:"is_member,omitempty"`
-	// Optional. True, if the user is allowed to send text messages, contacts, giveaways, giveaway winners, invoices, locations and venues (Only for restricted)
+	// Optional. True, if the user is allowed to send text messages, rich messages, contacts, giveaways, giveaway winners, invoices, locations and venues (Only for restricted)
 	CanSendMessages bool `json:"can_send_messages,omitempty"`
 	// Optional. True, if the user is allowed to send audios (Only for restricted)
 	CanSendAudios bool `json:"can_send_audios,omitempty"`
@@ -2016,7 +2178,7 @@ type MergedChatMember struct {
 	CanSendVoiceNotes bool `json:"can_send_voice_notes,omitempty"`
 	// Optional. True, if the user is allowed to send polls and checklists (Only for restricted)
 	CanSendPolls bool `json:"can_send_polls,omitempty"`
-	// Optional. True, if the user is allowed to send animations, games, stickers and use inline bots (Only for restricted)
+	// Optional. True, if the user is allowed to send animations, games, stickers, widgets and use inline bots (Only for restricted)
 	CanSendOtherMessages bool `json:"can_send_other_messages,omitempty"`
 	// Optional. True, if the user is allowed to add web page previews to their messages (Only for restricted)
 	CanAddWebPagePreviews bool `json:"can_add_web_page_previews,omitempty"`
@@ -2039,10 +2201,36 @@ func (v MergedChatMember) GetUser() User {
 // MergedChatMember.chatMember is a dummy method to avoid interface implementation.
 func (v MergedChatMember) chatMember() {}
 
-// MergeChatMember returns a MergedChatMember struct to simplify working with types in a non-generic world.
+// MergeChatMember returns itself, as it is already merged.
 func (v MergedChatMember) MergeChatMember() MergedChatMember {
 	return v
 }
+
+type ChatMemberUnknown struct {
+	RawStatus string
+	Data      json.RawMessage
+}
+
+// GetStatus is a helper method to easily access the common fields of an interface.
+func (v ChatMemberUnknown) GetStatus() string {
+	return v.RawStatus
+}
+
+// GetUser is a helper method to easily access the common fields of an interface.
+func (v ChatMemberUnknown) GetUser() User {
+	return User{} // Return empty data for unknown entries.
+}
+
+// MergeChatMember returns a MergedChatMember struct to simplify working with types in a non-generic world.
+func (v ChatMemberUnknown) MergeChatMember() MergedChatMember {
+	return MergedChatMember{}
+}
+func (v ChatMemberUnknown) MarshalJSON() ([]byte, error) {
+	return v.Data, nil
+}
+
+// ChatMemberUnknown.chatMember is a dummy method to avoid interface implementation.
+func (v ChatMemberUnknown) chatMember() {}
 
 // unmarshalChatMemberArray is a JSON unmarshalling helper which allows unmarshalling an array of interfaces
 // using unmarshalChatMember.
@@ -2134,7 +2322,7 @@ func unmarshalChatMember(d json.RawMessage) (ChatMember, error) {
 		return s, nil
 
 	}
-	return nil, fmt.Errorf("unknown interface for ChatMember with Status %v", t.Status)
+	return ChatMemberUnknown{RawStatus: t.Status, Data: d}, nil
 }
 
 // ChatMemberAdministrator (https://core.telegram.org/bots/api#chatmemberadministrator)
@@ -2177,8 +2365,10 @@ type ChatMemberAdministrator struct {
 	CanManageTopics bool `json:"can_manage_topics,omitempty"`
 	// Optional. True, if the administrator can manage direct messages of the channel and decline suggested posts; for channels only
 	CanManageDirectMessages bool `json:"can_manage_direct_messages,omitempty"`
-	// Optional. True, if the administrator can edit the tags of regular members; for groups and supergroups only. If omitted defaults to the value of can_pin_messages.
-	CanManageTags *bool `json:"can_manage_tags,omitempty"`
+	// Optional. True, if the administrator can edit the tags of regular members; for groups and supergroups only
+	CanManageTags bool `json:"can_manage_tags,omitempty"`
+	// True, if the administrator can manage chat welcome messages or directly send them in the case of bots
+	CanSendWelcomeMessages bool `json:"can_send_welcome_messages"`
 	// Optional. Custom title for this user
 	CustomTitle string `json:"custom_title,omitempty"`
 }
@@ -2219,6 +2409,7 @@ func (v ChatMemberAdministrator) MergeChatMember() MergedChatMember {
 		CanManageTopics:         v.CanManageTopics,
 		CanManageDirectMessages: v.CanManageDirectMessages,
 		CanManageTags:           v.CanManageTags,
+		CanSendWelcomeMessages:  v.CanSendWelcomeMessages,
 		CustomTitle:             v.CustomTitle,
 	}
 }
@@ -2429,7 +2620,7 @@ type ChatMemberRestricted struct {
 	User User `json:"user"`
 	// True, if the user is a member of the chat at the moment of the request
 	IsMember bool `json:"is_member"`
-	// True, if the user is allowed to send text messages, contacts, giveaways, giveaway winners, invoices, locations and venues
+	// True, if the user is allowed to send text messages, rich messages, contacts, giveaways, giveaway winners, invoices, locations and venues
 	CanSendMessages bool `json:"can_send_messages"`
 	// True, if the user is allowed to send audios
 	CanSendAudios bool `json:"can_send_audios"`
@@ -2445,7 +2636,7 @@ type ChatMemberRestricted struct {
 	CanSendVoiceNotes bool `json:"can_send_voice_notes"`
 	// True, if the user is allowed to send polls and checklists
 	CanSendPolls bool `json:"can_send_polls"`
-	// True, if the user is allowed to send animations, games, stickers and use inline bots
+	// True, if the user is allowed to send animations, games, stickers, widgets and use inline bots
 	CanSendOtherMessages bool `json:"can_send_other_messages"`
 	// True, if the user is allowed to add web page previews to their messages
 	CanAddWebPagePreviews bool `json:"can_add_web_page_previews"`
@@ -2597,7 +2788,7 @@ type ChatOwnerLeft struct {
 //
 // Describes actions that a non-administrator user is allowed to take in a chat.
 type ChatPermissions struct {
-	// Optional. True, if the user is allowed to send text messages, contacts, giveaways, giveaway winners, invoices, locations and venues
+	// Optional. True, if the user is allowed to send text messages, rich messages, contacts, giveaways, giveaway winners, invoices, locations and venues
 	CanSendMessages bool `json:"can_send_messages,omitempty"`
 	// Optional. True, if the user is allowed to send audios
 	CanSendAudios bool `json:"can_send_audios,omitempty"`
@@ -2613,7 +2804,7 @@ type ChatPermissions struct {
 	CanSendVoiceNotes bool `json:"can_send_voice_notes,omitempty"`
 	// Optional. True, if the user is allowed to send polls and checklists
 	CanSendPolls bool `json:"can_send_polls,omitempty"`
-	// Optional. True, if the user is allowed to send animations, games, stickers and use inline bots
+	// Optional. True, if the user is allowed to send animations, games, stickers, widgets and use inline bots
 	CanSendOtherMessages bool `json:"can_send_other_messages,omitempty"`
 	// Optional. True, if the user is allowed to add web page previews to their messages
 	CanAddWebPagePreviews bool `json:"can_add_web_page_previews,omitempty"`
@@ -2627,7 +2818,7 @@ type ChatPermissions struct {
 	CanInviteUsers bool `json:"can_invite_users,omitempty"`
 	// Optional. True, if the user is allowed to pin messages. Ignored in public supergroups.
 	CanPinMessages bool `json:"can_pin_messages,omitempty"`
-	// Optional. True, if the user is allowed to create forum topics. If omitted defaults to the value of can_pin_messages.
+	// Optional. True, if the user is allowed to create forum topics. If omitted, defaults to the value of can_pin_messages.
 	CanManageTopics *bool `json:"can_manage_topics,omitempty"`
 }
 
@@ -2643,6 +2834,251 @@ type ChatPhoto struct {
 	BigFileId string `json:"big_file_id"`
 	// Unique file identifier of big (640x640) chat photo, which is supposed to be the same over time and for different bots. Can't be used to download or reuse the file.
 	BigFileUniqueId string `json:"big_file_unique_id"`
+}
+
+// ChatShareTheme (https://core.telegram.org/bots/api#chatsharetheme)
+//
+// This object describes the theme of the screen for sharing a link to a user or a chat. Currently, it can be one of
+//   - ChatShareThemeEmoji
+//   - ChatShareThemeUniqueGift
+type ChatShareTheme interface {
+	GetType() string
+	// MergeChatShareTheme returns a MergedChatShareTheme struct to simplify working with complex telegram types in a non-generic world.
+	MergeChatShareTheme() MergedChatShareTheme
+	// chatShareTheme exists to avoid external types implementing this interface.
+	chatShareTheme()
+}
+
+// Ensure that all subtypes correctly implement the parent interface.
+var (
+	_ ChatShareTheme = ChatShareThemeEmoji{}
+	_ ChatShareTheme = ChatShareThemeUniqueGift{}
+)
+
+// MergedChatShareTheme is a helper type to simplify interactions with the various ChatShareTheme subtypes.
+type MergedChatShareTheme struct {
+	// Type of the theme
+	Type string `json:"type"`
+	// Optional. The emoji; 0-6 regular or custom emoji (Only for emoji)
+	Emojis []EmojiType `json:"emojis,omitempty"`
+	// Optional. Identifier of the backdrop used as the background; omitted if the default background is used. Use getChatShareThemeBackdrops to get details about the backdrop. (Only for emoji)
+	BackgroundBackdropId int64 `json:"background_backdrop_id,omitempty"`
+	// Optional. The gift (Only for unique_gift)
+	Gift *UniqueGift `json:"gift,omitempty"`
+}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v MergedChatShareTheme) GetType() string {
+	return v.Type
+}
+
+// MergedChatShareTheme.chatShareTheme is a dummy method to avoid interface implementation.
+func (v MergedChatShareTheme) chatShareTheme() {}
+
+// MergeChatShareTheme returns itself, as it is already merged.
+func (v MergedChatShareTheme) MergeChatShareTheme() MergedChatShareTheme {
+	return v
+}
+
+type ChatShareThemeUnknown struct {
+	RawType string
+	Data    json.RawMessage
+}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v ChatShareThemeUnknown) GetType() string {
+	return v.RawType
+}
+
+// MergeChatShareTheme returns a MergedChatShareTheme struct to simplify working with types in a non-generic world.
+func (v ChatShareThemeUnknown) MergeChatShareTheme() MergedChatShareTheme {
+	return MergedChatShareTheme{}
+}
+func (v ChatShareThemeUnknown) MarshalJSON() ([]byte, error) {
+	return v.Data, nil
+}
+
+// ChatShareThemeUnknown.chatShareTheme is a dummy method to avoid interface implementation.
+func (v ChatShareThemeUnknown) chatShareTheme() {}
+
+// unmarshalChatShareThemeArray is a JSON unmarshalling helper which allows unmarshalling an array of interfaces
+// using unmarshalChatShareTheme.
+func unmarshalChatShareThemeArray(d json.RawMessage) ([]ChatShareTheme, error) {
+	if len(d) == 0 {
+		return nil, nil
+	}
+
+	var ds []json.RawMessage
+	err := json.Unmarshal(d, &ds)
+	if err != nil {
+		return nil, fmt.Errorf("failed to unmarshal initial ChatShareTheme JSON into an array: %w", err)
+	}
+
+	var vs []ChatShareTheme
+	for idx, d := range ds {
+		v, err := unmarshalChatShareTheme(d)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal ChatShareTheme on array item %d: %w", idx, err)
+		}
+		vs = append(vs, v)
+	}
+
+	return vs, nil
+}
+
+// unmarshalChatShareTheme is a JSON unmarshal helper to marshal the right structs into a ChatShareTheme interface
+// based on the Type field.
+func unmarshalChatShareTheme(d json.RawMessage) (ChatShareTheme, error) {
+	if len(d) == 0 {
+		return nil, nil
+	}
+
+	t := struct {
+		Type string
+	}{}
+	err := json.Unmarshal(d, &t)
+	if err != nil {
+		return nil, fmt.Errorf("failed to unmarshal ChatShareTheme for constant field 'Type': %w", err)
+	}
+
+	switch t.Type {
+	case "emoji":
+		s := ChatShareThemeEmoji{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal ChatShareTheme for value 'emoji': %w", err)
+		}
+		return s, nil
+
+	case "unique_gift":
+		s := ChatShareThemeUniqueGift{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal ChatShareTheme for value 'unique_gift': %w", err)
+		}
+		return s, nil
+
+	}
+	return ChatShareThemeUnknown{RawType: t.Type, Data: d}, nil
+}
+
+// ChatShareThemeBackdrop (https://core.telegram.org/bots/api#chatsharethemebackdrop)
+//
+// This object describes a backdrop, which can be used as the background of a theme of the screen for sharing a link to a user or a chat.
+type ChatShareThemeBackdrop struct {
+	// Unique identifier of the backdrop
+	Id int64 `json:"id"`
+	// Name of the backdrop
+	Name string `json:"name"`
+	// Colors of the backdrop
+	Colors UniqueGiftBackdropColors `json:"colors"`
+}
+
+// ChatShareThemeBackdrops (https://core.telegram.org/bots/api#chatsharethemebackdrops)
+//
+// This object contains a list of backdrops, which can be used as the background of a theme of the screen for sharing a link to a user or a chat.
+type ChatShareThemeBackdrops struct {
+	// The list of backdrops
+	Backdrops []ChatShareThemeBackdrop `json:"backdrops,omitempty"`
+}
+
+// ChatShareThemeEmoji (https://core.telegram.org/bots/api#chatsharethemeemoji)
+//
+// The theme with emoji placed on a background.
+type ChatShareThemeEmoji struct {
+	// The emoji; 0-6 regular or custom emoji
+	Emojis []EmojiType `json:"emojis,omitempty"`
+	// Optional. Identifier of the backdrop used as the background; omitted if the default background is used. Use getChatShareThemeBackdrops to get details about the backdrop.
+	BackgroundBackdropId int64 `json:"background_backdrop_id,omitempty"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *ChatShareThemeEmoji) UnmarshalJSON(b []byte) error {
+	// All fields in ChatShareThemeEmoji, with interface fields as json.RawMessage
+	type tmp struct {
+		Emojis               json.RawMessage `json:"emojis"`
+		BackgroundBackdropId int64           `json:"background_backdrop_id"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal ChatShareThemeEmoji JSON into tmp struct: %w", err)
+	}
+
+	v.Emojis, err = unmarshalEmojiTypeArray(t.Emojis)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Emojis: %w", err)
+	}
+	v.BackgroundBackdropId = t.BackgroundBackdropId
+
+	return nil
+}
+
+// ChatShareThemeEmoji.chatShareTheme is a dummy method to avoid interface implementation.
+func (v ChatShareThemeEmoji) chatShareTheme() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v ChatShareThemeEmoji) GetType() string {
+	return ChatShareThemeTypeEmoji
+}
+
+// MergeChatShareTheme returns a MergedChatShareTheme struct to simplify working with types in a non-generic world.
+func (v ChatShareThemeEmoji) MergeChatShareTheme() MergedChatShareTheme {
+	return MergedChatShareTheme{
+		Type:                 "emoji",
+		Emojis:               v.Emojis,
+		BackgroundBackdropId: v.BackgroundBackdropId,
+	}
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v ChatShareThemeEmoji) MarshalJSON() ([]byte, error) {
+	type alias ChatShareThemeEmoji
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  ChatShareThemeTypeEmoji,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// ChatShareThemeUniqueGift (https://core.telegram.org/bots/api#chatsharethemeuniquegift)
+//
+// The theme based on a unique gift owned by the user or the chat.
+type ChatShareThemeUniqueGift struct {
+	// The gift
+	Gift UniqueGift `json:"gift"`
+}
+
+// ChatShareThemeUniqueGift.chatShareTheme is a dummy method to avoid interface implementation.
+func (v ChatShareThemeUniqueGift) chatShareTheme() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v ChatShareThemeUniqueGift) GetType() string {
+	return ChatShareThemeTypeUniqueGift
+}
+
+// MergeChatShareTheme returns a MergedChatShareTheme struct to simplify working with types in a non-generic world.
+func (v ChatShareThemeUniqueGift) MergeChatShareTheme() MergedChatShareTheme {
+	return MergedChatShareTheme{
+		Type: "unique_gift",
+		Gift: &v.Gift,
+	}
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v ChatShareThemeUniqueGift) MarshalJSON() ([]byte, error) {
+	type alias ChatShareThemeUniqueGift
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  ChatShareThemeTypeUniqueGift,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
 }
 
 // ChatShared (https://core.telegram.org/bots/api#chatshared)
@@ -2720,19 +3156,50 @@ type ChecklistTasksDone struct {
 // ChosenInlineResult (https://core.telegram.org/bots/api#choseninlineresult)
 //
 // Represents a result of an inline query that was chosen by the user and sent to their chat partner.
-// Note: It is necessary to enable inline feedback via @BotFather in order to receive these objects in updates.
+// Note: It is necessary to enable inline feedback via @BotFather or using the parameter inline_feedback_share_denominator of the method setMySettings in order to receive these objects in updates.
 type ChosenInlineResult struct {
 	// The unique identifier for the result that was chosen
 	ResultId string `json:"result_id"`
 	// The user that chose the result
 	From User `json:"from"`
-	// Optional. Sender location, only for bots that require user location
+	// Optional. Sender location, only for bots that enabled user location requests via @BotFather or using the parameter needs_inline_query_location of the method setMySettings
 	Location *Location `json:"location,omitempty"`
 	// Optional. Identifier of the sent inline message. Available only if there is an inline keyboard attached to the message. Will be also received in callback queries and can be used to edit the message.
 	InlineMessageId string `json:"inline_message_id,omitempty"`
 	// The query that was used to obtain the result
 	Query string `json:"query"`
 }
+
+// Community (https://core.telegram.org/bots/api#community)
+//
+// Represents a community (a group of chats).
+type Community struct {
+	// Unique identifier for this community. This number may have more than 32 significant bits and some programming languages may have difficulty/silent defects in interpreting it. But it has at most 52 significant bits, so a signed 64-bit integer or double-precision float type are safe for storing this identifier.
+	Id int64 `json:"id"`
+	// Name of the community
+	Name string `json:"name"`
+}
+
+// CommunityChatAdded (https://core.telegram.org/bots/api#communitychatadded)
+//
+// Describes a service message about a chat or a bot being added to a community.
+type CommunityChatAdded struct {
+	// The new community to which the chat or the bot belongs
+	Community Community `json:"community"`
+}
+
+// CommunityChatJoined (https://core.telegram.org/bots/api#communitychatjoined)
+//
+// Describes a service message about a chat being joined by a user from a community.
+type CommunityChatJoined struct {
+	// The community from which the chat was joined
+	Community Community `json:"community"`
+}
+
+// CommunityChatRemoved (https://core.telegram.org/bots/api#communitychatremoved)
+//
+// Describes a service message about a chat or a bot being removed from a community. Currently holds no information.
+type CommunityChatRemoved struct{}
 
 // Contact (https://core.telegram.org/bots/api#contact)
 //
@@ -2772,7 +3239,7 @@ type Dice struct {
 //
 // Describes a service message about a change in the price of direct messages sent to a channel chat.
 type DirectMessagePriceChanged struct {
-	// True, if direct messages are enabled for the channel chat; false otherwise
+	// True, if direct messages are enabled for the channel chat; False otherwise
 	AreDirectMessagesEnabled bool `json:"are_direct_messages_enabled"`
 	// Optional. The new number of Telegram Stars that must be paid by users for each direct message sent to the channel. Does not apply to users who have been exempted by administrators. Defaults to 0.
 	DirectMessageStarCount int64 `json:"direct_message_star_count,omitempty"`
@@ -2787,6 +3254,11 @@ type DirectMessagesTopic struct {
 	// Optional. Information about the user that created the topic. Currently, it is always present.
 	User *User `json:"user,omitempty"`
 }
+
+// DisabledButton (https://core.telegram.org/bots/api#disabledbutton)
+//
+// This object represents a disabled button which does nothing. Currently holds no information.
+type DisabledButton struct{}
 
 // Document (https://core.telegram.org/bots/api#document)
 //
@@ -2804,6 +3276,204 @@ type Document struct {
 	MimeType string `json:"mime_type,omitempty"`
 	// Optional. File size in bytes. It can be bigger than 2^31 and some programming languages may have difficulty/silent defects in interpreting it. But it has at most 52 significant bits, so a signed 64-bit integer or double-precision float type are safe for storing this value.
 	FileSize int64 `json:"file_size,omitempty"`
+}
+
+// EmojiType (https://core.telegram.org/bots/api#emojitype)
+//
+// This object describes an emoji. Currently, it can be one of
+//   - EmojiTypeEmoji
+//   - EmojiTypeCustomEmoji
+type EmojiType interface {
+	GetType() string
+	// MergeEmojiType returns a MergedEmojiType struct to simplify working with complex telegram types in a non-generic world.
+	MergeEmojiType() MergedEmojiType
+	// emojiType exists to avoid external types implementing this interface.
+	emojiType()
+}
+
+// Ensure that all subtypes correctly implement the parent interface.
+var (
+	_ EmojiType = EmojiTypeEmoji{}
+	_ EmojiType = EmojiTypeCustomEmoji{}
+)
+
+// MergedEmojiType is a helper type to simplify interactions with the various EmojiType subtypes.
+type MergedEmojiType struct {
+	// Type of the emoji
+	Type string `json:"type"`
+	// Optional. The emoji (Only for emoji)
+	Emoji string `json:"emoji,omitempty"`
+	// Optional. Identifier of the custom emoji. Use getCustomEmojiStickers to get full information about the sticker. (Only for custom_emoji)
+	CustomEmojiId string `json:"custom_emoji_id,omitempty"`
+}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v MergedEmojiType) GetType() string {
+	return v.Type
+}
+
+// MergedEmojiType.emojiType is a dummy method to avoid interface implementation.
+func (v MergedEmojiType) emojiType() {}
+
+// MergeEmojiType returns itself, as it is already merged.
+func (v MergedEmojiType) MergeEmojiType() MergedEmojiType {
+	return v
+}
+
+type EmojiTypeUnknown struct {
+	RawType string
+	Data    json.RawMessage
+}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v EmojiTypeUnknown) GetType() string {
+	return v.RawType
+}
+
+// MergeEmojiType returns a MergedEmojiType struct to simplify working with types in a non-generic world.
+func (v EmojiTypeUnknown) MergeEmojiType() MergedEmojiType {
+	return MergedEmojiType{}
+}
+func (v EmojiTypeUnknown) MarshalJSON() ([]byte, error) {
+	return v.Data, nil
+}
+
+// EmojiTypeUnknown.emojiType is a dummy method to avoid interface implementation.
+func (v EmojiTypeUnknown) emojiType() {}
+
+// unmarshalEmojiTypeArray is a JSON unmarshalling helper which allows unmarshalling an array of interfaces
+// using unmarshalEmojiType.
+func unmarshalEmojiTypeArray(d json.RawMessage) ([]EmojiType, error) {
+	if len(d) == 0 {
+		return nil, nil
+	}
+
+	var ds []json.RawMessage
+	err := json.Unmarshal(d, &ds)
+	if err != nil {
+		return nil, fmt.Errorf("failed to unmarshal initial EmojiType JSON into an array: %w", err)
+	}
+
+	var vs []EmojiType
+	for idx, d := range ds {
+		v, err := unmarshalEmojiType(d)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal EmojiType on array item %d: %w", idx, err)
+		}
+		vs = append(vs, v)
+	}
+
+	return vs, nil
+}
+
+// unmarshalEmojiType is a JSON unmarshal helper to marshal the right structs into a EmojiType interface
+// based on the Type field.
+func unmarshalEmojiType(d json.RawMessage) (EmojiType, error) {
+	if len(d) == 0 {
+		return nil, nil
+	}
+
+	t := struct {
+		Type string
+	}{}
+	err := json.Unmarshal(d, &t)
+	if err != nil {
+		return nil, fmt.Errorf("failed to unmarshal EmojiType for constant field 'Type': %w", err)
+	}
+
+	switch t.Type {
+	case "emoji":
+		s := EmojiTypeEmoji{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal EmojiType for value 'emoji': %w", err)
+		}
+		return s, nil
+
+	case "custom_emoji":
+		s := EmojiTypeCustomEmoji{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal EmojiType for value 'custom_emoji': %w", err)
+		}
+		return s, nil
+
+	}
+	return EmojiTypeUnknown{RawType: t.Type, Data: d}, nil
+}
+
+// EmojiTypeCustomEmoji (https://core.telegram.org/bots/api#emojitypecustomemoji)
+//
+// A custom emoji.
+type EmojiTypeCustomEmoji struct {
+	// Identifier of the custom emoji. Use getCustomEmojiStickers to get full information about the sticker.
+	CustomEmojiId string `json:"custom_emoji_id"`
+}
+
+// EmojiTypeCustomEmoji.emojiType is a dummy method to avoid interface implementation.
+func (v EmojiTypeCustomEmoji) emojiType() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v EmojiTypeCustomEmoji) GetType() string {
+	return EmojiTypeTypeCustomEmoji
+}
+
+// MergeEmojiType returns a MergedEmojiType struct to simplify working with types in a non-generic world.
+func (v EmojiTypeCustomEmoji) MergeEmojiType() MergedEmojiType {
+	return MergedEmojiType{
+		Type:          "custom_emoji",
+		CustomEmojiId: v.CustomEmojiId,
+	}
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v EmojiTypeCustomEmoji) MarshalJSON() ([]byte, error) {
+	type alias EmojiTypeCustomEmoji
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  EmojiTypeTypeCustomEmoji,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// EmojiTypeEmoji (https://core.telegram.org/bots/api#emojitypeemoji)
+//
+// A regular emoji.
+type EmojiTypeEmoji struct {
+	// The emoji
+	Emoji string `json:"emoji"`
+}
+
+// EmojiTypeEmoji.emojiType is a dummy method to avoid interface implementation.
+func (v EmojiTypeEmoji) emojiType() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v EmojiTypeEmoji) GetType() string {
+	return EmojiTypeTypeEmoji
+}
+
+// MergeEmojiType returns a MergedEmojiType struct to simplify working with types in a non-generic world.
+func (v EmojiTypeEmoji) MergeEmojiType() MergedEmojiType {
+	return MergedEmojiType{
+		Type:  "emoji",
+		Emoji: v.Emoji,
+	}
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v EmojiTypeEmoji) MarshalJSON() ([]byte, error) {
+	type alias EmojiTypeEmoji
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  EmojiTypeTypeEmoji,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
 }
 
 // EncryptedCredentials (https://core.telegram.org/bots/api#encryptedcredentials)
@@ -2844,6 +3514,16 @@ type EncryptedPassportElement struct {
 	Hash string `json:"hash"`
 }
 
+// EphemeralMessageParameters (https://core.telegram.org/bots/api#ephemeralmessageparameters)
+type EphemeralMessageParameters struct {
+	// Optional. Identifier of the user who will receive the message; required unless the message is sent as an ephemeral reply to a callback query. If omitted, then the parameter chat_id of the method is ignored. If specified together with callback_query_id, then it must be the identifier of the user who pressed the button. Must be omitted for messages sent in chats where the bot isn't a member, unless the message is a reply to an ephemeral message. It is not guaranteed that the user will receive the message, especially if they are offline. See here for more details.
+	ReceiverUserId int64 `json:"receiver_user_id,omitempty"`
+	// Optional. Identifier of the callback query which triggered the message, if any. If specified and receiver_user_id is omitted, then the message is sent as an ephemeral reply to the callback query and will be shown only to the user who pressed the button. Ephemeral replies can't be sent to callback queries from messages in channel direct messages chats. The bot must still answer the callback query using answerCallbackQuery.
+	CallbackQueryId string `json:"callback_query_id,omitempty"`
+	// Optional. Pass True if the ephemeral message must be shown in place of the original message. Must be False for callback queries from ephemeral messages, which must be edited using regular editEphemeralMessage... methods.
+	ReplaceCallbackQueryMessage bool `json:"replace_callback_query_message,omitempty"`
+}
+
 // ExternalReplyInfo (https://core.telegram.org/bots/api#externalreplyinfo)
 //
 // This object contains information about a message that is being replied to, which may come from another chat or forum topic.
@@ -2878,6 +3558,8 @@ type ExternalReplyInfo struct {
 	VideoNote *VideoNote `json:"video_note,omitempty"`
 	// Optional. Message is a voice message, information about the file
 	Voice *Voice `json:"voice,omitempty"`
+	// Optional. Message is an HTML widget, information about the widget
+	Widget *Widget `json:"widget,omitempty"`
 	// Optional. True, if the message media is covered by a spoiler animation
 	HasMediaSpoiler bool `json:"has_media_spoiler,omitempty"`
 	// Optional. Message is a checklist
@@ -2921,6 +3603,7 @@ func (v *ExternalReplyInfo) UnmarshalJSON(b []byte) error {
 		Video              *Video              `json:"video"`
 		VideoNote          *VideoNote          `json:"video_note"`
 		Voice              *Voice              `json:"voice"`
+		Widget             *Widget             `json:"widget"`
 		HasMediaSpoiler    bool                `json:"has_media_spoiler"`
 		Checklist          *Checklist          `json:"checklist"`
 		Contact            *Contact            `json:"contact"`
@@ -2957,6 +3640,7 @@ func (v *ExternalReplyInfo) UnmarshalJSON(b []byte) error {
 	v.Video = t.Video
 	v.VideoNote = t.VideoNote
 	v.Voice = t.Voice
+	v.Widget = t.Widget
 	v.HasMediaSpoiler = t.HasMediaSpoiler
 	v.Checklist = t.Checklist
 	v.Contact = t.Contact
@@ -2990,7 +3674,7 @@ type File struct {
 //
 // Upon receiving a message with this object, Telegram clients will display a reply interface to the user (act as if the user has selected the bot's message and tapped 'Reply'). This can be extremely useful if you want to create user-friendly step-by-step interfaces without having to sacrifice privacy mode. Not supported in channels and for messages sent on behalf of a user account.
 type ForceReply struct {
-	// Shows reply interface to the user, as if they manually selected the bot's message and tapped 'Reply'
+	// Shows reply interface to the user, as if they had manually selected the bot's message and tapped 'Reply'
 	ForceReply bool `json:"force_reply"`
 	// Optional. The placeholder to be shown in the input field when the reply is active; 1-64 characters
 	InputFieldPlaceholder string `json:"input_field_placeholder,omitempty"`
@@ -3289,9 +3973,9 @@ type InlineKeyboardButton struct {
 	Url string `json:"url,omitempty"`
 	// Optional. Data to be sent in a callback query to the bot when the button is pressed, 1-64 bytes
 	CallbackData string `json:"callback_data,omitempty"`
-	// Optional. Description of the Web App that will be launched when the user presses the button. The Web App will be able to send an arbitrary message on behalf of the user using the method answerWebAppQuery. Available only in private chats between a user and the bot. Not supported for messages sent on behalf of a business account.
+	// Optional. Description of the Web App that will be launched when the user presses the button. The Web App will be able to send an arbitrary message on behalf of the user using the method answerWebAppQuery. Available only in private chats between a user and the bot. Not supported for messages sent on behalf of a business account and ephemeral messages.
 	WebApp *WebAppInfo `json:"web_app,omitempty"`
-	// Optional. An HTTPS URL used to automatically authorize the user. Can be used as a replacement for the Telegram Login Widget.
+	// Optional. An HTTPS URL used to automatically authorize the user. Can be used as a replacement for the Telegram Login Widget. Not supported for ephemeral messages.
 	LoginUrl *LoginUrl `json:"login_url,omitempty"`
 	// Optional. If set, pressing the button will prompt the user to select one of their chats, open that chat and insert the bot's username and the specified inline query in the input field. May be empty, in which case just the bot's username will be inserted. Not supported for messages sent in channel direct messages chats and on behalf of a business account.
 	SwitchInlineQuery *string `json:"switch_inline_query,omitempty"`
@@ -3305,6 +3989,8 @@ type InlineKeyboardButton struct {
 	CallbackGame *CallbackGame `json:"callback_game,omitempty"`
 	// Optional. Specify True, to send a Pay button. Substrings "⭐" and "XTR" in the buttons's text will be replaced with a Telegram Star icon. NOTE: This type of button must always be the first button in the first row and can only be used in invoice messages.
 	Pay bool `json:"pay,omitempty"`
+	// Optional. If set, then the button is disabled and does nothing
+	Disabled *DisabledButton `json:"disabled,omitempty"`
 }
 
 // InlineKeyboardMarkup (https://core.telegram.org/bots/api#inlinekeyboardmarkup)
@@ -3313,6 +3999,8 @@ type InlineKeyboardButton struct {
 type InlineKeyboardMarkup struct {
 	// Array of button rows, each represented by an Array of InlineKeyboardButton objects
 	InlineKeyboard [][]InlineKeyboardButton `json:"inline_keyboard,omitempty"`
+	// Optional. Pass True if the reply interface must be shown to the user, as if they had manually selected the bot's message and tapped 'Reply'. The value of the field can't be changed when the inline keyboard is edited.
+	ForceReply bool `json:"force_reply,omitempty"`
 }
 
 // InlineKeyboardMarkup.replyMarkup is a dummy method to avoid interface implementation.
@@ -3332,7 +4020,7 @@ type InlineQuery struct {
 	Offset string `json:"offset"`
 	// Optional. Type of the chat from which the inline query was sent. Can be either "sender" for a private chat with the inline query sender, "private", "group", "supergroup", or "channel". The chat type should be always known for requests sent from official clients and most third-party clients, unless the request was sent from a secret chat.
 	ChatType string `json:"chat_type,omitempty"`
-	// Optional. Sender location, only for bots that request user location
+	// Optional. Sender location, only for bots that enabled user location requests via @BotFather or using the parameter needs_inline_query_location of the method setMySettings
 	Location *Location `json:"location,omitempty"`
 }
 
@@ -3364,6 +4052,8 @@ type InlineQuery struct {
 type InlineQueryResult interface {
 	GetType() string
 	GetId() string
+	// Attach allows for uploading attachments with files.
+	Attach
 	// MergeInlineQueryResult returns a MergedInlineQueryResult struct to simplify working with complex telegram types in a non-generic world.
 	MergeInlineQueryResult() MergedInlineQueryResult
 	// inlineQueryResult exists to avoid external types implementing this interface.
@@ -3420,7 +4110,7 @@ type MergedInlineQueryResult struct {
 	Description string `json:"description,omitempty"`
 	// Optional. A valid file identifier for the GIF file (Only for gif)
 	GifFileId string `json:"gif_file_id,omitempty"`
-	// Optional. Pass True, if the caption must be shown above the message media (Only for gif, mpeg4_gif, photo, video, gif, mpeg4_gif, photo, video)
+	// Optional. Pass True if the caption must be shown above the message media (Only for gif, mpeg4_gif, photo, video, gif, mpeg4_gif, photo, video)
 	ShowCaptionAboveMedia bool `json:"show_caption_above_media,omitempty"`
 	// Optional. A valid file identifier for the MPEG4 file (Only for mpeg4_gif)
 	Mpeg4FileId string `json:"mpeg4_file_id,omitempty"`
@@ -3533,9 +4223,22 @@ func (v MergedInlineQueryResult) GetId() string {
 // MergedInlineQueryResult.inlineQueryResult is a dummy method to avoid interface implementation.
 func (v MergedInlineQueryResult) inlineQueryResult() {}
 
-// MergeInlineQueryResult returns a MergedInlineQueryResult struct to simplify working with types in a non-generic world.
+// MergeInlineQueryResult returns itself, as it is already merged.
 func (v MergedInlineQueryResult) MergeInlineQueryResult() MergedInlineQueryResult {
 	return v
+}
+
+type InlineQueryResults []InlineQueryResult
+
+func (ts InlineQueryResults) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultArticle (https://core.telegram.org/bots/api#inlinequeryresultarticle)
@@ -3602,6 +4305,17 @@ func (v InlineQueryResultArticle) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultArticle) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultAudio (https://core.telegram.org/bots/api#inlinequeryresultaudio)
@@ -3673,6 +4387,17 @@ func (v InlineQueryResultAudio) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultAudio) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultCachedAudio (https://core.telegram.org/bots/api#inlinequeryresultcachedaudio)
 //
 // Represents a link to an MP3 audio file stored on the Telegram servers. By default, this audio file will be sent by the user. Alternatively, you can use input_message_content to send a message with the specified content instead of the audio.
@@ -3731,6 +4456,17 @@ func (v InlineQueryResultCachedAudio) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultCachedAudio) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultCachedDocument (https://core.telegram.org/bots/api#inlinequeryresultcacheddocument)
@@ -3799,6 +4535,17 @@ func (v InlineQueryResultCachedDocument) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultCachedDocument) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultCachedGif (https://core.telegram.org/bots/api#inlinequeryresultcachedgif)
 //
 // Represents a link to an animated GIF file stored on the Telegram servers. By default, this animated GIF file will be sent by the user with an optional caption. Alternatively, you can use input_message_content to send a message with specified content instead of the animation.
@@ -3815,7 +4562,7 @@ type InlineQueryResultCachedGif struct {
 	ParseMode string `json:"parse_mode,omitempty"`
 	// Optional. List of special entities that appear in the caption, which can be specified instead of parse_mode
 	CaptionEntities []MessageEntity `json:"caption_entities,omitempty"`
-	// Optional. Pass True, if the caption must be shown above the message media
+	// Optional. Pass True if the caption must be shown above the message media
 	ShowCaptionAboveMedia bool `json:"show_caption_above_media,omitempty"`
 	// Optional. Inline keyboard attached to the message
 	ReplyMarkup *InlineKeyboardMarkup `json:"reply_markup,omitempty"`
@@ -3865,6 +4612,17 @@ func (v InlineQueryResultCachedGif) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultCachedGif) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultCachedMpeg4Gif (https://core.telegram.org/bots/api#inlinequeryresultcachedmpeg4gif)
 //
 // Represents a link to a video animation (H.264/MPEG-4 AVC video without sound) stored on the Telegram servers. By default, this animated MPEG-4 file will be sent by the user with an optional caption. Alternatively, you can use input_message_content to send a message with the specified content instead of the animation.
@@ -3881,7 +4639,7 @@ type InlineQueryResultCachedMpeg4Gif struct {
 	ParseMode string `json:"parse_mode,omitempty"`
 	// Optional. List of special entities that appear in the caption, which can be specified instead of parse_mode
 	CaptionEntities []MessageEntity `json:"caption_entities,omitempty"`
-	// Optional. Pass True, if the caption must be shown above the message media
+	// Optional. Pass True if the caption must be shown above the message media
 	ShowCaptionAboveMedia bool `json:"show_caption_above_media,omitempty"`
 	// Optional. Inline keyboard attached to the message
 	ReplyMarkup *InlineKeyboardMarkup `json:"reply_markup,omitempty"`
@@ -3931,6 +4689,17 @@ func (v InlineQueryResultCachedMpeg4Gif) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultCachedMpeg4Gif) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultCachedPhoto (https://core.telegram.org/bots/api#inlinequeryresultcachedphoto)
 //
 // Represents a link to a photo stored on the Telegram servers. By default, this photo will be sent by the user with an optional caption. Alternatively, you can use input_message_content to send a message with the specified content instead of the photo.
@@ -3949,7 +4718,7 @@ type InlineQueryResultCachedPhoto struct {
 	ParseMode string `json:"parse_mode,omitempty"`
 	// Optional. List of special entities that appear in the caption, which can be specified instead of parse_mode
 	CaptionEntities []MessageEntity `json:"caption_entities,omitempty"`
-	// Optional. Pass True, if the caption must be shown above the message media
+	// Optional. Pass True if the caption must be shown above the message media
 	ShowCaptionAboveMedia bool `json:"show_caption_above_media,omitempty"`
 	// Optional. Inline keyboard attached to the message
 	ReplyMarkup *InlineKeyboardMarkup `json:"reply_markup,omitempty"`
@@ -3998,6 +4767,17 @@ func (v InlineQueryResultCachedPhoto) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultCachedPhoto) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultCachedSticker (https://core.telegram.org/bots/api#inlinequeryresultcachedsticker)
@@ -4051,6 +4831,17 @@ func (v InlineQueryResultCachedSticker) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultCachedSticker) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultCachedVideo (https://core.telegram.org/bots/api#inlinequeryresultcachedvideo)
 //
 // Represents a link to a video file stored on the Telegram servers. By default, this video file will be sent by the user with an optional caption. Alternatively, you can use input_message_content to send a message with the specified content instead of the video.
@@ -4069,7 +4860,7 @@ type InlineQueryResultCachedVideo struct {
 	ParseMode string `json:"parse_mode,omitempty"`
 	// Optional. List of special entities that appear in the caption, which can be specified instead of parse_mode
 	CaptionEntities []MessageEntity `json:"caption_entities,omitempty"`
-	// Optional. Pass True, if the caption must be shown above the message media
+	// Optional. Pass True if the caption must be shown above the message media
 	ShowCaptionAboveMedia bool `json:"show_caption_above_media,omitempty"`
 	// Optional. Inline keyboard attached to the message
 	ReplyMarkup *InlineKeyboardMarkup `json:"reply_markup,omitempty"`
@@ -4118,6 +4909,17 @@ func (v InlineQueryResultCachedVideo) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultCachedVideo) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultCachedVoice (https://core.telegram.org/bots/api#inlinequeryresultcachedvoice)
@@ -4181,6 +4983,17 @@ func (v InlineQueryResultCachedVoice) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultCachedVoice) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultContact (https://core.telegram.org/bots/api#inlinequeryresultcontact)
@@ -4250,6 +5063,17 @@ func (v InlineQueryResultContact) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultContact) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultDocument (https://core.telegram.org/bots/api#inlinequeryresultdocument)
@@ -4330,6 +5154,17 @@ func (v InlineQueryResultDocument) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultDocument) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultGame (https://core.telegram.org/bots/api#inlinequeryresultgame)
 //
 // Represents a Game.
@@ -4378,6 +5213,11 @@ func (v InlineQueryResultGame) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+// Attach is an empty method to ensure InlineQueryResultGame satisfies any parent interfaces for inputfile containing items.
+func (v InlineQueryResultGame) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InlineQueryResultGif (https://core.telegram.org/bots/api#inlinequeryresultgif)
 //
 // Represents a link to an animated GIF file. By default, this animated GIF file will be sent by the user with optional caption. Alternatively, you can use input_message_content to send a message with the specified content instead of the animation.
@@ -4404,7 +5244,7 @@ type InlineQueryResultGif struct {
 	ParseMode string `json:"parse_mode,omitempty"`
 	// Optional. List of special entities that appear in the caption, which can be specified instead of parse_mode
 	CaptionEntities []MessageEntity `json:"caption_entities,omitempty"`
-	// Optional. Pass True, if the caption must be shown above the message media
+	// Optional. Pass True if the caption must be shown above the message media
 	ShowCaptionAboveMedia bool `json:"show_caption_above_media,omitempty"`
 	// Optional. Inline keyboard attached to the message
 	ReplyMarkup *InlineKeyboardMarkup `json:"reply_markup,omitempty"`
@@ -4457,6 +5297,17 @@ func (v InlineQueryResultGif) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultGif) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultLocation (https://core.telegram.org/bots/api#inlinequeryresultlocation)
@@ -4537,6 +5388,17 @@ func (v InlineQueryResultLocation) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultLocation) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultMpeg4Gif (https://core.telegram.org/bots/api#inlinequeryresultmpeg4gif)
 //
 // Represents a link to a video animation (H.264/MPEG-4 AVC video without sound). By default, this animated MPEG-4 file will be sent by the user with optional caption. Alternatively, you can use input_message_content to send a message with the specified content instead of the animation.
@@ -4563,7 +5425,7 @@ type InlineQueryResultMpeg4Gif struct {
 	ParseMode string `json:"parse_mode,omitempty"`
 	// Optional. List of special entities that appear in the caption, which can be specified instead of parse_mode
 	CaptionEntities []MessageEntity `json:"caption_entities,omitempty"`
-	// Optional. Pass True, if the caption must be shown above the message media
+	// Optional. Pass True if the caption must be shown above the message media
 	ShowCaptionAboveMedia bool `json:"show_caption_above_media,omitempty"`
 	// Optional. Inline keyboard attached to the message
 	ReplyMarkup *InlineKeyboardMarkup `json:"reply_markup,omitempty"`
@@ -4618,6 +5480,17 @@ func (v InlineQueryResultMpeg4Gif) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultMpeg4Gif) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultPhoto (https://core.telegram.org/bots/api#inlinequeryresultphoto)
 //
 // Represents a link to a photo. By default, this photo will be sent by the user with optional caption. Alternatively, you can use input_message_content to send a message with the specified content instead of the photo.
@@ -4642,7 +5515,7 @@ type InlineQueryResultPhoto struct {
 	ParseMode string `json:"parse_mode,omitempty"`
 	// Optional. List of special entities that appear in the caption, which can be specified instead of parse_mode
 	CaptionEntities []MessageEntity `json:"caption_entities,omitempty"`
-	// Optional. Pass True, if the caption must be shown above the message media
+	// Optional. Pass True if the caption must be shown above the message media
 	ShowCaptionAboveMedia bool `json:"show_caption_above_media,omitempty"`
 	// Optional. Inline keyboard attached to the message
 	ReplyMarkup *InlineKeyboardMarkup `json:"reply_markup,omitempty"`
@@ -4694,6 +5567,17 @@ func (v InlineQueryResultPhoto) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultPhoto) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultVenue (https://core.telegram.org/bots/api#inlinequeryresultvenue)
@@ -4777,6 +5661,17 @@ func (v InlineQueryResultVenue) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultVenue) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultVideo (https://core.telegram.org/bots/api#inlinequeryresultvideo)
 //
 // Represents a link to a page containing an embedded video player or a video file. By default, this video file will be sent by the user with an optional caption. Alternatively, you can use input_message_content to send a message with the specified content instead of the video.
@@ -4797,7 +5692,7 @@ type InlineQueryResultVideo struct {
 	ParseMode string `json:"parse_mode,omitempty"`
 	// Optional. List of special entities that appear in the caption, which can be specified instead of parse_mode
 	CaptionEntities []MessageEntity `json:"caption_entities,omitempty"`
-	// Optional. Pass True, if the caption must be shown above the message media
+	// Optional. Pass True if the caption must be shown above the message media
 	ShowCaptionAboveMedia bool `json:"show_caption_above_media,omitempty"`
 	// Optional. Video width
 	VideoWidth int64 `json:"video_width,omitempty"`
@@ -4859,6 +5754,17 @@ func (v InlineQueryResultVideo) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InlineQueryResultVideo) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InlineQueryResultVoice (https://core.telegram.org/bots/api#inlinequeryresultvoice)
@@ -4927,6 +5833,17 @@ func (v InlineQueryResultVoice) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InlineQueryResultVoice) Attach(mediaName string, w *multipart.Writer) error {
+	if v.InputMessageContent != nil {
+		err := v.InputMessageContent.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'input_message_content' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InlineQueryResultsButton (https://core.telegram.org/bots/api#inlinequeryresultsbutton)
 //
 // This object represents a button to be shown above inline query results. You must use exactly one of the optional fields.
@@ -4988,6 +5905,11 @@ type InputContactMessageContent struct {
 // InputContactMessageContent.inputMessageContent is a dummy method to avoid interface implementation.
 func (v InputContactMessageContent) inputMessageContent() {}
 
+// Attach is an empty method to ensure InputContactMessageContent satisfies any parent interfaces for inputfile containing items.
+func (v InputContactMessageContent) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputFile (https://core.telegram.org/bots/api#inputfile)
 //
 // This object represents the contents of a file to be uploaded. Must be posted using multipart/form-data in the usual way that files are uploaded via the browser.
@@ -5009,7 +5931,7 @@ type InputInvoiceMessageContent struct {
 	Prices []LabeledPrice `json:"prices,omitempty"`
 	// Optional. The maximum accepted amount for tips in the smallest units of the currency (integer, not float/double). For example, for a maximum tip of US$ 1.45 pass max_tip_amount = 145. See the exp parameter in currencies.json, it shows the number of digits past the decimal point for each currency (2 for the majority of currencies). Defaults to 0. Not supported for payments in Telegram Stars.
 	MaxTipAmount int64 `json:"max_tip_amount,omitempty"`
-	// Optional. A JSON-serialized array of suggested amounts of tip in the smallest units of the currency (integer, not float/double). At most 4 suggested tip amounts can be specified. The suggested tip amounts must be positive, passed in a strictly increased order and must not exceed max_tip_amount.
+	// Optional. A JSON-serialized Array of suggested amounts of tip in the smallest units of the currency (integer, not float/double). At most 4 suggested tip amounts can be specified. The suggested tip amounts must be positive, passed in a strictly increased order and must not exceed max_tip_amount.
 	SuggestedTipAmounts []int64 `json:"suggested_tip_amounts,omitempty"`
 	// Optional. A JSON-serialized object for data about the invoice, which will be shared with the payment provider. A detailed description of the required fields should be provided by the payment provider.
 	ProviderData string `json:"provider_data,omitempty"`
@@ -5040,6 +5962,11 @@ type InputInvoiceMessageContent struct {
 // InputInvoiceMessageContent.inputMessageContent is a dummy method to avoid interface implementation.
 func (v InputInvoiceMessageContent) inputMessageContent() {}
 
+// Attach is an empty method to ensure InputInvoiceMessageContent satisfies any parent interfaces for inputfile containing items.
+func (v InputInvoiceMessageContent) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputLocationMessageContent (https://core.telegram.org/bots/api#inputlocationmessagecontent)
 //
 // Represents the content of a location message to be sent as the result of an inline query.
@@ -5060,6 +5987,11 @@ type InputLocationMessageContent struct {
 
 // InputLocationMessageContent.inputMessageContent is a dummy method to avoid interface implementation.
 func (v InputLocationMessageContent) inputMessageContent() {}
+
+// Attach is an empty method to ensure InputLocationMessageContent satisfies any parent interfaces for inputfile containing items.
+func (v InputLocationMessageContent) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
 
 // InputMedia (https://core.telegram.org/bots/api#inputmedia)
 //
@@ -5116,7 +6048,7 @@ type InputMediaAnimation struct {
 	ParseMode string `json:"parse_mode,omitempty"`
 	// Optional. List of special entities that appear in the caption, which can be specified instead of parse_mode
 	CaptionEntities []MessageEntity `json:"caption_entities,omitempty"`
-	// Optional. Pass True, if the caption must be shown above the message media
+	// Optional. Pass True if the caption must be shown above the message media
 	ShowCaptionAboveMedia bool `json:"show_caption_above_media,omitempty"`
 	// Optional. Animation width
 	Width int64 `json:"width,omitempty"`
@@ -5164,7 +6096,7 @@ func (v InputMediaAnimation) Attach(mediaName string, w *multipart.Writer) error
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -5233,7 +6165,7 @@ func (v InputMediaAudio) Attach(mediaName string, w *multipart.Writer) error {
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -5298,7 +6230,7 @@ func (v InputMediaDocument) Attach(mediaName string, w *multipart.Writer) error 
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -5309,6 +6241,40 @@ func (v InputMediaDocument) Attach(mediaName string, w *multipart.Writer) error 
 		}
 	}
 
+	return nil
+}
+
+// InputMediaLink (https://core.telegram.org/bots/api#inputmedialink)
+//
+// Represents an HTTP link to be sent.
+type InputMediaLink struct {
+	// HTTP URL of the link
+	Url string `json:"url"`
+}
+
+// InputMediaLink.inputPollOptionMedia is a dummy method to avoid interface implementation.
+func (v InputMediaLink) inputPollOptionMedia() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputMediaLink) GetType() string {
+	return InputPollOptionMediaTypeLink
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputMediaLink) MarshalJSON() ([]byte, error) {
+	type alias InputMediaLink
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputPollOptionMediaTypeLink,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputMediaLink satisfies any parent interfaces for inputfile containing items.
+func (v InputMediaLink) Attach(_ string, _ *multipart.Writer) error {
 	return nil
 }
 
@@ -5326,7 +6292,7 @@ type InputMediaLivePhoto struct {
 	ParseMode string `json:"parse_mode,omitempty"`
 	// Optional. List of special entities that appear in the caption, which can be specified instead of parse_mode
 	CaptionEntities []MessageEntity `json:"caption_entities,omitempty"`
-	// Optional. Pass True, if the caption must be shown above the message media
+	// Optional. Pass True if the caption must be shown above the message media
 	ShowCaptionAboveMedia bool `json:"show_caption_above_media,omitempty"`
 	// Optional. Pass True if the live photo needs to be covered with a spoiler animation
 	HasSpoiler bool `json:"has_spoiler,omitempty"`
@@ -5368,7 +6334,7 @@ func (v InputMediaLivePhoto) Attach(mediaName string, w *multipart.Writer) error
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -5411,6 +6377,11 @@ func (v InputMediaLocation) MarshalJSON() ([]byte, error) {
 // InputMediaLocation.inputPollOptionMedia is a dummy method to avoid interface implementation.
 func (v InputMediaLocation) inputPollOptionMedia() {}
 
+// Attach is an empty method to ensure InputMediaLocation satisfies any parent interfaces for inputfile containing items.
+func (v InputMediaLocation) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputMediaPhoto (https://core.telegram.org/bots/api#inputmediaphoto)
 //
 // Represents a photo to be sent.
@@ -5423,7 +6394,7 @@ type InputMediaPhoto struct {
 	ParseMode string `json:"parse_mode,omitempty"`
 	// Optional. List of special entities that appear in the caption, which can be specified instead of parse_mode
 	CaptionEntities []MessageEntity `json:"caption_entities,omitempty"`
-	// Optional. Pass True, if the caption must be shown above the message media
+	// Optional. Pass True if the caption must be shown above the message media
 	ShowCaptionAboveMedia bool `json:"show_caption_above_media,omitempty"`
 	// Optional. Pass True if the photo needs to be covered with a spoiler animation
 	HasSpoiler bool `json:"has_spoiler,omitempty"`
@@ -5465,7 +6436,7 @@ func (v InputMediaPhoto) Attach(mediaName string, w *multipart.Writer) error {
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -5507,7 +6478,7 @@ func (v InputMediaSticker) Attach(mediaName string, w *multipart.Writer) error {
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -5560,6 +6531,11 @@ func (v InputMediaVenue) MarshalJSON() ([]byte, error) {
 // InputMediaVenue.inputPollOptionMedia is a dummy method to avoid interface implementation.
 func (v InputMediaVenue) inputPollOptionMedia() {}
 
+// Attach is an empty method to ensure InputMediaVenue satisfies any parent interfaces for inputfile containing items.
+func (v InputMediaVenue) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputMediaVideo (https://core.telegram.org/bots/api#inputmediavideo)
 //
 // Represents a video to be sent.
@@ -5578,7 +6554,7 @@ type InputMediaVideo struct {
 	ParseMode string `json:"parse_mode,omitempty"`
 	// Optional. List of special entities that appear in the caption, which can be specified instead of parse_mode
 	CaptionEntities []MessageEntity `json:"caption_entities,omitempty"`
-	// Optional. Pass True, if the caption must be shown above the message media
+	// Optional. Pass True if the caption must be shown above the message media
 	ShowCaptionAboveMedia bool `json:"show_caption_above_media,omitempty"`
 	// Optional. Video width
 	Width int64 `json:"width,omitempty"`
@@ -5628,7 +6604,7 @@ func (v InputMediaVideo) Attach(mediaName string, w *multipart.Writer) error {
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -5642,15 +6618,49 @@ func (v InputMediaVideo) Attach(mediaName string, w *multipart.Writer) error {
 	return nil
 }
 
+// InputMediaVoiceNote (https://core.telegram.org/bots/api#inputmediavoicenote)
+//
+// Represents a voice message file to be sent.
+type InputMediaVoiceNote struct {
+	// Type of the media, must be voice_note
+	Type string `json:"type"`
+	// File to send. Pass a file_id to send a file that exists on the Telegram servers (recommended), pass an HTTP URL for Telegram to get a file from the Internet, or pass "attach://<file_attach_name>" to upload a new one using multipart/form-data under <file_attach_name> name. More information on Sending Files: https://core.telegram.org/bots/api#sending-files
+	Media InputFileOrString `json:"media"`
+	// Optional. Caption of the voice message to be sent, 0-1024 characters after entities parsing
+	Caption string `json:"caption,omitempty"`
+	// Optional. Mode for parsing entities in the voice message caption. See formatting options for more details.
+	ParseMode string `json:"parse_mode,omitempty"`
+	// Optional. List of special entities that appear in the caption, which can be specified instead of parse_mode
+	CaptionEntities []MessageEntity `json:"caption_entities,omitempty"`
+	// Optional. Duration of the voice message in seconds
+	Duration int64 `json:"duration,omitempty"`
+}
+
+func (v InputMediaVoiceNote) Attach(mediaName string, w *multipart.Writer) error {
+	if v.Media != nil {
+		err := v.Media.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InputMessageContent (https://core.telegram.org/bots/api#inputmessagecontent)
 //
-// This object represents the content of a message to be sent as a result of an inline query. Telegram clients currently support the following 5 types:
+// This object represents the content of a message to be sent as a result of an inline query. Telegram clients currently support the following types:
 //   - InputTextMessageContent
+//   - InputRichMessageContent
 //   - InputLocationMessageContent
 //   - InputVenueMessageContent
 //   - InputContactMessageContent
 //   - InputInvoiceMessageContent
+//   - InputWidgetMessageContent
+//   - InputSharedWidgetMessageContent
 type InputMessageContent interface {
+	// Attach allows for uploading attachments with files.
+	Attach
 	// inputMessageContent exists to avoid external types implementing this interface.
 	inputMessageContent()
 }
@@ -5658,10 +6668,13 @@ type InputMessageContent interface {
 // Ensure that all subtypes correctly implement the parent interface.
 var (
 	_ InputMessageContent = InputTextMessageContent{}
+	_ InputMessageContent = InputRichMessageContent{}
 	_ InputMessageContent = InputLocationMessageContent{}
 	_ InputMessageContent = InputVenueMessageContent{}
 	_ InputMessageContent = InputContactMessageContent{}
 	_ InputMessageContent = InputInvoiceMessageContent{}
+	_ InputMessageContent = InputWidgetMessageContent{}
+	_ InputMessageContent = InputSharedWidgetMessageContent{}
 )
 
 // InputPaidMedia (https://core.telegram.org/bots/api#inputpaidmedia)
@@ -5739,7 +6752,7 @@ func (v InputPaidMediaLivePhoto) Attach(mediaName string, w *multipart.Writer) e
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -5784,7 +6797,7 @@ func (v InputPaidMediaPhoto) Attach(mediaName string, w *multipart.Writer) error
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -5843,7 +6856,7 @@ func (v InputPaidMediaVideo) Attach(mediaName string, w *multipart.Writer) error
 	if v.Media != nil {
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -5870,6 +6883,8 @@ func (v InputPaidMediaVideo) Attach(mediaName string, w *multipart.Writer) error
 //   - InputMediaVideo
 type InputPollMedia interface {
 	GetType() string
+	// Attach allows for uploading attachments with files.
+	Attach
 	// inputPollMedia exists to avoid external types implementing this interface.
 	inputPollMedia()
 }
@@ -5900,10 +6915,35 @@ type InputPollOption struct {
 	Media InputPollOptionMedia `json:"media,omitempty"`
 }
 
+func (v InputPollOption) Attach(mediaName string, w *multipart.Writer) error {
+	if v.Media != nil {
+		err := v.Media.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
+type InputPollOptions []InputPollOption
+
+func (ts InputPollOptions) Attach(k string, w *multipart.Writer) error {
+	for idx, item := range ts {
+		err := item.Attach(k+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach to multipart field: %w", err)
+		}
+	}
+
+	return nil
+}
+
 // InputPollOptionMedia (https://core.telegram.org/bots/api#inputpolloptionmedia)
 //
 // This object represents the content of a poll option to be sent. It should be one of
 //   - InputMediaAnimation
+//   - InputMediaLink
 //   - InputMediaLivePhoto
 //   - InputMediaLocation
 //   - InputMediaPhoto
@@ -5912,6 +6952,8 @@ type InputPollOption struct {
 //   - InputMediaVideo
 type InputPollOptionMedia interface {
 	GetType() string
+	// Attach allows for uploading attachments with files.
+	Attach
 	// inputPollOptionMedia exists to avoid external types implementing this interface.
 	inputPollOptionMedia()
 }
@@ -5919,6 +6961,7 @@ type InputPollOptionMedia interface {
 // Ensure that all subtypes correctly implement the parent interface.
 var (
 	_ InputPollOptionMedia = InputMediaAnimation{}
+	_ InputPollOptionMedia = InputMediaLink{}
 	_ InputPollOptionMedia = InputMediaLivePhoto{}
 	_ InputPollOptionMedia = InputMediaLocation{}
 	_ InputPollOptionMedia = InputMediaPhoto{}
@@ -5966,7 +7009,7 @@ func (v MergedInputProfilePhoto) GetType() string {
 // MergedInputProfilePhoto.inputProfilePhoto is a dummy method to avoid interface implementation.
 func (v MergedInputProfilePhoto) inputProfilePhoto() {}
 
-// MergeInputProfilePhoto returns a MergedInputProfilePhoto struct to simplify working with types in a non-generic world.
+// MergeInputProfilePhoto returns itself, as it is already merged.
 func (v MergedInputProfilePhoto) MergeInputProfilePhoto() MergedInputProfilePhoto {
 	return v
 }
@@ -6048,6 +7091,1134 @@ func (v InputProfilePhotoStatic) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+// InputRichBlock (https://core.telegram.org/bots/api#inputrichblock)
+//
+// This object represents a block in a rich formatted message to be sent. Currently, it can be any of the following types:
+//   - InputRichBlockParagraph
+//   - InputRichBlockSectionHeading
+//   - InputRichBlockPreformatted
+//   - InputRichBlockFooter
+//   - InputRichBlockDivider
+//   - InputRichBlockMathematicalExpression
+//   - InputRichBlockAnchor
+//   - InputRichBlockList
+//   - InputRichBlockBlockQuotation
+//   - InputRichBlockExpandableBlockQuotation
+//   - InputRichBlockPullQuotation
+//   - InputRichBlockCollage
+//   - InputRichBlockSlideshow
+//   - InputRichBlockTable
+//   - InputRichBlockDetails
+//   - InputRichBlockMap
+//   - InputRichBlockButtons
+//   - InputRichBlockAnimation
+//   - InputRichBlockAudio
+//   - InputRichBlockDocument
+//   - InputRichBlockPhoto
+//   - InputRichBlockVideo
+//   - InputRichBlockVoiceNote
+//   - InputRichBlockThinking
+type InputRichBlock interface {
+	GetType() string
+	// Attach allows for uploading attachments with files.
+	Attach
+	// inputRichBlock exists to avoid external types implementing this interface.
+	inputRichBlock()
+}
+
+// Ensure that all subtypes correctly implement the parent interface.
+var (
+	_ InputRichBlock = InputRichBlockParagraph{}
+	_ InputRichBlock = InputRichBlockSectionHeading{}
+	_ InputRichBlock = InputRichBlockPreformatted{}
+	_ InputRichBlock = InputRichBlockFooter{}
+	_ InputRichBlock = InputRichBlockDivider{}
+	_ InputRichBlock = InputRichBlockMathematicalExpression{}
+	_ InputRichBlock = InputRichBlockAnchor{}
+	_ InputRichBlock = InputRichBlockList{}
+	_ InputRichBlock = InputRichBlockBlockQuotation{}
+	_ InputRichBlock = InputRichBlockExpandableBlockQuotation{}
+	_ InputRichBlock = InputRichBlockPullQuotation{}
+	_ InputRichBlock = InputRichBlockCollage{}
+	_ InputRichBlock = InputRichBlockSlideshow{}
+	_ InputRichBlock = InputRichBlockTable{}
+	_ InputRichBlock = InputRichBlockDetails{}
+	_ InputRichBlock = InputRichBlockMap{}
+	_ InputRichBlock = InputRichBlockButtons{}
+	_ InputRichBlock = InputRichBlockAnimation{}
+	_ InputRichBlock = InputRichBlockAudio{}
+	_ InputRichBlock = InputRichBlockDocument{}
+	_ InputRichBlock = InputRichBlockPhoto{}
+	_ InputRichBlock = InputRichBlockVideo{}
+	_ InputRichBlock = InputRichBlockVoiceNote{}
+	_ InputRichBlock = InputRichBlockThinking{}
+)
+
+// InputRichBlockAnchor (https://core.telegram.org/bots/api#inputrichblockanchor)
+//
+// A block with an anchor, corresponding to the HTML tag <a> with the attribute name.
+type InputRichBlockAnchor struct {
+	// The name of the anchor
+	Name string `json:"name"`
+}
+
+// InputRichBlockAnchor.inputRichBlock is a dummy method to avoid interface implementation.
+func (v InputRichBlockAnchor) inputRichBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputRichBlockAnchor) GetType() string {
+	return InputRichBlockTypeAnchor
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputRichBlockAnchor) MarshalJSON() ([]byte, error) {
+	type alias InputRichBlockAnchor
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputRichBlockTypeAnchor,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputRichBlockAnchor satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockAnchor) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
+// InputRichBlockAnimation (https://core.telegram.org/bots/api#inputrichblockanimation)
+//
+// A block with an animation, corresponding to the HTML tag <video>.
+type InputRichBlockAnimation struct {
+	// The animation. Caption is ignored.
+	Animation InputMediaAnimation `json:"animation"`
+	// Optional. Caption of the block
+	Caption *RichBlockCaption `json:"caption,omitempty"`
+}
+
+// InputRichBlockAnimation.inputRichBlock is a dummy method to avoid interface implementation.
+func (v InputRichBlockAnimation) inputRichBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputRichBlockAnimation) GetType() string {
+	return InputRichBlockTypeAnimation
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputRichBlockAnimation) MarshalJSON() ([]byte, error) {
+	type alias InputRichBlockAnimation
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputRichBlockTypeAnimation,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+func (v InputRichBlockAnimation) Attach(mediaName string, w *multipart.Writer) error {
+	if err := v.Animation.Attach(mediaName, w); err != nil {
+		return fmt.Errorf("failed to attach 'animation' input file for %s: %w", mediaName, err)
+	}
+
+	return nil
+}
+
+// InputRichBlockAudio (https://core.telegram.org/bots/api#inputrichblockaudio)
+//
+// A block with a music file, corresponding to the HTML tag <audio>.
+type InputRichBlockAudio struct {
+	// The audio. Caption is ignored.
+	Audio InputMediaAudio `json:"audio"`
+	// Optional. Caption of the block
+	Caption *RichBlockCaption `json:"caption,omitempty"`
+}
+
+// InputRichBlockAudio.inputRichBlock is a dummy method to avoid interface implementation.
+func (v InputRichBlockAudio) inputRichBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputRichBlockAudio) GetType() string {
+	return InputRichBlockTypeAudio
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputRichBlockAudio) MarshalJSON() ([]byte, error) {
+	type alias InputRichBlockAudio
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputRichBlockTypeAudio,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+func (v InputRichBlockAudio) Attach(mediaName string, w *multipart.Writer) error {
+	if err := v.Audio.Attach(mediaName, w); err != nil {
+		return fmt.Errorf("failed to attach 'audio' input file for %s: %w", mediaName, err)
+	}
+
+	return nil
+}
+
+// InputRichBlockBlockQuotation (https://core.telegram.org/bots/api#inputrichblockblockquotation)
+//
+// A block quotation, corresponding to the HTML tag <blockquote>.
+type InputRichBlockBlockQuotation struct {
+	// Content of the block
+	Blocks []InputRichBlock `json:"blocks,omitempty"`
+	// Optional. Credit of the block
+	Credit RichText `json:"credit,omitempty"`
+}
+
+// InputRichBlockBlockQuotation.inputRichBlock is a dummy method to avoid interface implementation.
+func (v InputRichBlockBlockQuotation) inputRichBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputRichBlockBlockQuotation) GetType() string {
+	return InputRichBlockTypeBlockquote
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputRichBlockBlockQuotation) MarshalJSON() ([]byte, error) {
+	type alias InputRichBlockBlockQuotation
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputRichBlockTypeBlockquote,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+func (v InputRichBlockBlockQuotation) Attach(mediaName string, w *multipart.Writer) error {
+	for idx, item := range v.Blocks {
+		if item == nil {
+			continue
+		}
+		err := item.Attach(mediaName+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'blocks' input file %d for %s: %w", idx, mediaName, err)
+		}
+	}
+
+	return nil
+}
+
+// InputRichBlockButtons (https://core.telegram.org/bots/api#inputrichblockbuttons)
+//
+// A block containing a list of buttons that are shown in one row, corresponding to the custom HTML tag <tg-button-row>.
+type InputRichBlockButtons struct {
+	// List of 1-8 buttons to send
+	Buttons []RichMessageButton `json:"buttons,omitempty"`
+	// Optional. Horizontal alignment of the buttons. Currently, must be one of "left", "center", or "right".
+	Align string `json:"align,omitempty"`
+}
+
+// InputRichBlockButtons.inputRichBlock is a dummy method to avoid interface implementation.
+func (v InputRichBlockButtons) inputRichBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputRichBlockButtons) GetType() string {
+	return InputRichBlockTypeButtons
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputRichBlockButtons) MarshalJSON() ([]byte, error) {
+	type alias InputRichBlockButtons
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputRichBlockTypeButtons,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputRichBlockButtons satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockButtons) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
+// InputRichBlockCollage (https://core.telegram.org/bots/api#inputrichblockcollage)
+//
+// A collage, corresponding to the custom HTML tag <tg-collage>.
+type InputRichBlockCollage struct {
+	// Elements of the collage
+	Blocks []InputRichBlock `json:"blocks,omitempty"`
+	// Optional. Caption of the block
+	Caption *RichBlockCaption `json:"caption,omitempty"`
+}
+
+// InputRichBlockCollage.inputRichBlock is a dummy method to avoid interface implementation.
+func (v InputRichBlockCollage) inputRichBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputRichBlockCollage) GetType() string {
+	return InputRichBlockTypeCollage
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputRichBlockCollage) MarshalJSON() ([]byte, error) {
+	type alias InputRichBlockCollage
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputRichBlockTypeCollage,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+func (v InputRichBlockCollage) Attach(mediaName string, w *multipart.Writer) error {
+	for idx, item := range v.Blocks {
+		if item == nil {
+			continue
+		}
+		err := item.Attach(mediaName+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'blocks' input file %d for %s: %w", idx, mediaName, err)
+		}
+	}
+
+	return nil
+}
+
+// InputRichBlockDetails (https://core.telegram.org/bots/api#inputrichblockdetails)
+//
+// An expandable block for details disclosure, corresponding to the HTML tag <details>.
+type InputRichBlockDetails struct {
+	// Always shown summary of the block
+	Summary RichText `json:"summary"`
+	// Content of the block
+	Blocks []InputRichBlock `json:"blocks,omitempty"`
+	// Optional. Pass True if the content of the block is visible by default
+	IsOpen bool `json:"is_open,omitempty"`
+}
+
+// InputRichBlockDetails.inputRichBlock is a dummy method to avoid interface implementation.
+func (v InputRichBlockDetails) inputRichBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputRichBlockDetails) GetType() string {
+	return InputRichBlockTypeDetails
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputRichBlockDetails) MarshalJSON() ([]byte, error) {
+	type alias InputRichBlockDetails
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputRichBlockTypeDetails,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+func (v InputRichBlockDetails) Attach(mediaName string, w *multipart.Writer) error {
+	for idx, item := range v.Blocks {
+		if item == nil {
+			continue
+		}
+		err := item.Attach(mediaName+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'blocks' input file %d for %s: %w", idx, mediaName, err)
+		}
+	}
+
+	return nil
+}
+
+// InputRichBlockDivider (https://core.telegram.org/bots/api#inputrichblockdivider)
+//
+// A divider, corresponding to the HTML tag <hr/>.
+type InputRichBlockDivider struct{}
+
+// InputRichBlockDivider.inputRichBlock is a dummy method to avoid interface implementation.
+func (v InputRichBlockDivider) inputRichBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputRichBlockDivider) GetType() string {
+	return InputRichBlockTypeDivider
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputRichBlockDivider) MarshalJSON() ([]byte, error) {
+	type alias InputRichBlockDivider
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputRichBlockTypeDivider,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputRichBlockDivider satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockDivider) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
+// InputRichBlockDocument (https://core.telegram.org/bots/api#inputrichblockdocument)
+//
+// A block with a general file, corresponding to the custom HTML tag <tg-document>.
+type InputRichBlockDocument struct {
+	// The document. Caption is ignored.
+	Document InputMediaDocument `json:"document"`
+	// Optional. Caption of the block
+	Caption *RichBlockCaption `json:"caption,omitempty"`
+}
+
+// InputRichBlockDocument.inputRichBlock is a dummy method to avoid interface implementation.
+func (v InputRichBlockDocument) inputRichBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputRichBlockDocument) GetType() string {
+	return InputRichBlockTypeDocument
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputRichBlockDocument) MarshalJSON() ([]byte, error) {
+	type alias InputRichBlockDocument
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputRichBlockTypeDocument,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+func (v InputRichBlockDocument) Attach(mediaName string, w *multipart.Writer) error {
+	if err := v.Document.Attach(mediaName, w); err != nil {
+		return fmt.Errorf("failed to attach 'document' input file for %s: %w", mediaName, err)
+	}
+
+	return nil
+}
+
+// InputRichBlockExpandableBlockQuotation (https://core.telegram.org/bots/api#inputrichblockexpandableblockquotation)
+//
+// A block quotation, corresponding to the HTML tag <blockquote> with custom attribute "expandable".
+type InputRichBlockExpandableBlockQuotation struct {
+	// Content of the block
+	Blocks []InputRichBlock `json:"blocks,omitempty"`
+	// Optional. Credit of the block
+	Credit RichText `json:"credit,omitempty"`
+}
+
+// InputRichBlockExpandableBlockQuotation.inputRichBlock is a dummy method to avoid interface implementation.
+func (v InputRichBlockExpandableBlockQuotation) inputRichBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputRichBlockExpandableBlockQuotation) GetType() string {
+	return InputRichBlockTypeExpandableBlockquote
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputRichBlockExpandableBlockQuotation) MarshalJSON() ([]byte, error) {
+	type alias InputRichBlockExpandableBlockQuotation
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputRichBlockTypeExpandableBlockquote,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+func (v InputRichBlockExpandableBlockQuotation) Attach(mediaName string, w *multipart.Writer) error {
+	for idx, item := range v.Blocks {
+		if item == nil {
+			continue
+		}
+		err := item.Attach(mediaName+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'blocks' input file %d for %s: %w", idx, mediaName, err)
+		}
+	}
+
+	return nil
+}
+
+// InputRichBlockFooter (https://core.telegram.org/bots/api#inputrichblockfooter)
+//
+// A footer, corresponding to the HTML tag <footer>.
+type InputRichBlockFooter struct {
+	// Text of the block
+	Text RichText `json:"text"`
+}
+
+// InputRichBlockFooter.inputRichBlock is a dummy method to avoid interface implementation.
+func (v InputRichBlockFooter) inputRichBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputRichBlockFooter) GetType() string {
+	return InputRichBlockTypeFooter
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputRichBlockFooter) MarshalJSON() ([]byte, error) {
+	type alias InputRichBlockFooter
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputRichBlockTypeFooter,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputRichBlockFooter satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockFooter) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
+// InputRichBlockList (https://core.telegram.org/bots/api#inputrichblocklist)
+//
+// A list of blocks, corresponding to the HTML tag <ul> or <ol> with multiple nested tags <li>.
+type InputRichBlockList struct {
+	// Items of the list
+	Items []InputRichBlockListItem `json:"items,omitempty"`
+}
+
+// InputRichBlockList.inputRichBlock is a dummy method to avoid interface implementation.
+func (v InputRichBlockList) inputRichBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputRichBlockList) GetType() string {
+	return InputRichBlockTypeList
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputRichBlockList) MarshalJSON() ([]byte, error) {
+	type alias InputRichBlockList
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputRichBlockTypeList,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+func (v InputRichBlockList) Attach(mediaName string, w *multipart.Writer) error {
+	for idx, item := range v.Items {
+		err := item.Attach(mediaName+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'items' input file %d for %s: %w", idx, mediaName, err)
+		}
+	}
+
+	return nil
+}
+
+// InputRichBlockListItem (https://core.telegram.org/bots/api#inputrichblocklistitem)
+//
+// An item of a list to be sent.
+type InputRichBlockListItem struct {
+	// The content of the item
+	Blocks []InputRichBlock `json:"blocks,omitempty"`
+	// Optional. Pass True if the item has a checkbox
+	HasCheckbox bool `json:"has_checkbox,omitempty"`
+	// Optional. Pass True if the item has a checked checkbox
+	IsChecked bool `json:"is_checked,omitempty"`
+	// Optional. For ordered lists, the numeric value of the item label
+	Value int64 `json:"value,omitempty"`
+	// Optional. For ordered lists, the type of the item label; must be one of "a" for lowercase letters, "A" for uppercase letters, "i" for lowercase Roman numerals, "I" for uppercase Roman numerals, or "1" for decimal numbers
+	Type string `json:"type,omitempty"`
+}
+
+func (v InputRichBlockListItem) Attach(mediaName string, w *multipart.Writer) error {
+	for idx, item := range v.Blocks {
+		if item == nil {
+			continue
+		}
+		err := item.Attach(mediaName+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'blocks' input file %d for %s: %w", idx, mediaName, err)
+		}
+	}
+
+	return nil
+}
+
+// InputRichBlockMap (https://core.telegram.org/bots/api#inputrichblockmap)
+//
+// A block with a map, corresponding to the custom HTML tag <tg-map>. The map's width and height must not exceed 10000 in total. The width and height ratio must be at most 20.
+type InputRichBlockMap struct {
+	// Location of the center of the map
+	Location Location `json:"location"`
+	// Optional. Map zoom level; 0-24
+	Zoom int64 `json:"zoom,omitempty"`
+	// Optional. Map width; 0-10000
+	Width int64 `json:"width,omitempty"`
+	// Optional. Map height; 0-10000
+	Height int64 `json:"height,omitempty"`
+	// Optional. Caption of the block
+	Caption *RichBlockCaption `json:"caption,omitempty"`
+}
+
+// InputRichBlockMap.inputRichBlock is a dummy method to avoid interface implementation.
+func (v InputRichBlockMap) inputRichBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputRichBlockMap) GetType() string {
+	return InputRichBlockTypeMap
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputRichBlockMap) MarshalJSON() ([]byte, error) {
+	type alias InputRichBlockMap
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputRichBlockTypeMap,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputRichBlockMap satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockMap) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
+// InputRichBlockMathematicalExpression (https://core.telegram.org/bots/api#inputrichblockmathematicalexpression)
+//
+// A block with a mathematical expression in LaTeX format, corresponding to the custom HTML tag <tg-math-block>.
+type InputRichBlockMathematicalExpression struct {
+	// The mathematical expression in LaTeX format
+	Expression string `json:"expression"`
+}
+
+// InputRichBlockMathematicalExpression.inputRichBlock is a dummy method to avoid interface implementation.
+func (v InputRichBlockMathematicalExpression) inputRichBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputRichBlockMathematicalExpression) GetType() string {
+	return InputRichBlockTypeMathematicalExpression
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputRichBlockMathematicalExpression) MarshalJSON() ([]byte, error) {
+	type alias InputRichBlockMathematicalExpression
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputRichBlockTypeMathematicalExpression,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputRichBlockMathematicalExpression satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockMathematicalExpression) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
+// InputRichBlockParagraph (https://core.telegram.org/bots/api#inputrichblockparagraph)
+//
+// A text paragraph, corresponding to the HTML tag <p>.
+type InputRichBlockParagraph struct {
+	// Text of the block
+	Text RichText `json:"text"`
+}
+
+// InputRichBlockParagraph.inputRichBlock is a dummy method to avoid interface implementation.
+func (v InputRichBlockParagraph) inputRichBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputRichBlockParagraph) GetType() string {
+	return InputRichBlockTypeParagraph
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputRichBlockParagraph) MarshalJSON() ([]byte, error) {
+	type alias InputRichBlockParagraph
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputRichBlockTypeParagraph,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputRichBlockParagraph satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockParagraph) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
+// InputRichBlockPhoto (https://core.telegram.org/bots/api#inputrichblockphoto)
+//
+// A block with a photo, corresponding to the HTML tag <img>.
+type InputRichBlockPhoto struct {
+	// The photo. Caption is ignored.
+	Photo InputMediaPhoto `json:"photo"`
+	// Optional. Caption of the block
+	Caption *RichBlockCaption `json:"caption,omitempty"`
+}
+
+// InputRichBlockPhoto.inputRichBlock is a dummy method to avoid interface implementation.
+func (v InputRichBlockPhoto) inputRichBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputRichBlockPhoto) GetType() string {
+	return InputRichBlockTypePhoto
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputRichBlockPhoto) MarshalJSON() ([]byte, error) {
+	type alias InputRichBlockPhoto
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputRichBlockTypePhoto,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+func (v InputRichBlockPhoto) Attach(mediaName string, w *multipart.Writer) error {
+	if err := v.Photo.Attach(mediaName, w); err != nil {
+		return fmt.Errorf("failed to attach 'photo' input file for %s: %w", mediaName, err)
+	}
+
+	return nil
+}
+
+// InputRichBlockPreformatted (https://core.telegram.org/bots/api#inputrichblockpreformatted)
+//
+// A preformatted text block, corresponding to the nested HTML tags <pre> and <code>.
+type InputRichBlockPreformatted struct {
+	// Text of the block
+	Text RichText `json:"text"`
+	// Optional. The programming language of the text
+	Language string `json:"language,omitempty"`
+}
+
+// InputRichBlockPreformatted.inputRichBlock is a dummy method to avoid interface implementation.
+func (v InputRichBlockPreformatted) inputRichBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputRichBlockPreformatted) GetType() string {
+	return InputRichBlockTypePre
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputRichBlockPreformatted) MarshalJSON() ([]byte, error) {
+	type alias InputRichBlockPreformatted
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputRichBlockTypePre,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputRichBlockPreformatted satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockPreformatted) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
+// InputRichBlockPullQuotation (https://core.telegram.org/bots/api#inputrichblockpullquotation)
+//
+// A quotation with centered text, loosely corresponding to the HTML tag <aside>.
+type InputRichBlockPullQuotation struct {
+	// Text of the block
+	Text RichText `json:"text"`
+	// Optional. Credit of the block
+	Credit RichText `json:"credit,omitempty"`
+}
+
+// InputRichBlockPullQuotation.inputRichBlock is a dummy method to avoid interface implementation.
+func (v InputRichBlockPullQuotation) inputRichBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputRichBlockPullQuotation) GetType() string {
+	return InputRichBlockTypePullquote
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputRichBlockPullQuotation) MarshalJSON() ([]byte, error) {
+	type alias InputRichBlockPullQuotation
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputRichBlockTypePullquote,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputRichBlockPullQuotation satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockPullQuotation) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
+// InputRichBlockSectionHeading (https://core.telegram.org/bots/api#inputrichblocksectionheading)
+//
+// A section heading, corresponding to the HTML tags <h1>, <h2>, <h3>, <h4>, <h5>, or <h6>.
+type InputRichBlockSectionHeading struct {
+	// Text of the block
+	Text RichText `json:"text"`
+	// Relative size of the text font; 1-6, 1 is the largest, 6 is the smallest
+	Size int64 `json:"size"`
+}
+
+// InputRichBlockSectionHeading.inputRichBlock is a dummy method to avoid interface implementation.
+func (v InputRichBlockSectionHeading) inputRichBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputRichBlockSectionHeading) GetType() string {
+	return InputRichBlockTypeHeading
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputRichBlockSectionHeading) MarshalJSON() ([]byte, error) {
+	type alias InputRichBlockSectionHeading
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputRichBlockTypeHeading,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputRichBlockSectionHeading satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockSectionHeading) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
+// InputRichBlockSlideshow (https://core.telegram.org/bots/api#inputrichblockslideshow)
+//
+// A slideshow, corresponding to the custom HTML tag <tg-slideshow>.
+type InputRichBlockSlideshow struct {
+	// Elements of the slideshow
+	Blocks []InputRichBlock `json:"blocks,omitempty"`
+	// Optional. Caption of the block
+	Caption *RichBlockCaption `json:"caption,omitempty"`
+}
+
+// InputRichBlockSlideshow.inputRichBlock is a dummy method to avoid interface implementation.
+func (v InputRichBlockSlideshow) inputRichBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputRichBlockSlideshow) GetType() string {
+	return InputRichBlockTypeSlideshow
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputRichBlockSlideshow) MarshalJSON() ([]byte, error) {
+	type alias InputRichBlockSlideshow
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputRichBlockTypeSlideshow,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+func (v InputRichBlockSlideshow) Attach(mediaName string, w *multipart.Writer) error {
+	for idx, item := range v.Blocks {
+		if item == nil {
+			continue
+		}
+		err := item.Attach(mediaName+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'blocks' input file %d for %s: %w", idx, mediaName, err)
+		}
+	}
+
+	return nil
+}
+
+// InputRichBlockTable (https://core.telegram.org/bots/api#inputrichblocktable)
+//
+// A table, corresponding to the HTML tag <table>.
+type InputRichBlockTable struct {
+	// Cells of the table
+	Cells [][]RichBlockTableCell `json:"cells,omitempty"`
+	// Optional. Pass True if the table has borders
+	IsBordered bool `json:"is_bordered,omitempty"`
+	// Optional. Pass True if the table is striped
+	IsStriped bool `json:"is_striped,omitempty"`
+	// Optional. Pass True if table cells must have smaller indents
+	IsCompact bool `json:"is_compact,omitempty"`
+	// Optional. Caption of the table
+	Caption RichText `json:"caption,omitempty"`
+}
+
+// InputRichBlockTable.inputRichBlock is a dummy method to avoid interface implementation.
+func (v InputRichBlockTable) inputRichBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputRichBlockTable) GetType() string {
+	return InputRichBlockTypeTable
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputRichBlockTable) MarshalJSON() ([]byte, error) {
+	type alias InputRichBlockTable
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputRichBlockTypeTable,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputRichBlockTable satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockTable) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
+// InputRichBlockThinking (https://core.telegram.org/bots/api#inputrichblockthinking)
+//
+// A block with a "Thinking..." placeholder, corresponding to the custom HTML tag <tg-thinking>. The block may be used only in sendRichMessageDraft, therefore it can't be received in messages. See https://t.me/addemoji/AIActions for examples of custom emoji that are recommended for usage in the block.
+type InputRichBlockThinking struct {
+	// Text of the block. See https://t.me/addemoji/AIActions for examples of custom emoji that are recommended for usage in the block.
+	Text RichText `json:"text"`
+}
+
+// InputRichBlockThinking.inputRichBlock is a dummy method to avoid interface implementation.
+func (v InputRichBlockThinking) inputRichBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputRichBlockThinking) GetType() string {
+	return InputRichBlockTypeThinking
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputRichBlockThinking) MarshalJSON() ([]byte, error) {
+	type alias InputRichBlockThinking
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputRichBlockTypeThinking,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// Attach is an empty method to ensure InputRichBlockThinking satisfies any parent interfaces for inputfile containing items.
+func (v InputRichBlockThinking) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
+// InputRichBlockVideo (https://core.telegram.org/bots/api#inputrichblockvideo)
+//
+// A block with a video, corresponding to the HTML tag <video>.
+type InputRichBlockVideo struct {
+	// The video. Caption is ignored.
+	Video InputMediaVideo `json:"video"`
+	// Optional. Caption of the block
+	Caption *RichBlockCaption `json:"caption,omitempty"`
+}
+
+// InputRichBlockVideo.inputRichBlock is a dummy method to avoid interface implementation.
+func (v InputRichBlockVideo) inputRichBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputRichBlockVideo) GetType() string {
+	return InputRichBlockTypeVideo
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputRichBlockVideo) MarshalJSON() ([]byte, error) {
+	type alias InputRichBlockVideo
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputRichBlockTypeVideo,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+func (v InputRichBlockVideo) Attach(mediaName string, w *multipart.Writer) error {
+	if err := v.Video.Attach(mediaName, w); err != nil {
+		return fmt.Errorf("failed to attach 'video' input file for %s: %w", mediaName, err)
+	}
+
+	return nil
+}
+
+// InputRichBlockVoiceNote (https://core.telegram.org/bots/api#inputrichblockvoicenote)
+//
+// A block with a voice note, corresponding to the HTML tag <audio>.
+type InputRichBlockVoiceNote struct {
+	// The voice note. Caption is ignored.
+	VoiceNote InputMediaVoiceNote `json:"voice_note"`
+	// Optional. Caption of the block
+	Caption *RichBlockCaption `json:"caption,omitempty"`
+}
+
+// InputRichBlockVoiceNote.inputRichBlock is a dummy method to avoid interface implementation.
+func (v InputRichBlockVoiceNote) inputRichBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v InputRichBlockVoiceNote) GetType() string {
+	return InputRichBlockTypeVoiceNote
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v InputRichBlockVoiceNote) MarshalJSON() ([]byte, error) {
+	type alias InputRichBlockVoiceNote
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  InputRichBlockTypeVoiceNote,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+func (v InputRichBlockVoiceNote) Attach(mediaName string, w *multipart.Writer) error {
+	if err := v.VoiceNote.Attach(mediaName, w); err != nil {
+		return fmt.Errorf("failed to attach 'voice_note' input file for %s: %w", mediaName, err)
+	}
+
+	return nil
+}
+
+// InputRichMessage (https://core.telegram.org/bots/api#inputrichmessage)
+//
+// Describes a rich message to be sent. Exactly one of the fields html, markdown, or blocks must be used.
+type InputRichMessage struct {
+	// Optional. Content of the rich message to send described as a list of blocks
+	Blocks []InputRichBlock `json:"blocks,omitempty"`
+	// Optional. Content of the rich message to send described using HTML formatting. See rich message formatting options for more details. Use media field to specify the media used in the message.
+	Html string `json:"html,omitempty"`
+	// Optional. Content of the rich message to send described using Markdown formatting. See rich message formatting options for more details. Use media field to specify the media used in the message.
+	Markdown string `json:"markdown,omitempty"`
+	// Optional. List of media that are specified in the markdown or html fields using tg://photo?id=, tg://video?id=, tg://document?id=, and tg://audio?id= links
+	Media []InputRichMessageMedia `json:"media,omitempty"`
+	// Optional. Pass True if the rich message must be shown right-to-left
+	IsRtl bool `json:"is_rtl,omitempty"`
+	// Optional. Pass True to skip automatic detection of entities (e.g., URLs, email addresses, username mentions, hashtags, cashtags, bot commands, or phone numbers) in the text
+	SkipEntityDetection bool `json:"skip_entity_detection,omitempty"`
+}
+
+func (v InputRichMessage) Attach(mediaName string, w *multipart.Writer) error {
+	for idx, item := range v.Blocks {
+		if item == nil {
+			continue
+		}
+		err := item.Attach(mediaName+"_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'blocks' input file %d for %s: %w", idx, mediaName, err)
+		}
+	}
+
+	for idx, item := range v.Media {
+		err := item.Attach(mediaName+"-media_"+strconv.Itoa(idx), w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'media' input file %d for %s: %w", idx, mediaName, err)
+		}
+	}
+
+	return nil
+}
+
+// InputRichMessageContent (https://core.telegram.org/bots/api#inputrichmessagecontent)
+//
+// Represents the content of a rich message to be sent as the result of an inline query.
+type InputRichMessageContent struct {
+	// The message to be sent. Only previously uploaded files may be used in the message.
+	RichMessage InputRichMessage `json:"rich_message"`
+}
+
+// InputRichMessageContent.inputMessageContent is a dummy method to avoid interface implementation.
+func (v InputRichMessageContent) inputMessageContent() {}
+
+func (v InputRichMessageContent) Attach(mediaName string, w *multipart.Writer) error {
+	if err := v.RichMessage.Attach(mediaName, w); err != nil {
+		return fmt.Errorf("failed to attach 'rich_message' input file for %s: %w", mediaName, err)
+	}
+
+	return nil
+}
+
+// InputRichMessageMedia (https://core.telegram.org/bots/api#inputrichmessagemedia)
+//
+// Describes a media element embedded in an outgoing rich message.
+type InputRichMessageMedia struct {
+	// Unique identifier of the media used in a tg://photo?id=, tg://video?id=, tg://document?id=, or tg://audio?id= link. 1-64 characters, only A-Z, a-z, 0-9, _ and - are allowed.
+	Id string `json:"id"`
+	// The media to be sent. Everything except the media itself and its properties is ignored.
+	Media InputMedia `json:"media"`
+}
+
+func (v InputRichMessageMedia) Attach(mediaName string, w *multipart.Writer) error {
+	if v.Media != nil {
+		err := v.Media.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
+// InputSharedWidgetMessageContent (https://core.telegram.org/bots/api#inputsharedwidgetmessagecontent)
+//
+// Represents the content of a message with a shared widget to be sent as the result of an inline query. Currently, widgets can't be sent in response to inline queries in the production environment.
+type InputSharedWidgetMessageContent struct {
+	// Unique identifier of the shared widget created by the bot
+	WidgetId string `json:"widget_id"`
+	// Optional. Data of the widget, which is specific to the message, 0-1024 bytes
+	ChatData string `json:"chat_data,omitempty"`
+	// Optional. Widget caption, 0-1024 characters after entities parsing
+	Caption string `json:"caption,omitempty"`
+	// Optional. Mode for parsing entities in the widget caption. See formatting options for more details.
+	ParseMode string `json:"parse_mode,omitempty"`
+	// Optional. List of special entities that appear in the caption, which can be specified instead of parse_mode
+	CaptionEntities []MessageEntity `json:"caption_entities,omitempty"`
+	// Optional. Pass True if the caption must be shown above the widget
+	ShowCaptionAboveMedia bool `json:"show_caption_above_media,omitempty"`
+}
+
+// InputSharedWidgetMessageContent.inputMessageContent is a dummy method to avoid interface implementation.
+func (v InputSharedWidgetMessageContent) inputMessageContent() {}
+
+// Attach is an empty method to ensure InputSharedWidgetMessageContent satisfies any parent interfaces for inputfile containing items.
+func (v InputSharedWidgetMessageContent) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputSticker (https://core.telegram.org/bots/api#inputsticker)
 //
 // This object describes a sticker to be added to a sticker set.
@@ -6068,7 +8239,7 @@ func (v InputSticker) Attach(mediaName string, w *multipart.Writer) error {
 	if v.Sticker != nil {
 		err := v.Sticker.Attach(mediaName, w)
 		if err != nil {
-			return fmt.Errorf("failed to attach input file for %s: %w", mediaName, err)
+			return fmt.Errorf("failed to attach 'sticker' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -6131,7 +8302,7 @@ func (v MergedInputStoryContent) GetType() string {
 // MergedInputStoryContent.inputStoryContent is a dummy method to avoid interface implementation.
 func (v MergedInputStoryContent) inputStoryContent() {}
 
-// MergeInputStoryContent returns a MergedInputStoryContent struct to simplify working with types in a non-generic world.
+// MergeInputStoryContent returns itself, as it is already merged.
 func (v MergedInputStoryContent) MergeInputStoryContent() MergedInputStoryContent {
 	return v
 }
@@ -6236,6 +8407,11 @@ type InputTextMessageContent struct {
 // InputTextMessageContent.inputMessageContent is a dummy method to avoid interface implementation.
 func (v InputTextMessageContent) inputMessageContent() {}
 
+// Attach is an empty method to ensure InputTextMessageContent satisfies any parent interfaces for inputfile containing items.
+func (v InputTextMessageContent) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
 // InputVenueMessageContent (https://core.telegram.org/bots/api#inputvenuemessagecontent)
 //
 // Represents the content of a venue message to be sent as the result of an inline query.
@@ -6260,6 +8436,47 @@ type InputVenueMessageContent struct {
 
 // InputVenueMessageContent.inputMessageContent is a dummy method to avoid interface implementation.
 func (v InputVenueMessageContent) inputMessageContent() {}
+
+// Attach is an empty method to ensure InputVenueMessageContent satisfies any parent interfaces for inputfile containing items.
+func (v InputVenueMessageContent) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
+
+// InputWidgetMessageContent (https://core.telegram.org/bots/api#inputwidgetmessagecontent)
+//
+// Represents the content of a message with an HTML widget to be sent as the result of an inline query. Currently, widgets can't be sent in response to inline queries in the production environment.
+type InputWidgetMessageContent struct {
+	// HTML code of the widget, 1-32768 bytes. The code must not exceed 4096 bytes when compressed by zlib with the maximum compression level.
+	Html string `json:"html"`
+	// Optional. Width of the widget in logical pixels; omit if the widget must occupy the whole width of the message bubble. The width is clamped by the app to the range from 200 to the maximum width of the message bubble.
+	Width int64 `json:"width,omitempty"`
+	// Optional. Height of the widget in logical pixels; omit if the height of the widget isn't fixed. The height is clamped by the app to the range 50-600.
+	Height int64 `json:"height,omitempty"`
+	// Optional. Public data of the widget, 0-1024 bytes, which will be available wherever the widget is shown. If the widget is shared, then all messages with it will have the same public data.
+	PublicData string `json:"public_data,omitempty"`
+	// Optional. Data of the widget, which is specific to the message, 0-1024 bytes
+	ChatData string `json:"chat_data,omitempty"`
+	// Optional. Widget caption, 0-1024 characters after entities parsing
+	Caption string `json:"caption,omitempty"`
+	// Optional. Mode for parsing entities in the widget caption. See formatting options for more details.
+	ParseMode string `json:"parse_mode,omitempty"`
+	// Optional. List of special entities that appear in the caption, which can be specified instead of parse_mode
+	CaptionEntities []MessageEntity `json:"caption_entities,omitempty"`
+	// Optional. Pass True if the caption must be shown above the widget
+	ShowCaptionAboveMedia bool `json:"show_caption_above_media,omitempty"`
+	// Optional. Pass True to allow the widget to send queries to the bot
+	AllowQueries bool `json:"allow_queries,omitempty"`
+	// Optional. Pass True to create a shared widget. Each message sent from the result creates a separate shared widget, whose identifier is received by the bot only in the field widget_id of queries from the widget. To send an existing shared widget in response to an inline query, use InputSharedWidgetMessageContent instead.
+	IsShared bool `json:"is_shared,omitempty"`
+}
+
+// InputWidgetMessageContent.inputMessageContent is a dummy method to avoid interface implementation.
+func (v InputWidgetMessageContent) inputMessageContent() {}
+
+// Attach is an empty method to ensure InputWidgetMessageContent satisfies any parent interfaces for inputfile containing items.
+func (v InputWidgetMessageContent) Attach(_ string, _ *multipart.Writer) error {
+	return nil
+}
 
 // Invoice (https://core.telegram.org/bots/api#invoice)
 //
@@ -6291,7 +8508,7 @@ type KeyboardButton struct {
 	RequestUsers *KeyboardButtonRequestUsers `json:"request_users,omitempty"`
 	// Optional. If specified, pressing the button will open a list of suitable chats. Tapping on a chat will send its identifier to the bot in a "chat_shared" service message. Available in private chats only.
 	RequestChat *KeyboardButtonRequestChat `json:"request_chat,omitempty"`
-	// Optional. If specified, pressing the button will ask the user to create and share a bot that will be managed by the current bot. Available for bots that enabled management of other bots in the @BotFather Mini App. Available in private chats only.
+	// Optional. If specified, pressing the button will ask the user to create and share a bot that will be managed by the current bot. Available for bots that enabled management of other bots in the @BotFather Mini App or using the parameter can_manage_bots of the method setMySettings. Available in private chats only.
 	RequestManagedBot *KeyboardButtonRequestManagedBot `json:"request_managed_bot,omitempty"`
 	// Optional. If True, the user's phone number will be sent as a contact when the button is pressed. Available in private chats only.
 	RequestContact bool `json:"request_contact,omitempty"`
@@ -6347,7 +8564,7 @@ type KeyboardButtonRequestManagedBot struct {
 	RequestId int32 `json:"request_id"`
 	// Optional. Suggested name for the bot
 	SuggestedName string `json:"suggested_name,omitempty"`
-	// Optional. Suggested username for the bot
+	// Optional. Suggested username for the bot. The username must end with "bot". If the user creating the bot has a Telegram Premium subscription, then the username can also end with "agent", "ai", "app", "game", or "gay"; in this case, the username will be assigned to the bot as a secondary username, and a regular username ending with "bot" will be assigned to the bot automatically.
 	SuggestedUsername string `json:"suggested_username,omitempty"`
 }
 
@@ -6379,6 +8596,14 @@ type LabeledPrice struct {
 	Label string `json:"label"`
 	// Price of the product in the smallest units of the currency (integer, not float/double). For example, for a price of US$ 1.45 pass amount = 145. See the exp parameter in currencies.json, it shows the number of digits past the decimal point for each currency (2 for the majority of currencies).
 	Amount int64 `json:"amount"`
+}
+
+// Link (https://core.telegram.org/bots/api#link)
+//
+// Represents an HTTP link.
+type Link struct {
+	// URL of the link
+	Url string `json:"url"`
 }
 
 // LinkPreviewOptions (https://core.telegram.org/bots/api#linkpreviewoptions)
@@ -6453,14 +8678,13 @@ type LocationAddress struct {
 
 // LoginUrl (https://core.telegram.org/bots/api#loginurl)
 //
-// This object represents a parameter of the inline keyboard button used to automatically authorize a user. Serves as a great replacement for the Telegram Login Widget when the user is coming from Telegram. All the user needs to do is tap/click a button and confirm that they want to log in:
-// Telegram apps support these buttons as of version 5.7.
+// This object represents a parameter of the inline keyboard button used to automatically authorize a user. It serves as a great replacement for the Telegram Login Widget when the user is coming from Telegram. All the user needs to do is tap/click a button and confirm that they want to log in:
 type LoginUrl struct {
 	// An HTTPS URL to be opened with user authorization data added to the query string when the button is pressed. If the user refuses to provide authorization data, the original URL without information about the user will be opened. The data added is the same as described in Receiving authorization data. NOTE: You must always check the hash of the received data to verify the authentication and the integrity of the data as described in Checking authorization.
 	Url string `json:"url"`
 	// Optional. New text of the button in forwarded messages
 	ForwardText string `json:"forward_text,omitempty"`
-	// Optional. Username of a bot, which will be used for user authorization. See Setting up a bot for more details. If not specified, the current bot's username will be assumed. The url's domain must be the same as the domain linked with the bot. See Linking your domain to the bot for more details.
+	// Optional. Username of a bot, which will be used for user authorization; not supported in RichMessageButton. See Setting up a bot for more details. If not specified, the current bot's username will be assumed. The url's domain must be the same as the domain linked with the bot. See Linking your domain to the bot for more details.
 	BotUsername *string `json:"bot_username,omitempty"`
 	// Optional. Pass True to request the permission for your bot to send messages to the user
 	RequestWriteAccess bool `json:"request_write_access,omitempty"`
@@ -6528,7 +8752,9 @@ type MaybeInaccessibleMessage interface {
 	// EditReplyMarkup is a helper method for Bot.EditMessageReplyMarkup.
 	EditReplyMarkup(b *Bot, opts *EditMessageReplyMarkupOpts) (*Message, bool, error)
 	// EditText is a helper method for Bot.EditMessageText.
-	EditText(b *Bot, text string, opts *EditMessageTextOpts) (*Message, bool, error)
+	EditText(b *Bot, opts *EditMessageTextOpts) (*Message, bool, error)
+	// EditWidgetData is a helper method for Bot.EditMessageWidgetData.
+	EditWidgetData(b *Bot, opts *EditMessageWidgetDataOpts) (bool, error)
 	// Forward is a helper method for Bot.ForwardMessage.
 	Forward(b *Bot, chatId int64, opts *ForwardMessageOpts) (*Message, error)
 	// Pin is a helper method for Bot.PinChatMessage.
@@ -6590,10 +8816,31 @@ func (v MergedMenuButton) GetType() string {
 // MergedMenuButton.menuButton is a dummy method to avoid interface implementation.
 func (v MergedMenuButton) menuButton() {}
 
-// MergeMenuButton returns a MergedMenuButton struct to simplify working with types in a non-generic world.
+// MergeMenuButton returns itself, as it is already merged.
 func (v MergedMenuButton) MergeMenuButton() MergedMenuButton {
 	return v
 }
+
+type MenuButtonUnknown struct {
+	RawType string
+	Data    json.RawMessage
+}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v MenuButtonUnknown) GetType() string {
+	return v.RawType
+}
+
+// MergeMenuButton returns a MergedMenuButton struct to simplify working with types in a non-generic world.
+func (v MenuButtonUnknown) MergeMenuButton() MergedMenuButton {
+	return MergedMenuButton{}
+}
+func (v MenuButtonUnknown) MarshalJSON() ([]byte, error) {
+	return v.Data, nil
+}
+
+// MenuButtonUnknown.menuButton is a dummy method to avoid interface implementation.
+func (v MenuButtonUnknown) menuButton() {}
 
 // unmarshalMenuButtonArray is a JSON unmarshalling helper which allows unmarshalling an array of interfaces
 // using unmarshalMenuButton.
@@ -6661,7 +8908,7 @@ func unmarshalMenuButton(d json.RawMessage) (MenuButton, error) {
 		return s, nil
 
 	}
-	return nil, fmt.Errorf("unknown interface for MenuButton with Type %v", t.Type)
+	return MenuButtonUnknown{RawType: t.Type, Data: d}, nil
 }
 
 // MenuButtonCommands (https://core.telegram.org/bots/api#menubuttoncommands)
@@ -6774,7 +9021,7 @@ func (v MenuButtonWebApp) MarshalJSON() ([]byte, error) {
 //
 // This object represents a message.
 type Message struct {
-	// Unique message identifier inside this chat. In specific instances (e.g., message containing a video sent to a big chat), the server might automatically schedule a message instead of sending it immediately. In such cases, this field will be 0 and the relevant message will be unusable until it is actually sent.
+	// Unique message identifier inside this chat; 0 for ephemeral messages. In specific instances (e.g., a message containing a video sent to a big chat), the server might automatically schedule a message instead of sending it immediately. In such cases, this field will be 0 and the relevant message will be unusable until it is actually sent.
 	MessageId int64 `json:"message_id"`
 	// Optional. Unique identifier of a message thread or forum topic to which the message belongs; for supergroups and private chats only
 	MessageThreadId int64 `json:"message_thread_id,omitempty"`
@@ -6790,6 +9037,10 @@ type Message struct {
 	SenderBusinessBot *User `json:"sender_business_bot,omitempty"`
 	// Optional. Tag or custom title of the sender of the message; for supergroups only
 	SenderTag string `json:"sender_tag,omitempty"`
+	// Optional. For ephemeral messages, the user who received the message
+	ReceiverUser *User `json:"receiver_user,omitempty"`
+	// Optional. For ephemeral messages, identifier of the ephemeral message inside this chat. The identifier may be reused for another ephemeral message after the message is deleted or expires.
+	EphemeralMessageId int64 `json:"ephemeral_message_id,omitempty"`
 	// Date the message was sent in Unix time. It is always a positive number, representing a valid date.
 	Date int64 `json:"date"`
 	// Optional. The unique identifier for the guest query. Use this identifier with the method answerGuestQuery to send a response message. If non-empty, the message belongs to the chat where the guest bot was summoned, which may not coincide with other existing bot chats sharing the same identifier.
@@ -6804,7 +9055,7 @@ type Message struct {
 	IsTopicMessage bool `json:"is_topic_message,omitempty"`
 	// Optional. True, if the message is a channel post that was automatically forwarded to the connected discussion group
 	IsAutomaticForward bool `json:"is_automatic_forward,omitempty"`
-	// Optional. For replies in the same chat and message thread, the original message. Note that the Message object in this field will not contain further reply_to_message fields even if it itself is a reply.
+	// Optional. For replies in the same chat and message thread, the original message. Note that the Message object in this field will not contain further reply_to_message fields even if it itself is a reply. If the message is a reply to an ephemeral message, then this field may be omitted.
 	ReplyToMessage *Message `json:"reply_to_message,omitempty"`
 	// Optional. Information about the message that is being replied to, which may come from another chat or forum topic
 	ExternalReply *ExternalReplyInfo `json:"external_reply,omitempty"`
@@ -6846,6 +9097,8 @@ type Message struct {
 	SuggestedPostInfo *SuggestedPostInfo `json:"suggested_post_info,omitempty"`
 	// Optional. Unique identifier of the message effect added to the message
 	EffectId string `json:"effect_id,omitempty"`
+	// Optional. Message is a rich formatted message
+	RichMessage *RichMessage `json:"rich_message,omitempty"`
 	// Optional. Message is an animation, information about the animation. For backward compatibility, when this field is set, the document field will also be set.
 	Animation *Animation `json:"animation,omitempty"`
 	// Optional. Message is an audio file, information about the file
@@ -6868,11 +9121,13 @@ type Message struct {
 	VideoNote *VideoNote `json:"video_note,omitempty"`
 	// Optional. Message is a voice message, information about the file
 	Voice *Voice `json:"voice,omitempty"`
-	// Optional. Caption for the animation, audio, document, paid media, photo, video or voice
+	// Optional. Message is an HTML widget, information about the widget
+	Widget *Widget `json:"widget,omitempty"`
+	// Optional. Caption for the animation, audio, document, live photo, paid media, photo, video, voice, or widget
 	Caption string `json:"caption,omitempty"`
 	// Optional. For messages with a caption, special entities like usernames, URLs, bot commands, etc. that appear in the caption
 	CaptionEntities []MessageEntity `json:"caption_entities,omitempty"`
-	// Optional. True, if the caption must be shown above the message media
+	// Optional. True, if the caption must be shown above the message media or the widget
 	ShowCaptionAboveMedia bool `json:"show_caption_above_media,omitempty"`
 	// Optional. True, if the message media is covered by a spoiler animation
 	HasMediaSpoiler bool `json:"has_media_spoiler,omitempty"`
@@ -6936,11 +9191,11 @@ type Message struct {
 	GiftUpgradeSent *GiftInfo `json:"gift_upgrade_sent,omitempty"`
 	// Optional. The domain name of the website on which the user has logged in. More about Telegram Login: https://core.telegram.org/widgets/login
 	ConnectedWebsite string `json:"connected_website,omitempty"`
-	// Optional. Service message: the user allowed the bot to write messages after adding it to the attachment or side menu, launching a Web App from a link, or accepting an explicit request from a Web App sent by the method requestWriteAccess
+	// Optional. Service message: the user allowed the bot to write messages after adding it to the attachment or side menu, launching a Web App from a link, or accepting an explicit request from a Web App sent by the method requestWriteAccess, or the user was invited to the private chat with the bot by the owner of the bot
 	WriteAccessAllowed *WriteAccessAllowed `json:"write_access_allowed,omitempty"`
 	// Optional. Telegram Passport data
 	PassportData *PassportData `json:"passport_data,omitempty"`
-	// Optional. Service message. A user in the chat triggered another user's proximity alert while sharing Live Location.
+	// Optional. Service message: a user in the chat triggered another user's proximity alert while sharing Live Location
 	ProximityAlertTriggered *ProximityAlertTriggered `json:"proximity_alert_triggered,omitempty"`
 	// Optional. Service message: user boosted the chat
 	BoostAdded *ChatBoostAdded `json:"boost_added,omitempty"`
@@ -6950,6 +9205,12 @@ type Message struct {
 	ChecklistTasksDone *ChecklistTasksDone `json:"checklist_tasks_done,omitempty"`
 	// Optional. Service message: tasks were added to a checklist
 	ChecklistTasksAdded *ChecklistTasksAdded `json:"checklist_tasks_added,omitempty"`
+	// Optional. Service message: chat or bot added to a Community
+	CommunityChatAdded *CommunityChatAdded `json:"community_chat_added,omitempty"`
+	// Optional. Service message: chat was joined by a user from a Community
+	CommunityChatJoined *CommunityChatJoined `json:"community_chat_joined,omitempty"`
+	// Optional. Service message: chat or bot removed from a Community
+	CommunityChatRemoved *CommunityChatRemoved `json:"community_chat_removed,omitempty"`
 	// Optional. Service message: the price for paid messages in the corresponding direct messages chat of a channel has changed
 	DirectMessagePriceChanged *DirectMessagePriceChanged `json:"direct_message_price_changed,omitempty"`
 	// Optional. Service message: forum topic created
@@ -6976,6 +9237,8 @@ type Message struct {
 	ManagedBotCreated *ManagedBotCreated `json:"managed_bot_created,omitempty"`
 	// Optional. Service message: the price for paid messages has changed in the chat
 	PaidMessagePriceChanged *PaidMessagePriceChanged `json:"paid_message_price_changed,omitempty"`
+	// Optional. Service message: the sender of the message used a link of the other user, which allows sending messages to the user without paying Telegram Stars
+	PaidMessagesWaived *PaidMessagesWaived `json:"paid_messages_waived,omitempty"`
 	// Optional. Service message: answer option was added to a poll
 	PollOptionAdded *PollOptionAdded `json:"poll_option_added,omitempty"`
 	// Optional. Service message: answer option was deleted from a poll
@@ -6990,6 +9253,8 @@ type Message struct {
 	SuggestedPostPaid *SuggestedPostPaid `json:"suggested_post_paid,omitempty"`
 	// Optional. Service message: payment for a suggested post was refunded
 	SuggestedPostRefunded *SuggestedPostRefunded `json:"suggested_post_refunded,omitempty"`
+	// Optional. Service message: a transfer with a TON wallet
+	TonWalletTransfer *TonWalletTransfer `json:"ton_wallet_transfer,omitempty"`
 	// Optional. Service message: video chat scheduled
 	VideoChatScheduled *VideoChatScheduled `json:"video_chat_scheduled,omitempty"`
 	// Optional. Service message: video chat started
@@ -7016,6 +9281,8 @@ func (v *Message) UnmarshalJSON(b []byte) error {
 		SenderBoostCount              int64                          `json:"sender_boost_count"`
 		SenderBusinessBot             *User                          `json:"sender_business_bot"`
 		SenderTag                     string                         `json:"sender_tag"`
+		ReceiverUser                  *User                          `json:"receiver_user"`
+		EphemeralMessageId            int64                          `json:"ephemeral_message_id"`
 		Date                          int64                          `json:"date"`
 		GuestQueryId                  string                         `json:"guest_query_id"`
 		BusinessConnectionId          string                         `json:"business_connection_id"`
@@ -7044,6 +9311,7 @@ func (v *Message) UnmarshalJSON(b []byte) error {
 		LinkPreviewOptions            *LinkPreviewOptions            `json:"link_preview_options"`
 		SuggestedPostInfo             *SuggestedPostInfo             `json:"suggested_post_info"`
 		EffectId                      string                         `json:"effect_id"`
+		RichMessage                   *RichMessage                   `json:"rich_message"`
 		Animation                     *Animation                     `json:"animation"`
 		Audio                         *Audio                         `json:"audio"`
 		Document                      *Document                      `json:"document"`
@@ -7055,6 +9323,7 @@ func (v *Message) UnmarshalJSON(b []byte) error {
 		Video                         *Video                         `json:"video"`
 		VideoNote                     *VideoNote                     `json:"video_note"`
 		Voice                         *Voice                         `json:"voice"`
+		Widget                        *Widget                        `json:"widget"`
 		Caption                       string                         `json:"caption"`
 		CaptionEntities               []MessageEntity                `json:"caption_entities"`
 		ShowCaptionAboveMedia         bool                           `json:"show_caption_above_media"`
@@ -7096,6 +9365,9 @@ func (v *Message) UnmarshalJSON(b []byte) error {
 		ChatBackgroundSet             *ChatBackground                `json:"chat_background_set"`
 		ChecklistTasksDone            *ChecklistTasksDone            `json:"checklist_tasks_done"`
 		ChecklistTasksAdded           *ChecklistTasksAdded           `json:"checklist_tasks_added"`
+		CommunityChatAdded            *CommunityChatAdded            `json:"community_chat_added"`
+		CommunityChatJoined           *CommunityChatJoined           `json:"community_chat_joined"`
+		CommunityChatRemoved          *CommunityChatRemoved          `json:"community_chat_removed"`
 		DirectMessagePriceChanged     *DirectMessagePriceChanged     `json:"direct_message_price_changed"`
 		ForumTopicCreated             *ForumTopicCreated             `json:"forum_topic_created"`
 		ForumTopicEdited              *ForumTopicEdited              `json:"forum_topic_edited"`
@@ -7109,6 +9381,7 @@ func (v *Message) UnmarshalJSON(b []byte) error {
 		GiveawayCompleted             *GiveawayCompleted             `json:"giveaway_completed"`
 		ManagedBotCreated             *ManagedBotCreated             `json:"managed_bot_created"`
 		PaidMessagePriceChanged       *PaidMessagePriceChanged       `json:"paid_message_price_changed"`
+		PaidMessagesWaived            *PaidMessagesWaived            `json:"paid_messages_waived"`
 		PollOptionAdded               *PollOptionAdded               `json:"poll_option_added"`
 		PollOptionDeleted             *PollOptionDeleted             `json:"poll_option_deleted"`
 		SuggestedPostApproved         *SuggestedPostApproved         `json:"suggested_post_approved"`
@@ -7116,6 +9389,7 @@ func (v *Message) UnmarshalJSON(b []byte) error {
 		SuggestedPostDeclined         *SuggestedPostDeclined         `json:"suggested_post_declined"`
 		SuggestedPostPaid             *SuggestedPostPaid             `json:"suggested_post_paid"`
 		SuggestedPostRefunded         *SuggestedPostRefunded         `json:"suggested_post_refunded"`
+		TonWalletTransfer             *TonWalletTransfer             `json:"ton_wallet_transfer"`
 		VideoChatScheduled            *VideoChatScheduled            `json:"video_chat_scheduled"`
 		VideoChatStarted              *VideoChatStarted              `json:"video_chat_started"`
 		VideoChatEnded                *VideoChatEnded                `json:"video_chat_ended"`
@@ -7137,6 +9411,8 @@ func (v *Message) UnmarshalJSON(b []byte) error {
 	v.SenderBoostCount = t.SenderBoostCount
 	v.SenderBusinessBot = t.SenderBusinessBot
 	v.SenderTag = t.SenderTag
+	v.ReceiverUser = t.ReceiverUser
+	v.EphemeralMessageId = t.EphemeralMessageId
 	v.Date = t.Date
 	v.GuestQueryId = t.GuestQueryId
 	v.BusinessConnectionId = t.BusinessConnectionId
@@ -7168,6 +9444,7 @@ func (v *Message) UnmarshalJSON(b []byte) error {
 	v.LinkPreviewOptions = t.LinkPreviewOptions
 	v.SuggestedPostInfo = t.SuggestedPostInfo
 	v.EffectId = t.EffectId
+	v.RichMessage = t.RichMessage
 	v.Animation = t.Animation
 	v.Audio = t.Audio
 	v.Document = t.Document
@@ -7179,6 +9456,7 @@ func (v *Message) UnmarshalJSON(b []byte) error {
 	v.Video = t.Video
 	v.VideoNote = t.VideoNote
 	v.Voice = t.Voice
+	v.Widget = t.Widget
 	v.Caption = t.Caption
 	v.CaptionEntities = t.CaptionEntities
 	v.ShowCaptionAboveMedia = t.ShowCaptionAboveMedia
@@ -7223,6 +9501,9 @@ func (v *Message) UnmarshalJSON(b []byte) error {
 	v.ChatBackgroundSet = t.ChatBackgroundSet
 	v.ChecklistTasksDone = t.ChecklistTasksDone
 	v.ChecklistTasksAdded = t.ChecklistTasksAdded
+	v.CommunityChatAdded = t.CommunityChatAdded
+	v.CommunityChatJoined = t.CommunityChatJoined
+	v.CommunityChatRemoved = t.CommunityChatRemoved
 	v.DirectMessagePriceChanged = t.DirectMessagePriceChanged
 	v.ForumTopicCreated = t.ForumTopicCreated
 	v.ForumTopicEdited = t.ForumTopicEdited
@@ -7236,6 +9517,7 @@ func (v *Message) UnmarshalJSON(b []byte) error {
 	v.GiveawayCompleted = t.GiveawayCompleted
 	v.ManagedBotCreated = t.ManagedBotCreated
 	v.PaidMessagePriceChanged = t.PaidMessagePriceChanged
+	v.PaidMessagesWaived = t.PaidMessagesWaived
 	v.PollOptionAdded = t.PollOptionAdded
 	v.PollOptionDeleted = t.PollOptionDeleted
 	v.SuggestedPostApproved = t.SuggestedPostApproved
@@ -7243,6 +9525,7 @@ func (v *Message) UnmarshalJSON(b []byte) error {
 	v.SuggestedPostDeclined = t.SuggestedPostDeclined
 	v.SuggestedPostPaid = t.SuggestedPostPaid
 	v.SuggestedPostRefunded = t.SuggestedPostRefunded
+	v.TonWalletTransfer = t.TonWalletTransfer
 	v.VideoChatScheduled = t.VideoChatScheduled
 	v.VideoChatStarted = t.VideoChatStarted
 	v.VideoChatEnded = t.VideoChatEnded
@@ -7283,7 +9566,7 @@ type MessageAutoDeleteTimerChanged struct {
 //
 // This object represents one special entity in a text message. For example, hashtags, usernames, URLs, etc.
 type MessageEntity struct {
-	// Type of the entity. Currently, can be "mention" (@username), "hashtag" (#hashtag or #hashtag@chatusername), "cashtag" ($USD or $USD@chatusername), "bot_command" (/start@jobs_bot), "url" (https://telegram.org), "email" (do-not-reply@telegram.org), "phone_number" (+1-212-555-0123), "bold" (bold text), "italic" (italic text), "underline" (underlined text), "strikethrough" (strikethrough text), "spoiler" (spoiler message), "blockquote" (block quotation), "expandable_blockquote" (collapsed-by-default block quotation), "code" (monowidth string), "pre" (monowidth block), "text_link" (for clickable text URLs), "text_mention" (for users without usernames), "custom_emoji" (for inline custom emoji stickers), or "date_time" (for formatted date and time).
+	// Type of the entity. Currently, can be "mention" (@username), "hashtag" (#hashtag or #hashtag@chatusername), "cashtag" ($USD or $USD@chatusername), "bot_command" (/start@jobs_bot), "url" (https://telegram.org), "email" (do-not-reply@telegram.org), "phone_number" (+1-212-555-0123), "bank_card_number" (bank card number), "ton_address" (address in the TON blockchain), "bold" (bold text), "italic" (italic text), "underline" (underlined text), "strikethrough" (strikethrough text), "spoiler" (spoiler message), "blockquote" (block quotation), "expandable_blockquote" (collapsed-by-default block quotation), "code" (monowidth string), "pre" (monowidth block), "text_link" (for clickable text URLs), "text_mention" (for users without usernames), "custom_emoji" (for inline custom emoji stickers), or "date_time" (for formatted date and time).
 	Type string `json:"type"`
 	// Offset in UTF-16 code units to the start of the entity
 	Offset int64 `json:"offset"`
@@ -7301,6 +9584,18 @@ type MessageEntity struct {
 	UnixTime int64 `json:"unix_time,omitempty"`
 	// Optional. For "date_time" only, the string that defines the formatting of the date and time. See date-time entity formatting for more details.
 	DateTimeFormat string `json:"date_time_format,omitempty"`
+}
+
+// MessageGenerationStopped (https://core.telegram.org/bots/api#messagegenerationstopped)
+//
+// This object describes an update about a user stopping message generation.
+type MessageGenerationStopped struct {
+	// Chat in which the message is generated
+	Chat Chat `json:"chat"`
+	// Optional. Unique identifier of the message thread in which the message is generated
+	MessageThreadId int64 `json:"message_thread_id,omitempty"`
+	// Unique identifier of the message draft which was stopped
+	DraftId int64 `json:"draft_id"`
 }
 
 // MessageId (https://core.telegram.org/bots/api#messageid)
@@ -7368,10 +9663,36 @@ func (v MergedMessageOrigin) GetDate() int64 {
 // MergedMessageOrigin.messageOrigin is a dummy method to avoid interface implementation.
 func (v MergedMessageOrigin) messageOrigin() {}
 
-// MergeMessageOrigin returns a MergedMessageOrigin struct to simplify working with types in a non-generic world.
+// MergeMessageOrigin returns itself, as it is already merged.
 func (v MergedMessageOrigin) MergeMessageOrigin() MergedMessageOrigin {
 	return v
 }
+
+type MessageOriginUnknown struct {
+	RawType string
+	Data    json.RawMessage
+}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v MessageOriginUnknown) GetType() string {
+	return v.RawType
+}
+
+// GetDate is a helper method to easily access the common fields of an interface.
+func (v MessageOriginUnknown) GetDate() int64 {
+	return 0 // Return empty data for unknown entries.
+}
+
+// MergeMessageOrigin returns a MergedMessageOrigin struct to simplify working with types in a non-generic world.
+func (v MessageOriginUnknown) MergeMessageOrigin() MergedMessageOrigin {
+	return MergedMessageOrigin{}
+}
+func (v MessageOriginUnknown) MarshalJSON() ([]byte, error) {
+	return v.Data, nil
+}
+
+// MessageOriginUnknown.messageOrigin is a dummy method to avoid interface implementation.
+func (v MessageOriginUnknown) messageOrigin() {}
 
 // unmarshalMessageOriginArray is a JSON unmarshalling helper which allows unmarshalling an array of interfaces
 // using unmarshalMessageOrigin.
@@ -7447,7 +9768,7 @@ func unmarshalMessageOrigin(d json.RawMessage) (MessageOrigin, error) {
 		return s, nil
 
 	}
-	return nil, fmt.Errorf("unknown interface for MessageOrigin with Type %v", t.Type)
+	return MessageOriginUnknown{RawType: t.Type, Data: d}, nil
 }
 
 // MessageOriginChannel (https://core.telegram.org/bots/api#messageoriginchannel)
@@ -7740,6 +10061,27 @@ var (
 	_ OwnedGift = OwnedGiftUnique{}
 )
 
+type OwnedGiftUnknown struct {
+	RawType string
+	Data    json.RawMessage
+}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v OwnedGiftUnknown) GetType() string {
+	return v.RawType
+}
+
+// GetSendDate is a helper method to easily access the common fields of an interface.
+func (v OwnedGiftUnknown) GetSendDate() int64 {
+	return 0 // Return empty data for unknown entries.
+}
+func (v OwnedGiftUnknown) MarshalJSON() ([]byte, error) {
+	return v.Data, nil
+}
+
+// OwnedGiftUnknown.ownedGift is a dummy method to avoid interface implementation.
+func (v OwnedGiftUnknown) ownedGift() {}
+
 // unmarshalOwnedGiftArray is a JSON unmarshalling helper which allows unmarshalling an array of interfaces
 // using unmarshalOwnedGift.
 func unmarshalOwnedGiftArray(d json.RawMessage) ([]OwnedGift, error) {
@@ -7798,7 +10140,7 @@ func unmarshalOwnedGift(d json.RawMessage) (OwnedGift, error) {
 		return s, nil
 
 	}
-	return nil, fmt.Errorf("unknown interface for OwnedGift with Type %v", t.Type)
+	return OwnedGiftUnknown{RawType: t.Type, Data: d}, nil
 }
 
 // OwnedGiftRegular (https://core.telegram.org/bots/api#ownedgiftregular)
@@ -7966,6 +10308,22 @@ var (
 	_ PaidMedia = PaidMediaVideo{}
 )
 
+type PaidMediaUnknown struct {
+	RawType string
+	Data    json.RawMessage
+}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v PaidMediaUnknown) GetType() string {
+	return v.RawType
+}
+func (v PaidMediaUnknown) MarshalJSON() ([]byte, error) {
+	return v.Data, nil
+}
+
+// PaidMediaUnknown.paidMedia is a dummy method to avoid interface implementation.
+func (v PaidMediaUnknown) paidMedia() {}
+
 // unmarshalPaidMediaArray is a JSON unmarshalling helper which allows unmarshalling an array of interfaces
 // using unmarshalPaidMedia.
 func unmarshalPaidMediaArray(d json.RawMessage) ([]PaidMedia, error) {
@@ -8040,7 +10398,7 @@ func unmarshalPaidMedia(d json.RawMessage) (PaidMedia, error) {
 		return s, nil
 
 	}
-	return nil, fmt.Errorf("unknown interface for PaidMedia with Type %v", t.Type)
+	return PaidMediaUnknown{RawType: t.Type, Data: d}, nil
 }
 
 // PaidMediaInfo (https://core.telegram.org/bots/api#paidmediainfo)
@@ -8213,6 +10571,11 @@ type PaidMessagePriceChanged struct {
 	PaidMessageStarCount int64 `json:"paid_message_star_count"`
 }
 
+// PaidMessagesWaived (https://core.telegram.org/bots/api#paidmessageswaived)
+//
+// Describes a service message about the sender of the message using a link of the other user, which allows sending messages to the user without paying Telegram Stars. Currently holds no information.
+type PaidMessagesWaived struct{}
+
 // PassportData (https://core.telegram.org/bots/api#passportdata)
 //
 // Describes Telegram Passport data shared with the bot by the user.
@@ -8296,7 +10659,7 @@ func (v MergedPassportElementError) GetMessage() string {
 // MergedPassportElementError.passportElementError is a dummy method to avoid interface implementation.
 func (v MergedPassportElementError) passportElementError() {}
 
-// MergePassportElementError returns a MergedPassportElementError struct to simplify working with types in a non-generic world.
+// MergePassportElementError returns itself, as it is already merged.
 func (v MergedPassportElementError) MergePassportElementError() MergedPassportElementError {
 	return v
 }
@@ -8885,6 +11248,8 @@ type PollMedia struct {
 	Audio *Audio `json:"audio,omitempty"`
 	// Optional. Media is a general file, information about the file; currently, can't be received in a poll option
 	Document *Document `json:"document,omitempty"`
+	// Optional. The HTTP link attached to the poll option
+	Link *Link `json:"link,omitempty"`
 	// Optional. Media is a live photo, information about the live photo
 	LivePhoto *LivePhoto `json:"live_photo,omitempty"`
 	// Optional. Media is a shared location, information about the location
@@ -9122,10 +11487,31 @@ func (v MergedReactionType) GetType() string {
 // MergedReactionType.reactionType is a dummy method to avoid interface implementation.
 func (v MergedReactionType) reactionType() {}
 
-// MergeReactionType returns a MergedReactionType struct to simplify working with types in a non-generic world.
+// MergeReactionType returns itself, as it is already merged.
 func (v MergedReactionType) MergeReactionType() MergedReactionType {
 	return v
 }
+
+type ReactionTypeUnknown struct {
+	RawType string
+	Data    json.RawMessage
+}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v ReactionTypeUnknown) GetType() string {
+	return v.RawType
+}
+
+// MergeReactionType returns a MergedReactionType struct to simplify working with types in a non-generic world.
+func (v ReactionTypeUnknown) MergeReactionType() MergedReactionType {
+	return MergedReactionType{}
+}
+func (v ReactionTypeUnknown) MarshalJSON() ([]byte, error) {
+	return v.Data, nil
+}
+
+// ReactionTypeUnknown.reactionType is a dummy method to avoid interface implementation.
+func (v ReactionTypeUnknown) reactionType() {}
 
 // unmarshalReactionTypeArray is a JSON unmarshalling helper which allows unmarshalling an array of interfaces
 // using unmarshalReactionType.
@@ -9193,7 +11579,7 @@ func unmarshalReactionType(d json.RawMessage) (ReactionType, error) {
 		return s, nil
 
 	}
-	return nil, fmt.Errorf("unknown interface for ReactionType with Type %v", t.Type)
+	return ReactionTypeUnknown{RawType: t.Type, Data: d}, nil
 }
 
 // ReactionTypeCustomEmoji (https://core.telegram.org/bots/api#reactiontypecustomemoji)
@@ -9325,16 +11711,18 @@ type RefundedPayment struct {
 type ReplyKeyboardMarkup struct {
 	// Array of button rows, each represented by an Array of KeyboardButton objects
 	Keyboard [][]KeyboardButton `json:"keyboard,omitempty"`
-	// Optional. Requests clients to always show the keyboard when the regular keyboard is hidden. Defaults to false, in which case the custom keyboard can be hidden and opened with a keyboard icon.
+	// Optional. Requests clients to always show the keyboard when the regular keyboard is hidden. Defaults to False, in which case the custom keyboard can be hidden and opened with a keyboard icon.
 	IsPersistent bool `json:"is_persistent,omitempty"`
-	// Optional. Requests clients to resize the keyboard vertically for optimal fit (e.g., make the keyboard smaller if there are just two rows of buttons). Defaults to false, in which case the custom keyboard is always of the same height as the app's standard keyboard.
+	// Optional. Requests clients to resize the keyboard vertically for optimal fit (e.g., make the keyboard smaller if there are just two rows of buttons). Defaults to False, in which case the custom keyboard is always of the same height as the app's standard keyboard.
 	ResizeKeyboard bool `json:"resize_keyboard,omitempty"`
-	// Optional. Requests clients to hide the keyboard as soon as it's been used. The keyboard will still be available, but clients will automatically display the usual letter-keyboard in the chat - the user can press a special button in the input field to see the custom keyboard again. Defaults to false.
+	// Optional. Requests clients to hide the keyboard as soon as it's been used. The keyboard will still be available, but clients will automatically display the usual letter-keyboard in the chat - the user can press a special button in the input field to see the custom keyboard again. Defaults to False.
 	OneTimeKeyboard bool `json:"one_time_keyboard,omitempty"`
 	// Optional. The placeholder to be shown in the input field when the keyboard is active; 1-64 characters
 	InputFieldPlaceholder string `json:"input_field_placeholder,omitempty"`
 	// Optional. Use this parameter if you want to show the keyboard to specific users only. Targets: 1) users that are @mentioned in the text of the Message object; 2) if the bot's message is a reply to a message in the same chat and forum topic, sender of the original message. Example: A user requests to change the bot's language, bot replies to the request with a keyboard to select the new language. Other users in the group don't see the keyboard.
 	Selective bool `json:"selective,omitempty"`
+	// Optional. Pass True if the reply interface must be shown to the user, as if they had manually selected the bot's message and tapped 'Reply'
+	ForceReply bool `json:"force_reply,omitempty"`
 }
 
 // ReplyKeyboardMarkup.replyMarkup is a dummy method to avoid interface implementation.
@@ -9357,19 +11745,23 @@ func (v ReplyKeyboardRemove) replyMarkup() {}
 //
 // Describes reply parameters for the message that is being sent.
 type ReplyParameters struct {
-	// Identifier of the message that will be replied to in the current chat, or in the chat chat_id if it is specified
-	MessageId int64 `json:"message_id"`
-	// Optional. If the message to be replied to is from a different chat, unique identifier for the chat or username of the bot, supergroup or channel in the format @username. Not supported for messages sent on behalf of a business account and messages from channel direct messages chats.
+	// Optional. Identifier of the message that will be replied to in the current chat, or in the chat chat_id if it is specified. Required if ephemeral_message_id isn't specified.
+	MessageId int64 `json:"message_id,omitempty"`
+	// Optional. If the message to be replied to is from a different chat, unique identifier for the chat or username of the bot, supergroup, or channel in the format @username. Not supported for messages sent on behalf of a business account, messages from channel direct messages chats and ephemeral messages.
 	ChatId int64 `json:"chat_id,omitempty"`
-	// Optional. Pass True if the message should be sent even if the specified message to be replied to is not found. Always False for replies in another chat or forum topic. Always True for messages sent on behalf of a business account.
+	// Optional. Identifier of the incoming ephemeral message that will be replied to in the current chat. A reply to an ephemeral message must itself be an ephemeral message. An ephemeral message may only be replied to within 15 seconds of being sent. Required if message_id isn't specified.
+	EphemeralMessageId int64 `json:"ephemeral_message_id,omitempty"`
+	// Optional. Pass True if the message should be sent even if the specified message to be replied to is not found. Always False for replies in another chat or forum topic, and sent ephemeral messages. Always True for messages sent on behalf of a business account.
 	AllowSendingWithoutReply bool `json:"allow_sending_without_reply,omitempty"`
-	// Optional. Quoted part of the message to be replied to; 0-1024 characters after entities parsing. The quote must be an exact substring of the message to be replied to, including bold, italic, underline, strikethrough, spoiler, custom_emoji, and date_time entities. The message will fail to send if the quote isn't found in the original message.
+	// Optional. Quoted part of the message to be replied to; 0-1024 characters after entities parsing. The quote must be an exact substring of the message to be replied to, including bold, italic, underline, strikethrough, spoiler, custom_emoji, and date_time entities. The message will fail to send if the quote isn't found in the original message. Ignored for ephemeral messages.
 	Quote string `json:"quote,omitempty"`
 	// Optional. Mode for parsing entities in the quote. See formatting options for more details.
 	QuoteParseMode string `json:"quote_parse_mode,omitempty"`
 	// Optional. A JSON-serialized list of special entities that appear in the quote. It can be specified instead of quote_parse_mode.
 	QuoteEntities []MessageEntity `json:"quote_entities,omitempty"`
-	// Optional. Position of the quote in the original message in UTF-16 code units
+	// Optional. A JSON-serialized list of quoted parts of the rich message to be replied to. Must contain one element for each quoted text of the message in the order of their appearance. Each of the following is a separate quoted text: the text of a paragraph, a heading, a preformatted block, a footer, or a mathematical expression; the text and the credit of a block quotation or a pull quotation; the summary of a details block; the caption and each cell of a table; the text and the credit of a caption of a media block, a collage, a slideshow, or a map. Texts of blocks nested in lists, block quotations, details, collages, and slideshows are separate quoted texts too. The first and the last elements can contain only a part of the corresponding text; all other elements must contain the whole text. Formatting of the quoted parts must be kept, and rich texts must be nested in the same way as in the message received from the server. Mathematical expressions must be quoted entirely. Buttons in RichBlockButtons, anchors and dividers can't be quoted. Up to 32 quoted texts with total length up to 1024 characters can be specified. Only plain text, RichTextBold, RichTextItalic, RichTextUnderline, RichTextStrikethrough, RichTextSpoiler, RichTextSubscript, RichTextSuperscript, RichTextDateTime, RichTextCustomEmoji, RichTextMathematicalExpression, and arrays of them are kept in the quote; other rich text types are replaced with their text. If non-empty, then quote, quote_parse_mode and quote_entities are ignored.
+	QuoteRichTexts RichTextArray `json:"quote_rich_texts,omitempty"`
+	// Optional. Position of the quote in the original message in UTF-16 code units. For quotes from rich messages, it is the position in the text formed by joining plain texts of all quotable texts of the message, separated by line feeds.
 	QuotePosition int64 `json:"quote_position,omitempty"`
 	// Optional. Identifier of the specific checklist task to be replied to
 	ChecklistTaskId int64 `json:"checklist_task_id,omitempty"`
@@ -9426,10 +11818,31 @@ func (v MergedRevenueWithdrawalState) GetType() string {
 // MergedRevenueWithdrawalState.revenueWithdrawalState is a dummy method to avoid interface implementation.
 func (v MergedRevenueWithdrawalState) revenueWithdrawalState() {}
 
-// MergeRevenueWithdrawalState returns a MergedRevenueWithdrawalState struct to simplify working with types in a non-generic world.
+// MergeRevenueWithdrawalState returns itself, as it is already merged.
 func (v MergedRevenueWithdrawalState) MergeRevenueWithdrawalState() MergedRevenueWithdrawalState {
 	return v
 }
+
+type RevenueWithdrawalStateUnknown struct {
+	RawType string
+	Data    json.RawMessage
+}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RevenueWithdrawalStateUnknown) GetType() string {
+	return v.RawType
+}
+
+// MergeRevenueWithdrawalState returns a MergedRevenueWithdrawalState struct to simplify working with types in a non-generic world.
+func (v RevenueWithdrawalStateUnknown) MergeRevenueWithdrawalState() MergedRevenueWithdrawalState {
+	return MergedRevenueWithdrawalState{}
+}
+func (v RevenueWithdrawalStateUnknown) MarshalJSON() ([]byte, error) {
+	return v.Data, nil
+}
+
+// RevenueWithdrawalStateUnknown.revenueWithdrawalState is a dummy method to avoid interface implementation.
+func (v RevenueWithdrawalStateUnknown) revenueWithdrawalState() {}
 
 // unmarshalRevenueWithdrawalStateArray is a JSON unmarshalling helper which allows unmarshalling an array of interfaces
 // using unmarshalRevenueWithdrawalState.
@@ -9497,7 +11910,7 @@ func unmarshalRevenueWithdrawalState(d json.RawMessage) (RevenueWithdrawalState,
 		return s, nil
 
 	}
-	return nil, fmt.Errorf("unknown interface for RevenueWithdrawalState with Type %v", t.Type)
+	return RevenueWithdrawalStateUnknown{RawType: t.Type, Data: d}, nil
 }
 
 // RevenueWithdrawalStateFailed (https://core.telegram.org/bots/api#revenuewithdrawalstatefailed)
@@ -9606,6 +12019,3254 @@ func (v RevenueWithdrawalStateSucceeded) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+// RichBlock (https://core.telegram.org/bots/api#richblock)
+//
+// This object represents a block in a rich formatted message. Currently, it can be any of the following types:
+//   - RichBlockParagraph
+//   - RichBlockSectionHeading
+//   - RichBlockPreformatted
+//   - RichBlockFooter
+//   - RichBlockDivider
+//   - RichBlockMathematicalExpression
+//   - RichBlockAnchor
+//   - RichBlockList
+//   - RichBlockBlockQuotation
+//   - RichBlockExpandableBlockQuotation
+//   - RichBlockPullQuotation
+//   - RichBlockCollage
+//   - RichBlockSlideshow
+//   - RichBlockTable
+//   - RichBlockDetails
+//   - RichBlockMap
+//   - RichBlockButtons
+//   - RichBlockAnimation
+//   - RichBlockAudio
+//   - RichBlockDocument
+//   - RichBlockPhoto
+//   - RichBlockVideo
+//   - RichBlockVoiceNote
+//   - RichBlockThinking
+type RichBlock interface {
+	GetType() string
+	RichTextChildren() []RichText
+	RichBlockChildren() []RichBlock
+	// richBlock exists to avoid external types implementing this interface.
+	richBlock()
+}
+
+// Ensure that all subtypes correctly implement the parent interface.
+var (
+	_ RichBlock = RichBlockParagraph{}
+	_ RichBlock = RichBlockSectionHeading{}
+	_ RichBlock = RichBlockPreformatted{}
+	_ RichBlock = RichBlockFooter{}
+	_ RichBlock = RichBlockDivider{}
+	_ RichBlock = RichBlockMathematicalExpression{}
+	_ RichBlock = RichBlockAnchor{}
+	_ RichBlock = RichBlockList{}
+	_ RichBlock = RichBlockBlockQuotation{}
+	_ RichBlock = RichBlockExpandableBlockQuotation{}
+	_ RichBlock = RichBlockPullQuotation{}
+	_ RichBlock = RichBlockCollage{}
+	_ RichBlock = RichBlockSlideshow{}
+	_ RichBlock = RichBlockTable{}
+	_ RichBlock = RichBlockDetails{}
+	_ RichBlock = RichBlockMap{}
+	_ RichBlock = RichBlockButtons{}
+	_ RichBlock = RichBlockAnimation{}
+	_ RichBlock = RichBlockAudio{}
+	_ RichBlock = RichBlockDocument{}
+	_ RichBlock = RichBlockPhoto{}
+	_ RichBlock = RichBlockVideo{}
+	_ RichBlock = RichBlockVoiceNote{}
+	_ RichBlock = RichBlockThinking{}
+)
+
+type RichBlockUnknown struct {
+	RawType string
+	Data    json.RawMessage
+}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockUnknown) GetType() string {
+	return v.RawType
+}
+func (v RichBlockUnknown) MarshalJSON() ([]byte, error) {
+	return v.Data, nil
+}
+
+// RichBlockUnknown.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockUnknown) richBlock() {}
+
+// unmarshalRichBlockArray is a JSON unmarshalling helper which allows unmarshalling an array of interfaces
+// using unmarshalRichBlock.
+func unmarshalRichBlockArray(d json.RawMessage) ([]RichBlock, error) {
+	if len(d) == 0 {
+		return nil, nil
+	}
+
+	var ds []json.RawMessage
+	err := json.Unmarshal(d, &ds)
+	if err != nil {
+		return nil, fmt.Errorf("failed to unmarshal initial RichBlock JSON into an array: %w", err)
+	}
+
+	var vs []RichBlock
+	for idx, d := range ds {
+		v, err := unmarshalRichBlock(d)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock on array item %d: %w", idx, err)
+		}
+		vs = append(vs, v)
+	}
+
+	return vs, nil
+}
+
+// unmarshalRichBlock is a JSON unmarshal helper to marshal the right structs into a RichBlock interface
+// based on the Type field.
+func unmarshalRichBlock(d json.RawMessage) (RichBlock, error) {
+	if len(d) == 0 {
+		return nil, nil
+	}
+
+	t := struct {
+		Type string
+	}{}
+	err := json.Unmarshal(d, &t)
+	if err != nil {
+		return nil, fmt.Errorf("failed to unmarshal RichBlock for constant field 'Type': %w", err)
+	}
+
+	switch t.Type {
+	case "paragraph":
+		s := RichBlockParagraph{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock for value 'paragraph': %w", err)
+		}
+		return s, nil
+
+	case "heading":
+		s := RichBlockSectionHeading{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock for value 'heading': %w", err)
+		}
+		return s, nil
+
+	case "pre":
+		s := RichBlockPreformatted{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock for value 'pre': %w", err)
+		}
+		return s, nil
+
+	case "footer":
+		s := RichBlockFooter{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock for value 'footer': %w", err)
+		}
+		return s, nil
+
+	case "divider":
+		s := RichBlockDivider{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock for value 'divider': %w", err)
+		}
+		return s, nil
+
+	case "mathematical_expression":
+		s := RichBlockMathematicalExpression{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock for value 'mathematical_expression': %w", err)
+		}
+		return s, nil
+
+	case "anchor":
+		s := RichBlockAnchor{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock for value 'anchor': %w", err)
+		}
+		return s, nil
+
+	case "list":
+		s := RichBlockList{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock for value 'list': %w", err)
+		}
+		return s, nil
+
+	case "blockquote":
+		s := RichBlockBlockQuotation{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock for value 'blockquote': %w", err)
+		}
+		return s, nil
+
+	case "expandable_blockquote":
+		s := RichBlockExpandableBlockQuotation{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock for value 'expandable_blockquote': %w", err)
+		}
+		return s, nil
+
+	case "pullquote":
+		s := RichBlockPullQuotation{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock for value 'pullquote': %w", err)
+		}
+		return s, nil
+
+	case "collage":
+		s := RichBlockCollage{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock for value 'collage': %w", err)
+		}
+		return s, nil
+
+	case "slideshow":
+		s := RichBlockSlideshow{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock for value 'slideshow': %w", err)
+		}
+		return s, nil
+
+	case "table":
+		s := RichBlockTable{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock for value 'table': %w", err)
+		}
+		return s, nil
+
+	case "details":
+		s := RichBlockDetails{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock for value 'details': %w", err)
+		}
+		return s, nil
+
+	case "map":
+		s := RichBlockMap{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock for value 'map': %w", err)
+		}
+		return s, nil
+
+	case "buttons":
+		s := RichBlockButtons{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock for value 'buttons': %w", err)
+		}
+		return s, nil
+
+	case "animation":
+		s := RichBlockAnimation{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock for value 'animation': %w", err)
+		}
+		return s, nil
+
+	case "audio":
+		s := RichBlockAudio{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock for value 'audio': %w", err)
+		}
+		return s, nil
+
+	case "document":
+		s := RichBlockDocument{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock for value 'document': %w", err)
+		}
+		return s, nil
+
+	case "photo":
+		s := RichBlockPhoto{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock for value 'photo': %w", err)
+		}
+		return s, nil
+
+	case "video":
+		s := RichBlockVideo{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock for value 'video': %w", err)
+		}
+		return s, nil
+
+	case "voice_note":
+		s := RichBlockVoiceNote{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock for value 'voice_note': %w", err)
+		}
+		return s, nil
+
+	case "thinking":
+		s := RichBlockThinking{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichBlock for value 'thinking': %w", err)
+		}
+		return s, nil
+
+	}
+	return RichBlockUnknown{RawType: t.Type, Data: d}, nil
+}
+
+// RichBlockAnchor (https://core.telegram.org/bots/api#richblockanchor)
+//
+// A block with an anchor, corresponding to the HTML tag <a> with the attribute name.
+type RichBlockAnchor struct {
+	// The name of the anchor
+	Name string `json:"name"`
+}
+
+// RichBlockAnchor.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockAnchor) richBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockAnchor) GetType() string {
+	return RichBlockTypeAnchor
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichBlockAnchor) MarshalJSON() ([]byte, error) {
+	type alias RichBlockAnchor
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichBlockTypeAnchor,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichBlockAnimation (https://core.telegram.org/bots/api#richblockanimation)
+//
+// A block with an animation, corresponding to the HTML tag <video>.
+type RichBlockAnimation struct {
+	// The animation
+	Animation Animation `json:"animation"`
+	// Optional. True, if the media preview is covered by a spoiler animation
+	HasSpoiler bool `json:"has_spoiler,omitempty"`
+	// Optional. Caption of the block
+	Caption *RichBlockCaption `json:"caption,omitempty"`
+}
+
+// RichBlockAnimation.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockAnimation) richBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockAnimation) GetType() string {
+	return RichBlockTypeAnimation
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichBlockAnimation) MarshalJSON() ([]byte, error) {
+	type alias RichBlockAnimation
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichBlockTypeAnimation,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichBlockAudio (https://core.telegram.org/bots/api#richblockaudio)
+//
+// A block with a music file, corresponding to the HTML tag <audio>.
+type RichBlockAudio struct {
+	// The audio
+	Audio Audio `json:"audio"`
+	// Optional. Caption of the block
+	Caption *RichBlockCaption `json:"caption,omitempty"`
+}
+
+// RichBlockAudio.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockAudio) richBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockAudio) GetType() string {
+	return RichBlockTypeAudio
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichBlockAudio) MarshalJSON() ([]byte, error) {
+	type alias RichBlockAudio
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichBlockTypeAudio,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichBlockBlockQuotation (https://core.telegram.org/bots/api#richblockblockquotation)
+//
+// A block quotation, corresponding to the HTML tag <blockquote>.
+type RichBlockBlockQuotation struct {
+	// Content of the block
+	Blocks RichBlockArray `json:"blocks"`
+	// Optional. Credit of the block
+	Credit RichText `json:"credit,omitempty"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichBlockBlockQuotation) UnmarshalJSON(b []byte) error {
+	// All fields in RichBlockBlockQuotation, with interface fields as json.RawMessage
+	type tmp struct {
+		Blocks json.RawMessage `json:"blocks"`
+		Credit json.RawMessage `json:"credit"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichBlockBlockQuotation JSON into tmp struct: %w", err)
+	}
+
+	v.Blocks, err = unmarshalRichBlockArray(t.Blocks)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Blocks: %w", err)
+	}
+	v.Credit, err = unmarshalRichText(t.Credit)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Credit: %w", err)
+	}
+
+	return nil
+}
+
+// RichBlockBlockQuotation.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockBlockQuotation) richBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockBlockQuotation) GetType() string {
+	return RichBlockTypeBlockquote
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichBlockBlockQuotation) MarshalJSON() ([]byte, error) {
+	type alias RichBlockBlockQuotation
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichBlockTypeBlockquote,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichBlockButtons (https://core.telegram.org/bots/api#richblockbuttons)
+//
+// A block containing a list of buttons that are shown in one row, corresponding to the custom HTML tag <tg-button-row>.
+type RichBlockButtons struct {
+	// The buttons
+	Buttons []RichMessageButton `json:"buttons,omitempty"`
+	// Optional. Horizontal alignment of the buttons. Currently, must be one of "left", "center", or "right".
+	Align string `json:"align,omitempty"`
+}
+
+// RichBlockButtons.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockButtons) richBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockButtons) GetType() string {
+	return RichBlockTypeButtons
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichBlockButtons) MarshalJSON() ([]byte, error) {
+	type alias RichBlockButtons
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichBlockTypeButtons,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichBlockCaption (https://core.telegram.org/bots/api#richblockcaption)
+//
+// Caption of a rich formatted block.
+type RichBlockCaption struct {
+	// Block caption
+	Text RichText `json:"text"`
+	// Optional. Block credit which corresponds to the HTML tag <cite>
+	Credit RichText `json:"credit,omitempty"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichBlockCaption) UnmarshalJSON(b []byte) error {
+	// All fields in RichBlockCaption, with interface fields as json.RawMessage
+	type tmp struct {
+		Text   json.RawMessage `json:"text"`
+		Credit json.RawMessage `json:"credit"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichBlockCaption JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+	v.Credit, err = unmarshalRichText(t.Credit)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Credit: %w", err)
+	}
+
+	return nil
+}
+
+// RichBlockCollage (https://core.telegram.org/bots/api#richblockcollage)
+//
+// A collage, corresponding to the custom HTML tag <tg-collage>.
+type RichBlockCollage struct {
+	// Elements of the collage
+	Blocks RichBlockArray `json:"blocks"`
+	// Optional. Caption of the block
+	Caption *RichBlockCaption `json:"caption,omitempty"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichBlockCollage) UnmarshalJSON(b []byte) error {
+	// All fields in RichBlockCollage, with interface fields as json.RawMessage
+	type tmp struct {
+		Blocks  json.RawMessage   `json:"blocks"`
+		Caption *RichBlockCaption `json:"caption"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichBlockCollage JSON into tmp struct: %w", err)
+	}
+
+	v.Blocks, err = unmarshalRichBlockArray(t.Blocks)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Blocks: %w", err)
+	}
+	v.Caption = t.Caption
+
+	return nil
+}
+
+// RichBlockCollage.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockCollage) richBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockCollage) GetType() string {
+	return RichBlockTypeCollage
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichBlockCollage) MarshalJSON() ([]byte, error) {
+	type alias RichBlockCollage
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichBlockTypeCollage,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichBlockDetails (https://core.telegram.org/bots/api#richblockdetails)
+//
+// An expandable block for details disclosure, corresponding to the HTML tag <details>.
+type RichBlockDetails struct {
+	// Always shown summary of the block
+	Summary RichText `json:"summary"`
+	// Content of the block
+	Blocks RichBlockArray `json:"blocks"`
+	// Optional. True, if the content of the block is visible by default
+	IsOpen bool `json:"is_open,omitempty"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichBlockDetails) UnmarshalJSON(b []byte) error {
+	// All fields in RichBlockDetails, with interface fields as json.RawMessage
+	type tmp struct {
+		Summary json.RawMessage `json:"summary"`
+		Blocks  json.RawMessage `json:"blocks"`
+		IsOpen  bool            `json:"is_open"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichBlockDetails JSON into tmp struct: %w", err)
+	}
+
+	v.Summary, err = unmarshalRichText(t.Summary)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Summary: %w", err)
+	}
+	v.Blocks, err = unmarshalRichBlockArray(t.Blocks)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Blocks: %w", err)
+	}
+	v.IsOpen = t.IsOpen
+
+	return nil
+}
+
+// RichBlockDetails.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockDetails) richBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockDetails) GetType() string {
+	return RichBlockTypeDetails
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichBlockDetails) MarshalJSON() ([]byte, error) {
+	type alias RichBlockDetails
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichBlockTypeDetails,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichBlockDivider (https://core.telegram.org/bots/api#richblockdivider)
+//
+// A divider, corresponding to the HTML tag <hr/>.
+type RichBlockDivider struct{}
+
+// RichBlockDivider.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockDivider) richBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockDivider) GetType() string {
+	return RichBlockTypeDivider
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichBlockDivider) MarshalJSON() ([]byte, error) {
+	type alias RichBlockDivider
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichBlockTypeDivider,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichBlockDocument (https://core.telegram.org/bots/api#richblockdocument)
+//
+// A block with a general file, corresponding to the custom HTML tag <tg-document>.
+type RichBlockDocument struct {
+	// The document
+	Document Document `json:"document"`
+	// Optional. Caption of the block
+	Caption *RichBlockCaption `json:"caption,omitempty"`
+}
+
+// RichBlockDocument.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockDocument) richBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockDocument) GetType() string {
+	return RichBlockTypeDocument
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichBlockDocument) MarshalJSON() ([]byte, error) {
+	type alias RichBlockDocument
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichBlockTypeDocument,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichBlockExpandableBlockQuotation (https://core.telegram.org/bots/api#richblockexpandableblockquotation)
+//
+// A block quotation, corresponding to the HTML tag <blockquote> with custom attribute "expandable".
+type RichBlockExpandableBlockQuotation struct {
+	// Content of the block
+	Blocks RichBlockArray `json:"blocks"`
+	// Optional. Credit of the block
+	Credit RichText `json:"credit,omitempty"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichBlockExpandableBlockQuotation) UnmarshalJSON(b []byte) error {
+	// All fields in RichBlockExpandableBlockQuotation, with interface fields as json.RawMessage
+	type tmp struct {
+		Blocks json.RawMessage `json:"blocks"`
+		Credit json.RawMessage `json:"credit"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichBlockExpandableBlockQuotation JSON into tmp struct: %w", err)
+	}
+
+	v.Blocks, err = unmarshalRichBlockArray(t.Blocks)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Blocks: %w", err)
+	}
+	v.Credit, err = unmarshalRichText(t.Credit)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Credit: %w", err)
+	}
+
+	return nil
+}
+
+// RichBlockExpandableBlockQuotation.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockExpandableBlockQuotation) richBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockExpandableBlockQuotation) GetType() string {
+	return RichBlockTypeExpandableBlockquote
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichBlockExpandableBlockQuotation) MarshalJSON() ([]byte, error) {
+	type alias RichBlockExpandableBlockQuotation
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichBlockTypeExpandableBlockquote,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichBlockFooter (https://core.telegram.org/bots/api#richblockfooter)
+//
+// A footer, corresponding to the HTML tag <footer>.
+type RichBlockFooter struct {
+	// Text of the block
+	Text RichText `json:"text"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichBlockFooter) UnmarshalJSON(b []byte) error {
+	// All fields in RichBlockFooter, with interface fields as json.RawMessage
+	type tmp struct {
+		Text json.RawMessage `json:"text"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichBlockFooter JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+
+	return nil
+}
+
+// RichBlockFooter.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockFooter) richBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockFooter) GetType() string {
+	return RichBlockTypeFooter
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichBlockFooter) MarshalJSON() ([]byte, error) {
+	type alias RichBlockFooter
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichBlockTypeFooter,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichBlockList (https://core.telegram.org/bots/api#richblocklist)
+//
+// A list of blocks, corresponding to the HTML tag <ul> or <ol> with multiple nested tags <li>.
+type RichBlockList struct {
+	// Items of the list
+	Items RichBlockListItemArray `json:"items"`
+}
+
+// RichBlockList.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockList) richBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockList) GetType() string {
+	return RichBlockTypeList
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichBlockList) MarshalJSON() ([]byte, error) {
+	type alias RichBlockList
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichBlockTypeList,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichBlockListItem (https://core.telegram.org/bots/api#richblocklistitem)
+//
+// An item of a list.
+type RichBlockListItem struct {
+	// Label of the item
+	Label string `json:"label"`
+	// The content of the item
+	Blocks RichBlockArray `json:"blocks"`
+	// Optional. True, if the item has a checkbox
+	HasCheckbox bool `json:"has_checkbox,omitempty"`
+	// Optional. True, if the item has a checked checkbox
+	IsChecked bool `json:"is_checked,omitempty"`
+	// Optional. For ordered lists, the numeric value of the item label
+	Value int64 `json:"value,omitempty"`
+	// Optional. For ordered lists, the type of the item label; must be one of "a" for lowercase letters, "A" for uppercase letters, "i" for lowercase Roman numerals, "I" for uppercase Roman numerals, or "1" for decimal numbers
+	Type string `json:"type,omitempty"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichBlockListItem) UnmarshalJSON(b []byte) error {
+	// All fields in RichBlockListItem, with interface fields as json.RawMessage
+	type tmp struct {
+		Label       string          `json:"label"`
+		Blocks      json.RawMessage `json:"blocks"`
+		HasCheckbox bool            `json:"has_checkbox"`
+		IsChecked   bool            `json:"is_checked"`
+		Value       int64           `json:"value"`
+		Type        string          `json:"type"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichBlockListItem JSON into tmp struct: %w", err)
+	}
+
+	v.Label = t.Label
+	v.Blocks, err = unmarshalRichBlockArray(t.Blocks)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Blocks: %w", err)
+	}
+	v.HasCheckbox = t.HasCheckbox
+	v.IsChecked = t.IsChecked
+	v.Value = t.Value
+	v.Type = t.Type
+
+	return nil
+}
+
+// RichBlockMap (https://core.telegram.org/bots/api#richblockmap)
+//
+// A block with a map, corresponding to the custom HTML tag <tg-map>.
+type RichBlockMap struct {
+	// Location of the center of the map
+	Location Location `json:"location"`
+	// Map zoom level
+	Zoom int64 `json:"zoom"`
+	// Expected width of the map
+	Width int64 `json:"width"`
+	// Expected height of the map
+	Height int64 `json:"height"`
+	// Optional. Caption of the block
+	Caption *RichBlockCaption `json:"caption,omitempty"`
+}
+
+// RichBlockMap.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockMap) richBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockMap) GetType() string {
+	return RichBlockTypeMap
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichBlockMap) MarshalJSON() ([]byte, error) {
+	type alias RichBlockMap
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichBlockTypeMap,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichBlockMathematicalExpression (https://core.telegram.org/bots/api#richblockmathematicalexpression)
+//
+// A block with a mathematical expression in LaTeX format, corresponding to the custom HTML tag <tg-math-block>.
+type RichBlockMathematicalExpression struct {
+	// The mathematical expression in LaTeX format
+	Expression string `json:"expression"`
+}
+
+// RichBlockMathematicalExpression.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockMathematicalExpression) richBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockMathematicalExpression) GetType() string {
+	return RichBlockTypeMathematicalExpression
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichBlockMathematicalExpression) MarshalJSON() ([]byte, error) {
+	type alias RichBlockMathematicalExpression
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichBlockTypeMathematicalExpression,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichBlockParagraph (https://core.telegram.org/bots/api#richblockparagraph)
+//
+// A text paragraph, corresponding to the HTML tag <p>.
+type RichBlockParagraph struct {
+	// Text of the block
+	Text RichText `json:"text"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichBlockParagraph) UnmarshalJSON(b []byte) error {
+	// All fields in RichBlockParagraph, with interface fields as json.RawMessage
+	type tmp struct {
+		Text json.RawMessage `json:"text"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichBlockParagraph JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+
+	return nil
+}
+
+// RichBlockParagraph.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockParagraph) richBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockParagraph) GetType() string {
+	return RichBlockTypeParagraph
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichBlockParagraph) MarshalJSON() ([]byte, error) {
+	type alias RichBlockParagraph
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichBlockTypeParagraph,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichBlockPhoto (https://core.telegram.org/bots/api#richblockphoto)
+//
+// A block with a photo, corresponding to the HTML tag <img>.
+type RichBlockPhoto struct {
+	// Available sizes of the photo
+	Photo []PhotoSize `json:"photo,omitempty"`
+	// Optional. True, if the media preview is covered by a spoiler animation
+	HasSpoiler bool `json:"has_spoiler,omitempty"`
+	// Optional. Caption of the block
+	Caption *RichBlockCaption `json:"caption,omitempty"`
+}
+
+// RichBlockPhoto.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockPhoto) richBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockPhoto) GetType() string {
+	return RichBlockTypePhoto
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichBlockPhoto) MarshalJSON() ([]byte, error) {
+	type alias RichBlockPhoto
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichBlockTypePhoto,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichBlockPreformatted (https://core.telegram.org/bots/api#richblockpreformatted)
+//
+// A preformatted text block, corresponding to the nested HTML tags <pre> and <code>.
+type RichBlockPreformatted struct {
+	// Text of the block
+	Text RichText `json:"text"`
+	// Optional. The programming language of the text
+	Language string `json:"language,omitempty"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichBlockPreformatted) UnmarshalJSON(b []byte) error {
+	// All fields in RichBlockPreformatted, with interface fields as json.RawMessage
+	type tmp struct {
+		Text     json.RawMessage `json:"text"`
+		Language string          `json:"language"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichBlockPreformatted JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+	v.Language = t.Language
+
+	return nil
+}
+
+// RichBlockPreformatted.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockPreformatted) richBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockPreformatted) GetType() string {
+	return RichBlockTypePre
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichBlockPreformatted) MarshalJSON() ([]byte, error) {
+	type alias RichBlockPreformatted
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichBlockTypePre,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichBlockPullQuotation (https://core.telegram.org/bots/api#richblockpullquotation)
+//
+// A quotation with centered text, loosely corresponding to the HTML tag <aside>.
+type RichBlockPullQuotation struct {
+	// Text of the block
+	Text RichText `json:"text"`
+	// Optional. Credit of the block
+	Credit RichText `json:"credit,omitempty"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichBlockPullQuotation) UnmarshalJSON(b []byte) error {
+	// All fields in RichBlockPullQuotation, with interface fields as json.RawMessage
+	type tmp struct {
+		Text   json.RawMessage `json:"text"`
+		Credit json.RawMessage `json:"credit"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichBlockPullQuotation JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+	v.Credit, err = unmarshalRichText(t.Credit)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Credit: %w", err)
+	}
+
+	return nil
+}
+
+// RichBlockPullQuotation.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockPullQuotation) richBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockPullQuotation) GetType() string {
+	return RichBlockTypePullquote
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichBlockPullQuotation) MarshalJSON() ([]byte, error) {
+	type alias RichBlockPullQuotation
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichBlockTypePullquote,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichBlockSectionHeading (https://core.telegram.org/bots/api#richblocksectionheading)
+//
+// A section heading, corresponding to the HTML tags <h1>, <h2>, <h3>, <h4>, <h5>, or <h6>.
+type RichBlockSectionHeading struct {
+	// Text of the block
+	Text RichText `json:"text"`
+	// Relative size of the text font; 1-6, 1 is the largest, 6 is the smallest
+	Size int64 `json:"size"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichBlockSectionHeading) UnmarshalJSON(b []byte) error {
+	// All fields in RichBlockSectionHeading, with interface fields as json.RawMessage
+	type tmp struct {
+		Text json.RawMessage `json:"text"`
+		Size int64           `json:"size"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichBlockSectionHeading JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+	v.Size = t.Size
+
+	return nil
+}
+
+// RichBlockSectionHeading.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockSectionHeading) richBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockSectionHeading) GetType() string {
+	return RichBlockTypeHeading
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichBlockSectionHeading) MarshalJSON() ([]byte, error) {
+	type alias RichBlockSectionHeading
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichBlockTypeHeading,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichBlockSlideshow (https://core.telegram.org/bots/api#richblockslideshow)
+//
+// A slideshow, corresponding to the custom HTML tag <tg-slideshow>.
+type RichBlockSlideshow struct {
+	// Elements of the slideshow
+	Blocks RichBlockArray `json:"blocks"`
+	// Optional. Caption of the block
+	Caption *RichBlockCaption `json:"caption,omitempty"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichBlockSlideshow) UnmarshalJSON(b []byte) error {
+	// All fields in RichBlockSlideshow, with interface fields as json.RawMessage
+	type tmp struct {
+		Blocks  json.RawMessage   `json:"blocks"`
+		Caption *RichBlockCaption `json:"caption"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichBlockSlideshow JSON into tmp struct: %w", err)
+	}
+
+	v.Blocks, err = unmarshalRichBlockArray(t.Blocks)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Blocks: %w", err)
+	}
+	v.Caption = t.Caption
+
+	return nil
+}
+
+// RichBlockSlideshow.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockSlideshow) richBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockSlideshow) GetType() string {
+	return RichBlockTypeSlideshow
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichBlockSlideshow) MarshalJSON() ([]byte, error) {
+	type alias RichBlockSlideshow
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichBlockTypeSlideshow,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichBlockTable (https://core.telegram.org/bots/api#richblocktable)
+//
+// A table, corresponding to the HTML tag <table>.
+type RichBlockTable struct {
+	// Cells of the table
+	Cells [][]RichBlockTableCell `json:"cells,omitempty"`
+	// Optional. True, if the table has borders
+	IsBordered bool `json:"is_bordered,omitempty"`
+	// Optional. True, if the table is striped
+	IsStriped bool `json:"is_striped,omitempty"`
+	// Optional. True, if table cells have smaller indents
+	IsCompact bool `json:"is_compact,omitempty"`
+	// Optional. Caption of the table
+	Caption RichText `json:"caption,omitempty"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichBlockTable) UnmarshalJSON(b []byte) error {
+	// All fields in RichBlockTable, with interface fields as json.RawMessage
+	type tmp struct {
+		Cells      [][]RichBlockTableCell `json:"cells"`
+		IsBordered bool                   `json:"is_bordered"`
+		IsStriped  bool                   `json:"is_striped"`
+		IsCompact  bool                   `json:"is_compact"`
+		Caption    json.RawMessage        `json:"caption"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichBlockTable JSON into tmp struct: %w", err)
+	}
+
+	v.Cells = t.Cells
+	v.IsBordered = t.IsBordered
+	v.IsStriped = t.IsStriped
+	v.IsCompact = t.IsCompact
+	v.Caption, err = unmarshalRichText(t.Caption)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Caption: %w", err)
+	}
+
+	return nil
+}
+
+// RichBlockTable.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockTable) richBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockTable) GetType() string {
+	return RichBlockTypeTable
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichBlockTable) MarshalJSON() ([]byte, error) {
+	type alias RichBlockTable
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichBlockTypeTable,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichBlockTableCell (https://core.telegram.org/bots/api#richblocktablecell)
+//
+// Cell in a table.
+type RichBlockTableCell struct {
+	// Optional. Text in the cell. If omitted, then the cell is invisible.
+	Text RichText `json:"text,omitempty"`
+	// Optional. True, if the cell is a header cell
+	IsHeader bool `json:"is_header,omitempty"`
+	// Optional. The number of columns the cell spans if it is bigger than 1
+	Colspan int64 `json:"colspan,omitempty"`
+	// Optional. The number of rows the cell spans if it is bigger than 1
+	Rowspan int64 `json:"rowspan,omitempty"`
+	// Horizontal cell content alignment. Currently, must be one of "left", "center", or "right".
+	Align string `json:"align"`
+	// Vertical cell content alignment. Currently, must be one of "top", "middle", or "bottom".
+	Valign string `json:"valign"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichBlockTableCell) UnmarshalJSON(b []byte) error {
+	// All fields in RichBlockTableCell, with interface fields as json.RawMessage
+	type tmp struct {
+		Text     json.RawMessage `json:"text"`
+		IsHeader bool            `json:"is_header"`
+		Colspan  int64           `json:"colspan"`
+		Rowspan  int64           `json:"rowspan"`
+		Align    string          `json:"align"`
+		Valign   string          `json:"valign"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichBlockTableCell JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+	v.IsHeader = t.IsHeader
+	v.Colspan = t.Colspan
+	v.Rowspan = t.Rowspan
+	v.Align = t.Align
+	v.Valign = t.Valign
+
+	return nil
+}
+
+// RichBlockThinking (https://core.telegram.org/bots/api#richblockthinking)
+//
+// A block with a "Thinking..." placeholder, corresponding to the custom HTML tag <tg-thinking>. The block may be used only in sendRichMessageDraft, therefore it can't be received in messages. See https://t.me/addemoji/AIActions for examples of custom emoji that are recommended for usage in the block.
+type RichBlockThinking struct {
+	// Text of the block. See https://t.me/addemoji/AIActions for examples of custom emoji that are recommended for usage in the block.
+	Text RichText `json:"text"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichBlockThinking) UnmarshalJSON(b []byte) error {
+	// All fields in RichBlockThinking, with interface fields as json.RawMessage
+	type tmp struct {
+		Text json.RawMessage `json:"text"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichBlockThinking JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+
+	return nil
+}
+
+// RichBlockThinking.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockThinking) richBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockThinking) GetType() string {
+	return RichBlockTypeThinking
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichBlockThinking) MarshalJSON() ([]byte, error) {
+	type alias RichBlockThinking
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichBlockTypeThinking,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichBlockVideo (https://core.telegram.org/bots/api#richblockvideo)
+//
+// A block with a video, corresponding to the HTML tag <video>.
+type RichBlockVideo struct {
+	// The video
+	Video Video `json:"video"`
+	// Optional. True, if the media preview is covered by a spoiler animation
+	HasSpoiler bool `json:"has_spoiler,omitempty"`
+	// Optional. Caption of the block
+	Caption *RichBlockCaption `json:"caption,omitempty"`
+}
+
+// RichBlockVideo.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockVideo) richBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockVideo) GetType() string {
+	return RichBlockTypeVideo
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichBlockVideo) MarshalJSON() ([]byte, error) {
+	type alias RichBlockVideo
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichBlockTypeVideo,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichBlockVoiceNote (https://core.telegram.org/bots/api#richblockvoicenote)
+//
+// A block with a voice note, corresponding to the HTML tag <audio>.
+type RichBlockVoiceNote struct {
+	// The voice note
+	VoiceNote Voice `json:"voice_note"`
+	// Optional. Caption of the block
+	Caption *RichBlockCaption `json:"caption,omitempty"`
+}
+
+// RichBlockVoiceNote.richBlock is a dummy method to avoid interface implementation.
+func (v RichBlockVoiceNote) richBlock() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichBlockVoiceNote) GetType() string {
+	return RichBlockTypeVoiceNote
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichBlockVoiceNote) MarshalJSON() ([]byte, error) {
+	type alias RichBlockVoiceNote
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichBlockTypeVoiceNote,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichMessage (https://core.telegram.org/bots/api#richmessage)
+//
+// Rich formatted message.
+type RichMessage struct {
+	// Content of the message
+	Blocks RichBlockArray `json:"blocks"`
+	// Optional. True, if the rich message must be shown right-to-left
+	IsRtl bool `json:"is_rtl,omitempty"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichMessage) UnmarshalJSON(b []byte) error {
+	// All fields in RichMessage, with interface fields as json.RawMessage
+	type tmp struct {
+		Blocks json.RawMessage `json:"blocks"`
+		IsRtl  bool            `json:"is_rtl"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichMessage JSON into tmp struct: %w", err)
+	}
+
+	v.Blocks, err = unmarshalRichBlockArray(t.Blocks)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Blocks: %w", err)
+	}
+	v.IsRtl = t.IsRtl
+
+	return nil
+}
+
+// RichMessageButton (https://core.telegram.org/bots/api#richmessagebutton)
+//
+// This object represents a button in a RichMessage. Exactly one of the fields other than text and style must be used to specify the type of the button.
+type RichMessageButton struct {
+	// Text of the button. May contain only plain text, RichTextCustomEmoji and RichTextDateTime entities.
+	Text RichText `json:"text"`
+	// Optional. Style of the button. Must be one of "danger", "success", "primary", or "link" (the button is shown as a regular link without borders). Apps may use theme-specific colors for the button background and text based on the style. The style "link" is allowed only for callback buttons.
+	Style string `json:"style,omitempty"`
+	// Optional. HTTP or tg:// URL to be opened when the button is pressed. Links tg://user?id=<user_id> can be used to mention a user by their identifier without using a username, if this is allowed by their privacy settings.
+	Url string `json:"url,omitempty"`
+	// Optional. Data to be sent in a callback query to the bot when the button is pressed, 1-64 bytes
+	CallbackData string `json:"callback_data,omitempty"`
+	// Optional. Description of the Web App that will be launched when the user presses the button. The Web App will be able to send an arbitrary message on behalf of the user using the method answerWebAppQuery. Available only in private chats between a user and the bot. Not supported for messages sent on behalf of a business account.
+	WebApp *WebAppInfo `json:"web_app,omitempty"`
+	// Optional. An HTTPS URL used to automatically authorize the user. Can be used as a replacement for the Telegram Login Widget. Not supported for ephemeral messages.
+	LoginUrl *LoginUrl `json:"login_url,omitempty"`
+	// Optional. If set, pressing the button will prompt the user to select one of their chats, open that chat and insert the bot's username and the specified inline query in the input field. May be empty, in which case just the bot's username will be inserted. Not supported for messages sent in channel direct messages chats and on behalf of a business account.
+	SwitchInlineQuery *string `json:"switch_inline_query,omitempty"`
+	// Optional. If set, pressing the button will insert the bot's username and the specified inline query in the current chat's input field. May be empty, in which case only the bot's username will be inserted. Not supported in channels and for messages sent in channel direct messages chats and on behalf of a business account.
+	SwitchInlineQueryCurrentChat *string `json:"switch_inline_query_current_chat,omitempty"`
+	// Optional. If set, pressing the button will prompt the user to select one of their chats of the specified type, open that chat and insert the bot's username and the specified inline query in the input field. Not supported for messages sent in channel direct messages chats and on behalf of a business account.
+	SwitchInlineQueryChosenChat *SwitchInlineQueryChosenChat `json:"switch_inline_query_chosen_chat,omitempty"`
+	// Optional. A button that copies the specified text to the clipboard
+	CopyText *CopyTextButton `json:"copy_text,omitempty"`
+	// Optional. If set, then the button is disabled and does nothing
+	Disabled *DisabledButton `json:"disabled,omitempty"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichMessageButton) UnmarshalJSON(b []byte) error {
+	// All fields in RichMessageButton, with interface fields as json.RawMessage
+	type tmp struct {
+		Text                         json.RawMessage              `json:"text"`
+		Style                        string                       `json:"style"`
+		Url                          string                       `json:"url"`
+		CallbackData                 string                       `json:"callback_data"`
+		WebApp                       *WebAppInfo                  `json:"web_app"`
+		LoginUrl                     *LoginUrl                    `json:"login_url"`
+		SwitchInlineQuery            *string                      `json:"switch_inline_query"`
+		SwitchInlineQueryCurrentChat *string                      `json:"switch_inline_query_current_chat"`
+		SwitchInlineQueryChosenChat  *SwitchInlineQueryChosenChat `json:"switch_inline_query_chosen_chat"`
+		CopyText                     *CopyTextButton              `json:"copy_text"`
+		Disabled                     *DisabledButton              `json:"disabled"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichMessageButton JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+	v.Style = t.Style
+	v.Url = t.Url
+	v.CallbackData = t.CallbackData
+	v.WebApp = t.WebApp
+	v.LoginUrl = t.LoginUrl
+	v.SwitchInlineQuery = t.SwitchInlineQuery
+	v.SwitchInlineQueryCurrentChat = t.SwitchInlineQueryCurrentChat
+	v.SwitchInlineQueryChosenChat = t.SwitchInlineQueryChosenChat
+	v.CopyText = t.CopyText
+	v.Disabled = t.Disabled
+
+	return nil
+}
+
+// RichText (https://core.telegram.org/bots/api#richtext)
+//
+// This object represents a rich formatted text. Currently, it can be either a String for plain text, an Array of RichText, or any of the following types:
+//   - RichTextBold
+//   - RichTextItalic
+//   - RichTextUnderline
+//   - RichTextStrikethrough
+//   - RichTextSpoiler
+//   - RichTextDateTime
+//   - RichTextTextMention
+//   - RichTextSubscript
+//   - RichTextSuperscript
+//   - RichTextMarked
+//   - RichTextCode
+//   - RichTextCustomEmoji
+//   - RichTextMathematicalExpression
+//   - RichTextUrl
+//   - RichTextEmailAddress
+//   - RichTextPhoneNumber
+//   - RichTextBankCardNumber
+//   - RichTextTonAddress
+//   - RichTextMention
+//   - RichTextHashtag
+//   - RichTextCashtag
+//   - RichTextBotCommand
+//   - RichTextButton
+//   - RichTextAnchor
+//   - RichTextAnchorLink
+//   - RichTextReference
+//   - RichTextReferenceLink
+type RichText interface {
+	GetType() string
+	Children() []RichText
+	// richText exists to avoid external types implementing this interface.
+	richText()
+}
+
+// Ensure that all subtypes correctly implement the parent interface.
+var (
+	_ RichText = RichTextString("")
+	_ RichText = RichTextArray(nil)
+	_ RichText = RichTextBold{}
+	_ RichText = RichTextItalic{}
+	_ RichText = RichTextUnderline{}
+	_ RichText = RichTextStrikethrough{}
+	_ RichText = RichTextSpoiler{}
+	_ RichText = RichTextDateTime{}
+	_ RichText = RichTextTextMention{}
+	_ RichText = RichTextSubscript{}
+	_ RichText = RichTextSuperscript{}
+	_ RichText = RichTextMarked{}
+	_ RichText = RichTextCode{}
+	_ RichText = RichTextCustomEmoji{}
+	_ RichText = RichTextMathematicalExpression{}
+	_ RichText = RichTextUrl{}
+	_ RichText = RichTextEmailAddress{}
+	_ RichText = RichTextPhoneNumber{}
+	_ RichText = RichTextBankCardNumber{}
+	_ RichText = RichTextTonAddress{}
+	_ RichText = RichTextMention{}
+	_ RichText = RichTextHashtag{}
+	_ RichText = RichTextCashtag{}
+	_ RichText = RichTextBotCommand{}
+	_ RichText = RichTextButton{}
+	_ RichText = RichTextAnchor{}
+	_ RichText = RichTextAnchorLink{}
+	_ RichText = RichTextReference{}
+	_ RichText = RichTextReferenceLink{}
+)
+
+type RichTextUnknown struct {
+	RawType string
+	Data    json.RawMessage
+}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextUnknown) GetType() string {
+	return v.RawType
+}
+func (v RichTextUnknown) MarshalJSON() ([]byte, error) {
+	return v.Data, nil
+}
+
+// RichTextUnknown.richText is a dummy method to avoid interface implementation.
+func (v RichTextUnknown) richText() {}
+
+// unmarshalRichTextArray is a JSON unmarshalling helper which allows unmarshalling an array of interfaces
+// using unmarshalRichText.
+func unmarshalRichTextArray(d json.RawMessage) ([]RichText, error) {
+	if len(d) == 0 {
+		return nil, nil
+	}
+
+	var ds []json.RawMessage
+	err := json.Unmarshal(d, &ds)
+	if err != nil {
+		return nil, fmt.Errorf("failed to unmarshal initial RichText JSON into an array: %w", err)
+	}
+
+	var vs []RichText
+	for idx, d := range ds {
+		v, err := unmarshalRichText(d)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText on array item %d: %w", idx, err)
+		}
+		vs = append(vs, v)
+	}
+
+	return vs, nil
+}
+
+// unmarshalRichText is a JSON unmarshal helper to marshal the right structs into a RichText interface
+// based on the Type field.
+func unmarshalRichText(d json.RawMessage) (RichText, error) {
+	if len(d) == 0 {
+		return nil, nil
+	}
+
+	// RichText types require special handling to cover the various type structures set up by telegram.
+	// Namely, we need to support unmarshalling into either a string, an array, or a JSON blob.
+	// We do this by doing an small double-unmarshal into an "any" type and letting the json unmarshaller figure it out.
+	var probe any
+	if err := json.Unmarshal(d, &probe); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal RichText: %w", err)
+	}
+
+	switch probe.(type) {
+	case string:
+		var s string
+		if err := json.Unmarshal(d, &s); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText as string: %w", err)
+		}
+		return RichTextString(s), nil
+	case []any:
+		vs, err := unmarshalRichTextArray(d)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText as array: %w", err)
+		}
+		return RichTextArray(vs), nil
+	}
+	// Any other RichText types default to constant-field logic
+
+	t := struct {
+		Type string
+	}{}
+	err := json.Unmarshal(d, &t)
+	if err != nil {
+		return nil, fmt.Errorf("failed to unmarshal RichText for constant field 'Type': %w", err)
+	}
+
+	switch t.Type {
+	case "bold":
+		s := RichTextBold{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'bold': %w", err)
+		}
+		return s, nil
+
+	case "italic":
+		s := RichTextItalic{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'italic': %w", err)
+		}
+		return s, nil
+
+	case "underline":
+		s := RichTextUnderline{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'underline': %w", err)
+		}
+		return s, nil
+
+	case "strikethrough":
+		s := RichTextStrikethrough{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'strikethrough': %w", err)
+		}
+		return s, nil
+
+	case "spoiler":
+		s := RichTextSpoiler{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'spoiler': %w", err)
+		}
+		return s, nil
+
+	case "date_time":
+		s := RichTextDateTime{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'date_time': %w", err)
+		}
+		return s, nil
+
+	case "text_mention":
+		s := RichTextTextMention{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'text_mention': %w", err)
+		}
+		return s, nil
+
+	case "subscript":
+		s := RichTextSubscript{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'subscript': %w", err)
+		}
+		return s, nil
+
+	case "superscript":
+		s := RichTextSuperscript{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'superscript': %w", err)
+		}
+		return s, nil
+
+	case "marked":
+		s := RichTextMarked{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'marked': %w", err)
+		}
+		return s, nil
+
+	case "code":
+		s := RichTextCode{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'code': %w", err)
+		}
+		return s, nil
+
+	case "custom_emoji":
+		s := RichTextCustomEmoji{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'custom_emoji': %w", err)
+		}
+		return s, nil
+
+	case "mathematical_expression":
+		s := RichTextMathematicalExpression{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'mathematical_expression': %w", err)
+		}
+		return s, nil
+
+	case "url":
+		s := RichTextUrl{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'url': %w", err)
+		}
+		return s, nil
+
+	case "email_address":
+		s := RichTextEmailAddress{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'email_address': %w", err)
+		}
+		return s, nil
+
+	case "phone_number":
+		s := RichTextPhoneNumber{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'phone_number': %w", err)
+		}
+		return s, nil
+
+	case "bank_card_number":
+		s := RichTextBankCardNumber{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'bank_card_number': %w", err)
+		}
+		return s, nil
+
+	case "ton_address":
+		s := RichTextTonAddress{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'ton_address': %w", err)
+		}
+		return s, nil
+
+	case "mention":
+		s := RichTextMention{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'mention': %w", err)
+		}
+		return s, nil
+
+	case "hashtag":
+		s := RichTextHashtag{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'hashtag': %w", err)
+		}
+		return s, nil
+
+	case "cashtag":
+		s := RichTextCashtag{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'cashtag': %w", err)
+		}
+		return s, nil
+
+	case "bot_command":
+		s := RichTextBotCommand{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'bot_command': %w", err)
+		}
+		return s, nil
+
+	case "button":
+		s := RichTextButton{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'button': %w", err)
+		}
+		return s, nil
+
+	case "anchor":
+		s := RichTextAnchor{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'anchor': %w", err)
+		}
+		return s, nil
+
+	case "anchor_link":
+		s := RichTextAnchorLink{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'anchor_link': %w", err)
+		}
+		return s, nil
+
+	case "reference":
+		s := RichTextReference{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'reference': %w", err)
+		}
+		return s, nil
+
+	case "reference_link":
+		s := RichTextReferenceLink{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal RichText for value 'reference_link': %w", err)
+		}
+		return s, nil
+
+	}
+	return RichTextUnknown{RawType: t.Type, Data: d}, nil
+}
+
+// RichTextAnchor (https://core.telegram.org/bots/api#richtextanchor)
+//
+// An anchor.
+type RichTextAnchor struct {
+	// The name of the anchor
+	Name string `json:"name"`
+}
+
+// RichTextAnchor.richText is a dummy method to avoid interface implementation.
+func (v RichTextAnchor) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextAnchor) GetType() string {
+	return RichTextTypeAnchor
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextAnchor) MarshalJSON() ([]byte, error) {
+	type alias RichTextAnchor
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeAnchor,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextAnchorLink (https://core.telegram.org/bots/api#richtextanchorlink)
+//
+// A link to an anchor.
+type RichTextAnchorLink struct {
+	// The link text
+	Text RichText `json:"text"`
+	// The name of the anchor. If the name is empty, then the link brings back to the top of the message.
+	AnchorName string `json:"anchor_name"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichTextAnchorLink) UnmarshalJSON(b []byte) error {
+	// All fields in RichTextAnchorLink, with interface fields as json.RawMessage
+	type tmp struct {
+		Text       json.RawMessage `json:"text"`
+		AnchorName string          `json:"anchor_name"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichTextAnchorLink JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+	v.AnchorName = t.AnchorName
+
+	return nil
+}
+
+// RichTextAnchorLink.richText is a dummy method to avoid interface implementation.
+func (v RichTextAnchorLink) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextAnchorLink) GetType() string {
+	return RichTextTypeAnchorLink
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextAnchorLink) MarshalJSON() ([]byte, error) {
+	type alias RichTextAnchorLink
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeAnchorLink,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextBankCardNumber (https://core.telegram.org/bots/api#richtextbankcardnumber)
+//
+// A text with a bank card number.
+type RichTextBankCardNumber struct {
+	// The text
+	Text RichText `json:"text"`
+	// The bank card number
+	BankCardNumber string `json:"bank_card_number"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichTextBankCardNumber) UnmarshalJSON(b []byte) error {
+	// All fields in RichTextBankCardNumber, with interface fields as json.RawMessage
+	type tmp struct {
+		Text           json.RawMessage `json:"text"`
+		BankCardNumber string          `json:"bank_card_number"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichTextBankCardNumber JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+	v.BankCardNumber = t.BankCardNumber
+
+	return nil
+}
+
+// RichTextBankCardNumber.richText is a dummy method to avoid interface implementation.
+func (v RichTextBankCardNumber) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextBankCardNumber) GetType() string {
+	return RichTextTypeBankCardNumber
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextBankCardNumber) MarshalJSON() ([]byte, error) {
+	type alias RichTextBankCardNumber
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeBankCardNumber,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextBold (https://core.telegram.org/bots/api#richtextbold)
+//
+// A bold text.
+type RichTextBold struct {
+	// The text
+	Text RichText `json:"text"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichTextBold) UnmarshalJSON(b []byte) error {
+	// All fields in RichTextBold, with interface fields as json.RawMessage
+	type tmp struct {
+		Text json.RawMessage `json:"text"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichTextBold JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+
+	return nil
+}
+
+// RichTextBold.richText is a dummy method to avoid interface implementation.
+func (v RichTextBold) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextBold) GetType() string {
+	return RichTextTypeBold
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextBold) MarshalJSON() ([]byte, error) {
+	type alias RichTextBold
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeBold,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextBotCommand (https://core.telegram.org/bots/api#richtextbotcommand)
+//
+// A bot command.
+type RichTextBotCommand struct {
+	// The text
+	Text RichText `json:"text"`
+	// The bot command
+	BotCommand string `json:"bot_command"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichTextBotCommand) UnmarshalJSON(b []byte) error {
+	// All fields in RichTextBotCommand, with interface fields as json.RawMessage
+	type tmp struct {
+		Text       json.RawMessage `json:"text"`
+		BotCommand string          `json:"bot_command"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichTextBotCommand JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+	v.BotCommand = t.BotCommand
+
+	return nil
+}
+
+// RichTextBotCommand.richText is a dummy method to avoid interface implementation.
+func (v RichTextBotCommand) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextBotCommand) GetType() string {
+	return RichTextTypeBotCommand
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextBotCommand) MarshalJSON() ([]byte, error) {
+	type alias RichTextBotCommand
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeBotCommand,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextButton (https://core.telegram.org/bots/api#richtextbutton)
+//
+// A button.
+type RichTextButton struct {
+	// The button
+	Button RichMessageButton `json:"button"`
+}
+
+// RichTextButton.richText is a dummy method to avoid interface implementation.
+func (v RichTextButton) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextButton) GetType() string {
+	return RichTextTypeButton
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextButton) MarshalJSON() ([]byte, error) {
+	type alias RichTextButton
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeButton,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextCashtag (https://core.telegram.org/bots/api#richtextcashtag)
+//
+// A cashtag.
+type RichTextCashtag struct {
+	// The text
+	Text RichText `json:"text"`
+	// The cashtag
+	Cashtag string `json:"cashtag"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichTextCashtag) UnmarshalJSON(b []byte) error {
+	// All fields in RichTextCashtag, with interface fields as json.RawMessage
+	type tmp struct {
+		Text    json.RawMessage `json:"text"`
+		Cashtag string          `json:"cashtag"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichTextCashtag JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+	v.Cashtag = t.Cashtag
+
+	return nil
+}
+
+// RichTextCashtag.richText is a dummy method to avoid interface implementation.
+func (v RichTextCashtag) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextCashtag) GetType() string {
+	return RichTextTypeCashtag
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextCashtag) MarshalJSON() ([]byte, error) {
+	type alias RichTextCashtag
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeCashtag,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextCode (https://core.telegram.org/bots/api#richtextcode)
+//
+// A monowidth text.
+type RichTextCode struct {
+	// The text
+	Text RichText `json:"text"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichTextCode) UnmarshalJSON(b []byte) error {
+	// All fields in RichTextCode, with interface fields as json.RawMessage
+	type tmp struct {
+		Text json.RawMessage `json:"text"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichTextCode JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+
+	return nil
+}
+
+// RichTextCode.richText is a dummy method to avoid interface implementation.
+func (v RichTextCode) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextCode) GetType() string {
+	return RichTextTypeCode
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextCode) MarshalJSON() ([]byte, error) {
+	type alias RichTextCode
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeCode,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextCustomEmoji (https://core.telegram.org/bots/api#richtextcustomemoji)
+//
+// A custom emoji.
+type RichTextCustomEmoji struct {
+	// Unique identifier of the custom emoji. Use getCustomEmojiStickers to get full information about the sticker.
+	CustomEmojiId string `json:"custom_emoji_id"`
+	// Alternative emoji for the custom emoji
+	AlternativeText string `json:"alternative_text"`
+}
+
+// RichTextCustomEmoji.richText is a dummy method to avoid interface implementation.
+func (v RichTextCustomEmoji) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextCustomEmoji) GetType() string {
+	return RichTextTypeCustomEmoji
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextCustomEmoji) MarshalJSON() ([]byte, error) {
+	type alias RichTextCustomEmoji
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeCustomEmoji,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextDateTime (https://core.telegram.org/bots/api#richtextdatetime)
+//
+// Formatted date and time.
+type RichTextDateTime struct {
+	// The text
+	Text RichText `json:"text"`
+	// The Unix time associated with the entity
+	UnixTime int64 `json:"unix_time"`
+	// The string that defines the formatting of the date and time. See date-time entity formatting for more details.
+	DateTimeFormat string `json:"date_time_format"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichTextDateTime) UnmarshalJSON(b []byte) error {
+	// All fields in RichTextDateTime, with interface fields as json.RawMessage
+	type tmp struct {
+		Text           json.RawMessage `json:"text"`
+		UnixTime       int64           `json:"unix_time"`
+		DateTimeFormat string          `json:"date_time_format"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichTextDateTime JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+	v.UnixTime = t.UnixTime
+	v.DateTimeFormat = t.DateTimeFormat
+
+	return nil
+}
+
+// RichTextDateTime.richText is a dummy method to avoid interface implementation.
+func (v RichTextDateTime) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextDateTime) GetType() string {
+	return RichTextTypeDateTime
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextDateTime) MarshalJSON() ([]byte, error) {
+	type alias RichTextDateTime
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeDateTime,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextEmailAddress (https://core.telegram.org/bots/api#richtextemailaddress)
+//
+// A text with an email address.
+type RichTextEmailAddress struct {
+	// The text
+	Text RichText `json:"text"`
+	// The email address
+	EmailAddress string `json:"email_address"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichTextEmailAddress) UnmarshalJSON(b []byte) error {
+	// All fields in RichTextEmailAddress, with interface fields as json.RawMessage
+	type tmp struct {
+		Text         json.RawMessage `json:"text"`
+		EmailAddress string          `json:"email_address"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichTextEmailAddress JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+	v.EmailAddress = t.EmailAddress
+
+	return nil
+}
+
+// RichTextEmailAddress.richText is a dummy method to avoid interface implementation.
+func (v RichTextEmailAddress) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextEmailAddress) GetType() string {
+	return RichTextTypeEmailAddress
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextEmailAddress) MarshalJSON() ([]byte, error) {
+	type alias RichTextEmailAddress
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeEmailAddress,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextHashtag (https://core.telegram.org/bots/api#richtexthashtag)
+//
+// A hashtag.
+type RichTextHashtag struct {
+	// The text
+	Text RichText `json:"text"`
+	// The hashtag
+	Hashtag string `json:"hashtag"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichTextHashtag) UnmarshalJSON(b []byte) error {
+	// All fields in RichTextHashtag, with interface fields as json.RawMessage
+	type tmp struct {
+		Text    json.RawMessage `json:"text"`
+		Hashtag string          `json:"hashtag"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichTextHashtag JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+	v.Hashtag = t.Hashtag
+
+	return nil
+}
+
+// RichTextHashtag.richText is a dummy method to avoid interface implementation.
+func (v RichTextHashtag) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextHashtag) GetType() string {
+	return RichTextTypeHashtag
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextHashtag) MarshalJSON() ([]byte, error) {
+	type alias RichTextHashtag
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeHashtag,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextItalic (https://core.telegram.org/bots/api#richtextitalic)
+//
+// An italicized text.
+type RichTextItalic struct {
+	// The text
+	Text RichText `json:"text"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichTextItalic) UnmarshalJSON(b []byte) error {
+	// All fields in RichTextItalic, with interface fields as json.RawMessage
+	type tmp struct {
+		Text json.RawMessage `json:"text"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichTextItalic JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+
+	return nil
+}
+
+// RichTextItalic.richText is a dummy method to avoid interface implementation.
+func (v RichTextItalic) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextItalic) GetType() string {
+	return RichTextTypeItalic
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextItalic) MarshalJSON() ([]byte, error) {
+	type alias RichTextItalic
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeItalic,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextMarked (https://core.telegram.org/bots/api#richtextmarked)
+//
+// A marked text.
+type RichTextMarked struct {
+	// The text
+	Text RichText `json:"text"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichTextMarked) UnmarshalJSON(b []byte) error {
+	// All fields in RichTextMarked, with interface fields as json.RawMessage
+	type tmp struct {
+		Text json.RawMessage `json:"text"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichTextMarked JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+
+	return nil
+}
+
+// RichTextMarked.richText is a dummy method to avoid interface implementation.
+func (v RichTextMarked) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextMarked) GetType() string {
+	return RichTextTypeMarked
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextMarked) MarshalJSON() ([]byte, error) {
+	type alias RichTextMarked
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeMarked,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextMathematicalExpression (https://core.telegram.org/bots/api#richtextmathematicalexpression)
+//
+// A mathematical expression.
+type RichTextMathematicalExpression struct {
+	// The expression in LaTeX format
+	Expression string `json:"expression"`
+}
+
+// RichTextMathematicalExpression.richText is a dummy method to avoid interface implementation.
+func (v RichTextMathematicalExpression) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextMathematicalExpression) GetType() string {
+	return RichTextTypeMathematicalExpression
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextMathematicalExpression) MarshalJSON() ([]byte, error) {
+	type alias RichTextMathematicalExpression
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeMathematicalExpression,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextMention (https://core.telegram.org/bots/api#richtextmention)
+//
+// A mention by a username.
+type RichTextMention struct {
+	// The text
+	Text RichText `json:"text"`
+	// The username
+	Username string `json:"username"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichTextMention) UnmarshalJSON(b []byte) error {
+	// All fields in RichTextMention, with interface fields as json.RawMessage
+	type tmp struct {
+		Text     json.RawMessage `json:"text"`
+		Username string          `json:"username"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichTextMention JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+	v.Username = t.Username
+
+	return nil
+}
+
+// RichTextMention.richText is a dummy method to avoid interface implementation.
+func (v RichTextMention) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextMention) GetType() string {
+	return RichTextTypeMention
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextMention) MarshalJSON() ([]byte, error) {
+	type alias RichTextMention
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeMention,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextPhoneNumber (https://core.telegram.org/bots/api#richtextphonenumber)
+//
+// A text with a phone number.
+type RichTextPhoneNumber struct {
+	// The text
+	Text RichText `json:"text"`
+	// The phone number
+	PhoneNumber string `json:"phone_number"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichTextPhoneNumber) UnmarshalJSON(b []byte) error {
+	// All fields in RichTextPhoneNumber, with interface fields as json.RawMessage
+	type tmp struct {
+		Text        json.RawMessage `json:"text"`
+		PhoneNumber string          `json:"phone_number"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichTextPhoneNumber JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+	v.PhoneNumber = t.PhoneNumber
+
+	return nil
+}
+
+// RichTextPhoneNumber.richText is a dummy method to avoid interface implementation.
+func (v RichTextPhoneNumber) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextPhoneNumber) GetType() string {
+	return RichTextTypePhoneNumber
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextPhoneNumber) MarshalJSON() ([]byte, error) {
+	type alias RichTextPhoneNumber
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypePhoneNumber,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextReference (https://core.telegram.org/bots/api#richtextreference)
+//
+// A reference.
+type RichTextReference struct {
+	// Text of the reference
+	Text RichText `json:"text"`
+	// The name of the reference
+	Name string `json:"name"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichTextReference) UnmarshalJSON(b []byte) error {
+	// All fields in RichTextReference, with interface fields as json.RawMessage
+	type tmp struct {
+		Text json.RawMessage `json:"text"`
+		Name string          `json:"name"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichTextReference JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+	v.Name = t.Name
+
+	return nil
+}
+
+// RichTextReference.richText is a dummy method to avoid interface implementation.
+func (v RichTextReference) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextReference) GetType() string {
+	return RichTextTypeReference
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextReference) MarshalJSON() ([]byte, error) {
+	type alias RichTextReference
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeReference,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextReferenceLink (https://core.telegram.org/bots/api#richtextreferencelink)
+//
+// A link to a reference.
+type RichTextReferenceLink struct {
+	// The link text
+	Text RichText `json:"text"`
+	// The name of the reference
+	ReferenceName string `json:"reference_name"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichTextReferenceLink) UnmarshalJSON(b []byte) error {
+	// All fields in RichTextReferenceLink, with interface fields as json.RawMessage
+	type tmp struct {
+		Text          json.RawMessage `json:"text"`
+		ReferenceName string          `json:"reference_name"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichTextReferenceLink JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+	v.ReferenceName = t.ReferenceName
+
+	return nil
+}
+
+// RichTextReferenceLink.richText is a dummy method to avoid interface implementation.
+func (v RichTextReferenceLink) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextReferenceLink) GetType() string {
+	return RichTextTypeReferenceLink
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextReferenceLink) MarshalJSON() ([]byte, error) {
+	type alias RichTextReferenceLink
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeReferenceLink,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextSpoiler (https://core.telegram.org/bots/api#richtextspoiler)
+//
+// A text covered by a spoiler.
+type RichTextSpoiler struct {
+	// The text
+	Text RichText `json:"text"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichTextSpoiler) UnmarshalJSON(b []byte) error {
+	// All fields in RichTextSpoiler, with interface fields as json.RawMessage
+	type tmp struct {
+		Text json.RawMessage `json:"text"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichTextSpoiler JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+
+	return nil
+}
+
+// RichTextSpoiler.richText is a dummy method to avoid interface implementation.
+func (v RichTextSpoiler) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextSpoiler) GetType() string {
+	return RichTextTypeSpoiler
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextSpoiler) MarshalJSON() ([]byte, error) {
+	type alias RichTextSpoiler
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeSpoiler,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextStrikethrough (https://core.telegram.org/bots/api#richtextstrikethrough)
+//
+// A strikethrough text.
+type RichTextStrikethrough struct {
+	// The text
+	Text RichText `json:"text"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichTextStrikethrough) UnmarshalJSON(b []byte) error {
+	// All fields in RichTextStrikethrough, with interface fields as json.RawMessage
+	type tmp struct {
+		Text json.RawMessage `json:"text"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichTextStrikethrough JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+
+	return nil
+}
+
+// RichTextStrikethrough.richText is a dummy method to avoid interface implementation.
+func (v RichTextStrikethrough) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextStrikethrough) GetType() string {
+	return RichTextTypeStrikethrough
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextStrikethrough) MarshalJSON() ([]byte, error) {
+	type alias RichTextStrikethrough
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeStrikethrough,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextSubscript (https://core.telegram.org/bots/api#richtextsubscript)
+//
+// A subscript text.
+type RichTextSubscript struct {
+	// The text
+	Text RichText `json:"text"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichTextSubscript) UnmarshalJSON(b []byte) error {
+	// All fields in RichTextSubscript, with interface fields as json.RawMessage
+	type tmp struct {
+		Text json.RawMessage `json:"text"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichTextSubscript JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+
+	return nil
+}
+
+// RichTextSubscript.richText is a dummy method to avoid interface implementation.
+func (v RichTextSubscript) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextSubscript) GetType() string {
+	return RichTextTypeSubscript
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextSubscript) MarshalJSON() ([]byte, error) {
+	type alias RichTextSubscript
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeSubscript,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextSuperscript (https://core.telegram.org/bots/api#richtextsuperscript)
+//
+// A superscript text.
+type RichTextSuperscript struct {
+	// The text
+	Text RichText `json:"text"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichTextSuperscript) UnmarshalJSON(b []byte) error {
+	// All fields in RichTextSuperscript, with interface fields as json.RawMessage
+	type tmp struct {
+		Text json.RawMessage `json:"text"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichTextSuperscript JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+
+	return nil
+}
+
+// RichTextSuperscript.richText is a dummy method to avoid interface implementation.
+func (v RichTextSuperscript) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextSuperscript) GetType() string {
+	return RichTextTypeSuperscript
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextSuperscript) MarshalJSON() ([]byte, error) {
+	type alias RichTextSuperscript
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeSuperscript,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextTextMention (https://core.telegram.org/bots/api#richtexttextmention)
+//
+// A mention of a Telegram user by their identifier.
+type RichTextTextMention struct {
+	// The text
+	Text RichText `json:"text"`
+	// The mentioned user
+	User User `json:"user"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichTextTextMention) UnmarshalJSON(b []byte) error {
+	// All fields in RichTextTextMention, with interface fields as json.RawMessage
+	type tmp struct {
+		Text json.RawMessage `json:"text"`
+		User User            `json:"user"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichTextTextMention JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+	v.User = t.User
+
+	return nil
+}
+
+// RichTextTextMention.richText is a dummy method to avoid interface implementation.
+func (v RichTextTextMention) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextTextMention) GetType() string {
+	return RichTextTypeTextMention
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextTextMention) MarshalJSON() ([]byte, error) {
+	type alias RichTextTextMention
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeTextMention,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextTonAddress (https://core.telegram.org/bots/api#richtexttonaddress)
+//
+// An address in the TON blockchain.
+type RichTextTonAddress struct {
+	// Text of the address
+	Text RichText `json:"text"`
+	// The address
+	Address string `json:"address"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichTextTonAddress) UnmarshalJSON(b []byte) error {
+	// All fields in RichTextTonAddress, with interface fields as json.RawMessage
+	type tmp struct {
+		Text    json.RawMessage `json:"text"`
+		Address string          `json:"address"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichTextTonAddress JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+	v.Address = t.Address
+
+	return nil
+}
+
+// RichTextTonAddress.richText is a dummy method to avoid interface implementation.
+func (v RichTextTonAddress) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextTonAddress) GetType() string {
+	return RichTextTypeTonAddress
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextTonAddress) MarshalJSON() ([]byte, error) {
+	type alias RichTextTonAddress
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeTonAddress,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextUnderline (https://core.telegram.org/bots/api#richtextunderline)
+//
+// An underlined text.
+type RichTextUnderline struct {
+	// The text
+	Text RichText `json:"text"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichTextUnderline) UnmarshalJSON(b []byte) error {
+	// All fields in RichTextUnderline, with interface fields as json.RawMessage
+	type tmp struct {
+		Text json.RawMessage `json:"text"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichTextUnderline JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+
+	return nil
+}
+
+// RichTextUnderline.richText is a dummy method to avoid interface implementation.
+func (v RichTextUnderline) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextUnderline) GetType() string {
+	return RichTextTypeUnderline
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextUnderline) MarshalJSON() ([]byte, error) {
+	type alias RichTextUnderline
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeUnderline,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// RichTextUrl (https://core.telegram.org/bots/api#richtexturl)
+//
+// A text with a link.
+type RichTextUrl struct {
+	// The text
+	Text RichText `json:"text"`
+	// URL of the link
+	Url string `json:"url"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *RichTextUrl) UnmarshalJSON(b []byte) error {
+	// All fields in RichTextUrl, with interface fields as json.RawMessage
+	type tmp struct {
+		Text json.RawMessage `json:"text"`
+		Url  string          `json:"url"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal RichTextUrl JSON into tmp struct: %w", err)
+	}
+
+	v.Text, err = unmarshalRichText(t.Text)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
+	}
+	v.Url = t.Url
+
+	return nil
+}
+
+// RichTextUrl.richText is a dummy method to avoid interface implementation.
+func (v RichTextUrl) richText() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v RichTextUrl) GetType() string {
+	return RichTextTypeUrl
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v RichTextUrl) MarshalJSON() ([]byte, error) {
+	type alias RichTextUrl
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  RichTextTypeUrl,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
 // SentGuestMessage (https://core.telegram.org/bots/api#sentguestmessage)
 //
 // Describes an inline message sent by a guest bot.
@@ -9636,6 +15297,50 @@ type SharedUser struct {
 	Username string `json:"username,omitempty"`
 	// Optional. Available sizes of the chat photo, if the photo was requested by the bot
 	Photo []PhotoSize `json:"photo,omitempty"`
+}
+
+// SharedWidgetQuery (https://core.telegram.org/bots/api#sharedwidgetquery)
+//
+// This object represents an incoming query from a forwarded message with a shared widget created by the bot. Use answerWidgetQuery to answer the query. Each user can send at most 5 queries per 5 seconds to the bot from all its widgets.
+type SharedWidgetQuery struct {
+	// Unique identifier for this query
+	Id string `json:"id"`
+	// Sender
+	From User `json:"from"`
+	// Type of the query
+	Type WidgetQueryType `json:"type"`
+	// Data of the query, 1-64 bytes
+	Data string `json:"data"`
+	// Unique identifier of the shared widget, which sent the query
+	WidgetId string `json:"widget_id"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *SharedWidgetQuery) UnmarshalJSON(b []byte) error {
+	// All fields in SharedWidgetQuery, with interface fields as json.RawMessage
+	type tmp struct {
+		Id       string          `json:"id"`
+		From     User            `json:"from"`
+		Type     json.RawMessage `json:"type"`
+		Data     string          `json:"data"`
+		WidgetId string          `json:"widget_id"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal SharedWidgetQuery JSON into tmp struct: %w", err)
+	}
+
+	v.Id = t.Id
+	v.From = t.From
+	v.Type, err = unmarshalWidgetQueryType(t.Type)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Type: %w", err)
+	}
+	v.Data = t.Data
+	v.WidgetId = t.WidgetId
+
+	return nil
 }
 
 // ShippingAddress (https://core.telegram.org/bots/api#shippingaddress)
@@ -9818,27 +15523,9 @@ type Story struct {
 // Describes a clickable area on a story media.
 type StoryArea struct {
 	// Position of the area
-	Position StoryAreaPosition `json:"position"`
+	Position AreaPosition `json:"position"`
 	// Type of the area
 	Type StoryAreaType `json:"type"`
-}
-
-// StoryAreaPosition (https://core.telegram.org/bots/api#storyareaposition)
-//
-// Describes the position of a clickable area within a story.
-type StoryAreaPosition struct {
-	// The abscissa of the area's center, as a percentage of the media width
-	XPercentage float64 `json:"x_percentage"`
-	// The ordinate of the area's center, as a percentage of the media height
-	YPercentage float64 `json:"y_percentage"`
-	// The width of the area's rectangle, as a percentage of the media width
-	WidthPercentage float64 `json:"width_percentage"`
-	// The height of the area's rectangle, as a percentage of the media height
-	HeightPercentage float64 `json:"height_percentage"`
-	// The clockwise rotation angle of the rectangle, in degrees; 0-360
-	RotationAngle float64 `json:"rotation_angle"`
-	// The radius of the rectangle corner rounding, as a percentage of the media width
-	CornerRadiusPercentage float64 `json:"corner_radius_percentage"`
 }
 
 // StoryAreaType (https://core.telegram.org/bots/api#storyareatype)
@@ -9902,7 +15589,7 @@ func (v MergedStoryAreaType) GetType() string {
 // MergedStoryAreaType.storyAreaType is a dummy method to avoid interface implementation.
 func (v MergedStoryAreaType) storyAreaType() {}
 
-// MergeStoryAreaType returns a MergedStoryAreaType struct to simplify working with types in a non-generic world.
+// MergeStoryAreaType returns itself, as it is already merged.
 func (v MergedStoryAreaType) MergeStoryAreaType() MergedStoryAreaType {
 	return v
 }
@@ -10186,9 +15873,9 @@ type SuggestedPostInfo struct {
 type SuggestedPostPaid struct {
 	// Optional. Message containing the suggested post. Note that the Message object in this field will not contain the reply_to_message field even if it itself is a reply.
 	SuggestedPostMessage *Message `json:"suggested_post_message,omitempty"`
-	// Currency in which the payment was made. Currently, one of "XTR" for Telegram Stars or "TON" for toncoins.
+	// Currency in which the payment was made. Currently, one of "XTR" for Telegram Stars or "TON" for TON grams.
 	Currency string `json:"currency"`
-	// Optional. The amount of the currency that was received by the channel in nanotoncoins; for payments in toncoins only
+	// Optional. The amount of the currency that was received by the channel in nanograms; for payments in TON grams only
 	Amount int64 `json:"amount,omitempty"`
 	// Optional. The amount of Telegram Stars that was received by the channel; for payments in Telegram Stars only
 	StarAmount *StarAmount `json:"star_amount,omitempty"`
@@ -10208,9 +15895,9 @@ type SuggestedPostParameters struct {
 //
 // Describes the price of a suggested post.
 type SuggestedPostPrice struct {
-	// Currency in which the post will be paid. Currently, must be one of "XTR" for Telegram Stars or "TON" for toncoins.
+	// Currency in which the post will be paid. Currently, must be one of "XTR" for Telegram Stars or "TON" for TON grams.
 	Currency string `json:"currency"`
-	// The amount of the currency that will be paid for the post in the smallest units of the currency, i.e. Telegram Stars or nanotoncoins. Currently, price in Telegram Stars must be between 5 and 100000, and price in nanotoncoins must be between 10000000 and 10000000000000.
+	// The amount of the currency that will be paid for the post in the smallest units of the currency, i.e. Telegram Stars or nanograms. Currently, price in Telegram Stars must be between 5 and 100000, and price in nanograms must be between 10000000 and 10000000000000.
 	Amount int64 `json:"amount"`
 }
 
@@ -10244,14 +15931,112 @@ type SwitchInlineQueryChosenChat struct {
 //
 // This object contains information about the quoted part of a message that is replied to by the given message.
 type TextQuote struct {
-	// Text of the quoted part of a message that is replied to by the given message
+	// Text of the quoted part of a message that is replied to by the given message; may be empty if the quote was chosen from a rich message
 	Text string `json:"text"`
 	// Optional. Special entities that appear in the quote. Currently, only bold, italic, underline, strikethrough, spoiler, custom_emoji, and date_time entities are kept in quotes.
 	Entities []MessageEntity `json:"entities,omitempty"`
-	// Approximate quote position in the original message in UTF-16 code units as specified by the sender
+	// Optional. Rich text of the quote if it was chosen from a rich message. May contain only plain text, RichTextBold, RichTextItalic, RichTextUnderline, RichTextStrikethrough, RichTextSpoiler, RichTextSubscript, RichTextSuperscript, RichTextDateTime, RichTextCustomEmoji, RichTextMathematicalExpression, and arrays of them.
+	RichTexts RichTextArray `json:"rich_texts,omitempty"`
+	// Approximate quote position in the original message in UTF-16 code units as specified by the sender. For quotes from rich messages, it is the position in the text formed by joining plain texts of all quotable texts of the message, separated by line feeds.
 	Position int64 `json:"position"`
 	// Optional. True, if the quote was chosen manually by the message sender. Otherwise, the quote was added automatically by the server.
 	IsManual bool `json:"is_manual,omitempty"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *TextQuote) UnmarshalJSON(b []byte) error {
+	// All fields in TextQuote, with interface fields as json.RawMessage
+	type tmp struct {
+		Text      string          `json:"text"`
+		Entities  []MessageEntity `json:"entities"`
+		RichTexts json.RawMessage `json:"rich_texts"`
+		Position  int64           `json:"position"`
+		IsManual  bool            `json:"is_manual"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal TextQuote JSON into tmp struct: %w", err)
+	}
+
+	v.Text = t.Text
+	v.Entities = t.Entities
+	v.RichTexts, err = unmarshalRichTextArray(t.RichTexts)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field RichTexts: %w", err)
+	}
+	v.Position = t.Position
+	v.IsManual = t.IsManual
+
+	return nil
+}
+
+// TonNft (https://core.telegram.org/bots/api#tonnft)
+//
+// This object represents an NFT in the TON blockchain.
+type TonNft struct {
+	// Address of the NFT
+	Address string `json:"address"`
+	// Optional. Address of the collection to which the NFT belongs; omitted if unknown
+	CollectionAddress string `json:"collection_address,omitempty"`
+	// Index of the NFT among all NFTs from the collection as a decimal number
+	Index string `json:"index"`
+	// Name of the NFT
+	Name string `json:"name"`
+	// Description of the NFT
+	Description string `json:"description"`
+	// Optional. Attributes of the NFT
+	Attributes []TonNftAttribute `json:"attributes,omitempty"`
+	// Optional. The unique gift corresponding to the NFT
+	Gift *UniqueGift `json:"gift,omitempty"`
+}
+
+// TonNftAttribute (https://core.telegram.org/bots/api#tonnftattribute)
+//
+// This object represents an attribute of an NFT in the TON blockchain.
+type TonNftAttribute struct {
+	// Trait type of the attribute
+	TraitType string `json:"trait_type"`
+	// Value of the attribute
+	Value string `json:"value"`
+}
+
+// TonWalletCard (https://core.telegram.org/bots/api#tonwalletcard)
+//
+// This object describes a TON wallet card, which is shown on the profile page of a user to everyone.
+type TonWalletCard struct {
+	// Address of the wallet
+	Address string `json:"address"`
+	// Balance of the wallet, in the smallest units of the cryptocurrency, as a decimal number
+	Amount string `json:"amount"`
+	// Stickers placed on the card
+	Stickers []TonWalletCardSticker `json:"stickers,omitempty"`
+	// Optional. Address of the NFT of one of the stickers, whose colors must be used for the card background; omitted if the default background must be used
+	BackgroundNftAddress string `json:"background_nft_address,omitempty"`
+}
+
+// TonWalletCardSticker (https://core.telegram.org/bots/api#tonwalletcardsticker)
+//
+// This object describes a sticker on a TON wallet card.
+type TonWalletCardSticker struct {
+	// Position of the sticker on the card
+	Position AreaPosition `json:"position"`
+	// The NFT shown as the sticker
+	Nft TonNft `json:"nft"`
+}
+
+// TonWalletTransfer (https://core.telegram.org/bots/api#tonwallettransfer)
+//
+// Describes a service message about a transfer with a TON wallet.
+type TonWalletTransfer struct {
+	// Unique identifier of the transaction; may be empty if the transfer hasn't been sent yet
+	TransactionId string `json:"transaction_id"`
+	// Address of the transfer peer in the TON blockchain
+	PeerAddress string `json:"peer_address"`
+	// The amount of transferred cryptocurrency, in the smallest units of the cryptocurrency, as a decimal number; negative for outgoing transfers
+	Amount string `json:"amount"`
+	// Optional. Comment added to the transfer; omitted if the comment is encrypted
+	Comment string `json:"comment,omitempty"`
 }
 
 // TransactionPartner (https://core.telegram.org/bots/api#transactionpartner)
@@ -10325,10 +16110,31 @@ func (v MergedTransactionPartner) GetType() string {
 // MergedTransactionPartner.transactionPartner is a dummy method to avoid interface implementation.
 func (v MergedTransactionPartner) transactionPartner() {}
 
-// MergeTransactionPartner returns a MergedTransactionPartner struct to simplify working with types in a non-generic world.
+// MergeTransactionPartner returns itself, as it is already merged.
 func (v MergedTransactionPartner) MergeTransactionPartner() MergedTransactionPartner {
 	return v
 }
+
+type TransactionPartnerUnknown struct {
+	RawType string
+	Data    json.RawMessage
+}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v TransactionPartnerUnknown) GetType() string {
+	return v.RawType
+}
+
+// MergeTransactionPartner returns a MergedTransactionPartner struct to simplify working with types in a non-generic world.
+func (v TransactionPartnerUnknown) MergeTransactionPartner() MergedTransactionPartner {
+	return MergedTransactionPartner{}
+}
+func (v TransactionPartnerUnknown) MarshalJSON() ([]byte, error) {
+	return v.Data, nil
+}
+
+// TransactionPartnerUnknown.transactionPartner is a dummy method to avoid interface implementation.
+func (v TransactionPartnerUnknown) transactionPartner() {}
 
 // unmarshalTransactionPartnerArray is a JSON unmarshalling helper which allows unmarshalling an array of interfaces
 // using unmarshalTransactionPartner.
@@ -10428,7 +16234,7 @@ func unmarshalTransactionPartner(d json.RawMessage) (TransactionPartner, error) 
 		return s, nil
 
 	}
-	return nil, fmt.Errorf("unknown interface for TransactionPartner with Type %v", t.Type)
+	return TransactionPartnerUnknown{RawType: t.Type, Data: d}, nil
 }
 
 // TransactionPartnerAffiliateProgram (https://core.telegram.org/bots/api#transactionpartneraffiliateprogram)
@@ -10850,9 +16656,15 @@ type UniqueGiftInfo struct {
 	Gift UniqueGift `json:"gift"`
 	// Origin of the gift. Currently, either "upgrade" for gifts upgraded from regular gifts, "transfer" for gifts transferred from other users or channels, "resale" for gifts bought from other users, "gifted_upgrade" for upgrades purchased after the gift was sent, or "offer" for gifts bought or sold through gift purchase offers.
 	Origin string `json:"origin"`
-	// Optional. For gifts bought from other users, the currency in which the payment for the gift was done. Currently, one of "XTR" for Telegram Stars or "TON" for toncoins.
+	// Optional. Text of the message that was added to the gift
+	Text string `json:"text,omitempty"`
+	// Optional. Special entities that appear in the text
+	Entities []MessageEntity `json:"entities,omitempty"`
+	// Optional. True, if the sender and gift text are shown only to the gift receiver; otherwise, everyone will be able to see them
+	IsPrivate bool `json:"is_private,omitempty"`
+	// Optional. For gifts bought from other users, the currency in which the payment for the gift was done. Currently, one of "XTR" for Telegram Stars or "TON" for TON grams.
 	LastResaleCurrency string `json:"last_resale_currency,omitempty"`
-	// Optional. For gifts bought from other users, the price paid for the gift in either Telegram Stars or nanotoncoins
+	// Optional. For gifts bought from other users, the price paid for the gift in either Telegram Stars or nanograms
 	LastResaleAmount int64 `json:"last_resale_amount,omitempty"`
 	// Optional. Unique identifier of the received gift for the bot; only present for gifts received on behalf of business accounts
 	OwnedGiftId string `json:"owned_gift_id,omitempty"`
@@ -10919,10 +16731,14 @@ type Update struct {
 	MessageReactionCount *MessageReactionCountUpdated `json:"message_reaction_count,omitempty"`
 	// Optional. New incoming inline query
 	InlineQuery *InlineQuery `json:"inline_query,omitempty"`
-	// Optional. The result of an inline query that was chosen by a user and sent to their chat partner. Please see our documentation on the feedback collecting for details on how to enable these updates for your bot.
+	// Optional. The result of an inline query that was chosen by a user and sent to their chat partner. Please see our documentation on the feedback collecting for details on how to enable these updates for your bot. The updates can also be enabled using the parameter inline_feedback_share_denominator of the method setMySettings.
 	ChosenInlineResult *ChosenInlineResult `json:"chosen_inline_result,omitempty"`
 	// Optional. New incoming callback query
 	CallbackQuery *CallbackQuery `json:"callback_query,omitempty"`
+	// Optional. New incoming query from a widget in a message sent by the bot or via the bot
+	WidgetQuery *WidgetQuery `json:"widget_query,omitempty"`
+	// Optional. New incoming query from a forwarded message with a shared widget
+	SharedWidgetQuery *SharedWidgetQuery `json:"shared_widget_query,omitempty"`
 	// Optional. New incoming shipping query. Only for invoices with flexible price.
 	ShippingQuery *ShippingQuery `json:"shipping_query,omitempty"`
 	// Optional. New incoming pre-checkout query. Contains full information about checkout.
@@ -10945,6 +16761,10 @@ type Update struct {
 	RemovedChatBoost *ChatBoostRemoved `json:"removed_chat_boost,omitempty"`
 	// Optional. A new bot was created to be managed by the bot, or token or owner of a managed bot was changed
 	ManagedBot *ManagedBotUpdated `json:"managed_bot,omitempty"`
+	// Optional. User payment subscription has changed
+	Subscription *BotSubscriptionUpdated `json:"subscription,omitempty"`
+	// Optional. A user asked the bot to stop the generation of a message
+	StoppedMessageGeneration *MessageGenerationStopped `json:"stopped_message_generation,omitempty"`
 }
 
 // User (https://core.telegram.org/bots/api#user)
@@ -10967,24 +16787,6 @@ type User struct {
 	IsPremium bool `json:"is_premium,omitempty"`
 	// Optional. True, if this user added the bot to the attachment menu
 	AddedToAttachmentMenu bool `json:"added_to_attachment_menu,omitempty"`
-	// Optional. True, if the bot can be invited to groups. Returned only in getMe.
-	CanJoinGroups bool `json:"can_join_groups,omitempty"`
-	// Optional. True, if privacy mode is disabled for the bot. Returned only in getMe.
-	CanReadAllGroupMessages bool `json:"can_read_all_group_messages,omitempty"`
-	// Optional. True, if the bot supports guest queries from chats it is not a member of. Returned only in getMe.
-	SupportsGuestQueries bool `json:"supports_guest_queries,omitempty"`
-	// Optional. True, if the bot supports inline queries. Returned only in getMe.
-	SupportsInlineQueries bool `json:"supports_inline_queries,omitempty"`
-	// Optional. True, if the bot can be connected to a user account to manage it. Returned only in getMe.
-	CanConnectToBusiness bool `json:"can_connect_to_business,omitempty"`
-	// Optional. True, if the bot has a main Web App. Returned only in getMe.
-	HasMainWebApp bool `json:"has_main_web_app,omitempty"`
-	// Optional. True, if the bot has forum topic mode enabled in private chats. Returned only in getMe.
-	HasTopicsEnabled bool `json:"has_topics_enabled,omitempty"`
-	// Optional. True, if the bot allows users to create and delete topics in private chats. Returned only in getMe.
-	AllowsUsersToCreateTopics bool `json:"allows_users_to_create_topics,omitempty"`
-	// Optional. True, if other bots can be created to be controlled by the bot. Returned only in getMe.
-	CanManageBots bool `json:"can_manage_bots,omitempty"`
 }
 
 // UserChatBoosts (https://core.telegram.org/bots/api#userchatboosts)
@@ -11120,7 +16922,7 @@ type VideoChatStarted struct{}
 
 // VideoNote (https://core.telegram.org/bots/api#videonote)
 //
-// This object represents a video message (available in Telegram apps as of v.4.0).
+// This object represents a video message.
 type VideoNote struct {
 	// Identifier for this file, which can be used to download or reuse the file
 	FileId string `json:"file_id"`
@@ -11212,9 +17014,360 @@ type WebhookInfo struct {
 	AllowedUpdates []string `json:"allowed_updates,omitempty"`
 }
 
+// Widget (https://core.telegram.org/bots/api#widget)
+//
+// This object describes an HTML widget.
+type Widget struct {
+	// Optional. Unique identifier of the shared widget, which can be used to send the widget again using the method sendSharedWidget; omitted if the widget isn't shared
+	Id string `json:"id,omitempty"`
+	// Optional. Width of the widget in logical pixels; omitted if the widget must occupy the whole width of the message bubble
+	Width int64 `json:"width,omitempty"`
+	// Optional. Height of the widget in logical pixels; omitted if the height of the widget isn't fixed
+	Height int64 `json:"height,omitempty"`
+	// HTML code of the widget
+	Html string `json:"html"`
+	// Optional. Public data of the widget, which is available wherever the widget is shown. All messages with a shared widget have the same public data.
+	PublicData string `json:"public_data,omitempty"`
+	// Optional. Data of the widget, which is specific to the message
+	ChatData string `json:"chat_data,omitempty"`
+}
+
+// WidgetQuery (https://core.telegram.org/bots/api#widgetquery)
+//
+// This object represents an incoming query from a widget in a message sent by the bot or via the bot. Use answerWidgetQuery to answer the query. Each user can send at most 5 queries per 5 seconds to the bot from all its widgets.
+type WidgetQuery struct {
+	// Unique identifier for this query
+	Id string `json:"id"`
+	// Sender
+	From User `json:"from"`
+	// Optional. Chat with the message containing the widget; omitted if the widget is in an inline message
+	Chat *Chat `json:"chat,omitempty"`
+	// Optional. Identifier of the message containing the widget; omitted if the widget is in an inline message
+	MessageId int64 `json:"message_id,omitempty"`
+	// Optional. Identifier of the inline message containing the widget
+	InlineMessageId string `json:"inline_message_id,omitempty"`
+	// Global identifier, uniquely corresponding to the chat to which the message with the widget was sent
+	ChatInstance string `json:"chat_instance"`
+	// Optional. For widgets in inline messages, type of the chat to which the message was sent. Can be either "sender" for a private chat with the inline query sender, "private", "group", "supergroup", or "channel".
+	ChatType string `json:"chat_type,omitempty"`
+	// Type of the query
+	Type WidgetQueryType `json:"type"`
+	// Data of the query, 1-64 bytes
+	Data string `json:"data"`
+	// Optional. Unique identifier of the shared widget, which sent the query; omitted if the widget isn't shared
+	WidgetId string `json:"widget_id,omitempty"`
+}
+
+// UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
+func (v *WidgetQuery) UnmarshalJSON(b []byte) error {
+	// All fields in WidgetQuery, with interface fields as json.RawMessage
+	type tmp struct {
+		Id              string          `json:"id"`
+		From            User            `json:"from"`
+		Chat            *Chat           `json:"chat"`
+		MessageId       int64           `json:"message_id"`
+		InlineMessageId string          `json:"inline_message_id"`
+		ChatInstance    string          `json:"chat_instance"`
+		ChatType        string          `json:"chat_type"`
+		Type            json.RawMessage `json:"type"`
+		Data            string          `json:"data"`
+		WidgetId        string          `json:"widget_id"`
+	}
+	t := tmp{}
+	err := json.Unmarshal(b, &t)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal WidgetQuery JSON into tmp struct: %w", err)
+	}
+
+	v.Id = t.Id
+	v.From = t.From
+	v.Chat = t.Chat
+	v.MessageId = t.MessageId
+	v.InlineMessageId = t.InlineMessageId
+	v.ChatInstance = t.ChatInstance
+	v.ChatType = t.ChatType
+	v.Type, err = unmarshalWidgetQueryType(t.Type)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal custom JSON field Type: %w", err)
+	}
+	v.Data = t.Data
+	v.WidgetId = t.WidgetId
+
+	return nil
+}
+
+// WidgetQueryType (https://core.telegram.org/bots/api#widgetquerytype)
+//
+// This object describes the type of a query from a widget. Currently, it can be one of
+//   - WidgetQueryTypeData
+//   - WidgetQueryTypeSignData
+//   - WidgetQueryTypeSentTransaction
+type WidgetQueryType interface {
+	GetType() string
+	// MergeWidgetQueryType returns a MergedWidgetQueryType struct to simplify working with complex telegram types in a non-generic world.
+	MergeWidgetQueryType() MergedWidgetQueryType
+	// widgetQueryType exists to avoid external types implementing this interface.
+	widgetQueryType()
+}
+
+// Ensure that all subtypes correctly implement the parent interface.
+var (
+	_ WidgetQueryType = WidgetQueryTypeData{}
+	_ WidgetQueryType = WidgetQueryTypeSignData{}
+	_ WidgetQueryType = WidgetQueryTypeSentTransaction{}
+)
+
+// MergedWidgetQueryType is a helper type to simplify interactions with the various WidgetQueryType subtypes.
+type MergedWidgetQueryType struct {
+	// Type of the query
+	Type string `json:"type"`
+	// Optional. TON wallet card of the user who sent the query, if it was sent to the bot along with the query (Only for data)
+	WalletCard *TonWalletCard `json:"wallet_card,omitempty"`
+	// Optional. The wallet that signed the data (Only for sign_data, sent_transaction)
+	Wallet *WidgetQueryWallet `json:"wallet,omitempty"`
+	// Optional. JSON-serialized signed data (Only for sign_data)
+	SignData string `json:"sign_data,omitempty"`
+	// Optional. Value of msg_hash of the transaction (Only for sent_transaction)
+	MsgHash string `json:"msg_hash,omitempty"`
+}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v MergedWidgetQueryType) GetType() string {
+	return v.Type
+}
+
+// MergedWidgetQueryType.widgetQueryType is a dummy method to avoid interface implementation.
+func (v MergedWidgetQueryType) widgetQueryType() {}
+
+// MergeWidgetQueryType returns itself, as it is already merged.
+func (v MergedWidgetQueryType) MergeWidgetQueryType() MergedWidgetQueryType {
+	return v
+}
+
+type WidgetQueryTypeUnknown struct {
+	RawType string
+	Data    json.RawMessage
+}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v WidgetQueryTypeUnknown) GetType() string {
+	return v.RawType
+}
+
+// MergeWidgetQueryType returns a MergedWidgetQueryType struct to simplify working with types in a non-generic world.
+func (v WidgetQueryTypeUnknown) MergeWidgetQueryType() MergedWidgetQueryType {
+	return MergedWidgetQueryType{}
+}
+func (v WidgetQueryTypeUnknown) MarshalJSON() ([]byte, error) {
+	return v.Data, nil
+}
+
+// WidgetQueryTypeUnknown.widgetQueryType is a dummy method to avoid interface implementation.
+func (v WidgetQueryTypeUnknown) widgetQueryType() {}
+
+// unmarshalWidgetQueryTypeArray is a JSON unmarshalling helper which allows unmarshalling an array of interfaces
+// using unmarshalWidgetQueryType.
+func unmarshalWidgetQueryTypeArray(d json.RawMessage) ([]WidgetQueryType, error) {
+	if len(d) == 0 {
+		return nil, nil
+	}
+
+	var ds []json.RawMessage
+	err := json.Unmarshal(d, &ds)
+	if err != nil {
+		return nil, fmt.Errorf("failed to unmarshal initial WidgetQueryType JSON into an array: %w", err)
+	}
+
+	var vs []WidgetQueryType
+	for idx, d := range ds {
+		v, err := unmarshalWidgetQueryType(d)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal WidgetQueryType on array item %d: %w", idx, err)
+		}
+		vs = append(vs, v)
+	}
+
+	return vs, nil
+}
+
+// unmarshalWidgetQueryType is a JSON unmarshal helper to marshal the right structs into a WidgetQueryType interface
+// based on the Type field.
+func unmarshalWidgetQueryType(d json.RawMessage) (WidgetQueryType, error) {
+	if len(d) == 0 {
+		return nil, nil
+	}
+
+	t := struct {
+		Type string
+	}{}
+	err := json.Unmarshal(d, &t)
+	if err != nil {
+		return nil, fmt.Errorf("failed to unmarshal WidgetQueryType for constant field 'Type': %w", err)
+	}
+
+	switch t.Type {
+	case "data":
+		s := WidgetQueryTypeData{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal WidgetQueryType for value 'data': %w", err)
+		}
+		return s, nil
+
+	case "sign_data":
+		s := WidgetQueryTypeSignData{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal WidgetQueryType for value 'sign_data': %w", err)
+		}
+		return s, nil
+
+	case "sent_transaction":
+		s := WidgetQueryTypeSentTransaction{}
+		err := json.Unmarshal(d, &s)
+		if err != nil {
+			return nil, fmt.Errorf("failed to unmarshal WidgetQueryType for value 'sent_transaction': %w", err)
+		}
+		return s, nil
+
+	}
+	return WidgetQueryTypeUnknown{RawType: t.Type, Data: d}, nil
+}
+
+// WidgetQueryTypeData (https://core.telegram.org/bots/api#widgetquerytypedata)
+//
+// The query contains data for the bot.
+type WidgetQueryTypeData struct {
+	// Optional. TON wallet card of the user who sent the query, if it was sent to the bot along with the query
+	WalletCard *TonWalletCard `json:"wallet_card,omitempty"`
+}
+
+// WidgetQueryTypeData.widgetQueryType is a dummy method to avoid interface implementation.
+func (v WidgetQueryTypeData) widgetQueryType() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v WidgetQueryTypeData) GetType() string {
+	return WidgetQueryTypeTypeData
+}
+
+// MergeWidgetQueryType returns a MergedWidgetQueryType struct to simplify working with types in a non-generic world.
+func (v WidgetQueryTypeData) MergeWidgetQueryType() MergedWidgetQueryType {
+	return MergedWidgetQueryType{
+		Type:       "data",
+		WalletCard: v.WalletCard,
+	}
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v WidgetQueryTypeData) MarshalJSON() ([]byte, error) {
+	type alias WidgetQueryTypeData
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  WidgetQueryTypeTypeData,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// WidgetQueryTypeSentTransaction (https://core.telegram.org/bots/api#widgetquerytypesenttransaction)
+//
+// The query notifies the bot about a transaction sent from a TON wallet of the user who sent the query.
+type WidgetQueryTypeSentTransaction struct {
+	// The wallet from which the transaction was sent
+	Wallet WidgetQueryWallet `json:"wallet"`
+	// Value of msg_hash of the transaction
+	MsgHash string `json:"msg_hash"`
+}
+
+// WidgetQueryTypeSentTransaction.widgetQueryType is a dummy method to avoid interface implementation.
+func (v WidgetQueryTypeSentTransaction) widgetQueryType() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v WidgetQueryTypeSentTransaction) GetType() string {
+	return WidgetQueryTypeTypeSentTransaction
+}
+
+// MergeWidgetQueryType returns a MergedWidgetQueryType struct to simplify working with types in a non-generic world.
+func (v WidgetQueryTypeSentTransaction) MergeWidgetQueryType() MergedWidgetQueryType {
+	return MergedWidgetQueryType{
+		Type:    "sent_transaction",
+		Wallet:  &v.Wallet,
+		MsgHash: v.MsgHash,
+	}
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v WidgetQueryTypeSentTransaction) MarshalJSON() ([]byte, error) {
+	type alias WidgetQueryTypeSentTransaction
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  WidgetQueryTypeTypeSentTransaction,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// WidgetQueryTypeSignData (https://core.telegram.org/bots/api#widgetquerytypesigndata)
+//
+// The query contains data signed by a TON wallet of the user who sent the query. The data is signed for the domain bot<bot_id>, where <bot_id> is the identifier of the bot.
+type WidgetQueryTypeSignData struct {
+	// The wallet that signed the data
+	Wallet WidgetQueryWallet `json:"wallet"`
+	// JSON-serialized signed data
+	SignData string `json:"sign_data"`
+}
+
+// WidgetQueryTypeSignData.widgetQueryType is a dummy method to avoid interface implementation.
+func (v WidgetQueryTypeSignData) widgetQueryType() {}
+
+// GetType is a helper method to easily access the common fields of an interface.
+func (v WidgetQueryTypeSignData) GetType() string {
+	return WidgetQueryTypeTypeSignData
+}
+
+// MergeWidgetQueryType returns a MergedWidgetQueryType struct to simplify working with types in a non-generic world.
+func (v WidgetQueryTypeSignData) MergeWidgetQueryType() MergedWidgetQueryType {
+	return MergedWidgetQueryType{
+		Type:     "sign_data",
+		Wallet:   &v.Wallet,
+		SignData: v.SignData,
+	}
+}
+
+// MarshalJSON is a custom JSON marshaller to allow for enforcing the Type value.
+func (v WidgetQueryTypeSignData) MarshalJSON() ([]byte, error) {
+	type alias WidgetQueryTypeSignData
+	a := struct {
+		Type string `json:"type"`
+		alias
+	}{
+		Type:  WidgetQueryTypeTypeSignData,
+		alias: (alias)(v),
+	}
+	return json.Marshal(a)
+}
+
+// WidgetQueryWallet (https://core.telegram.org/bots/api#widgetquerywallet)
+//
+// This object describes a TON wallet of the user, which is used in a query from a widget.
+type WidgetQueryWallet struct {
+	// Address of the wallet
+	Address string `json:"address"`
+	// Balance of the wallet, in the smallest units of the cryptocurrency, as a decimal number
+	Amount string `json:"amount"`
+	// Optional. Hex-encoded public key of the wallet; omitted if unknown
+	PublicKey string `json:"public_key,omitempty"`
+	// Optional. Base64-encoded serialized StateInit of the wallet contract; omitted if and only if public_key is omitted
+	StateInit string `json:"state_init,omitempty"`
+}
+
 // WriteAccessAllowed (https://core.telegram.org/bots/api#writeaccessallowed)
 //
-// This object represents a service message about a user allowing a bot to write messages after adding it to the attachment menu, launching a Web App from a link, or accepting an explicit request from a Web App sent by the method requestWriteAccess.
+// This object represents a service message about a user allowing a bot to write messages after adding it to the attachment menu, launching a Web App from a link, or accepting an explicit request from a Web App sent by the method requestWriteAccess, or about a user being invited to the private chat with the bot by the owner of the bot.
 type WriteAccessAllowed struct {
 	// Optional. True, if the access was granted after the user accepted an explicit request from a Web App sent by the method requestWriteAccess
 	FromRequest bool `json:"from_request,omitempty"`
@@ -11222,4 +17375,6 @@ type WriteAccessAllowed struct {
 	WebAppName string `json:"web_app_name,omitempty"`
 	// Optional. True, if the access was granted when the bot was added to the attachment or side menu
 	FromAttachmentMenu bool `json:"from_attachment_menu,omitempty"`
+	// Optional. The owner of the bot, if the access was granted when the owner invited the user to the private chat with the bot. Bot owners can invite up to 10 users at once by pressing the link https://t.me/botinvite/<bot_username>.
+	Inviter *User `json:"inviter,omitempty"`
 }

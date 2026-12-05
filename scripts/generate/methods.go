@@ -37,7 +37,7 @@ func generateMethodDef(d APIDescription, tgMethod MethodDescription) (string, er
 	method := strings.Builder{}
 
 	req := tgMethod.getRequiredFields()
-	reqArgs, err := req.getFunctionArgs(d)
+	reqArgs, err := tgMethod.getFunctionArgs(d, req)
 	if err != nil {
 		return "", fmt.Errorf("failed to get required arguments for %s: %w", tgMethod.Name, err)
 	}
@@ -79,7 +79,7 @@ func generateMethodDef(d APIDescription, tgMethod MethodDescription) (string, er
 
 	method.WriteString(desc)
 	method.WriteString("\nfunc (bot *Bot) " + strings.Title(tgMethod.Name) + "(" + joinedArgs + ") (" + joinedRetTypes + ", error) {")
-	method.WriteString("\n\treturn bot." + strings.Title(tgMethod.Name) + "WithContext(context.Background(), " + strings.Join(req.getNames(), ", ") + ")")
+	method.WriteString("\n\treturn bot." + strings.Title(tgMethod.Name) + "WithContext(context.Background(), " + strings.Join(getFieldNames(req), ", ") + ")")
 	method.WriteString("\n}")
 
 	method.WriteString("\n// " + strings.Title(tgMethod.Name) + "WithContext is the same as Bot." + strings.Title(tgMethod.Name) + ", but with a context.Context parameter")
@@ -111,11 +111,6 @@ func returnValues(d APIDescription, retTypes []string) (string, error) {
 	retType := retTypes[0]
 	retVarType := retType
 	retVarName := getRetVarName(retVarType)
-	addr := ""
-	if isPointer(retVarType) {
-		retVarType = strings.TrimLeft(retVarType, "*")
-		addr = "&"
-	}
 
 	if len(retTypes) == 2 && retTypes[1] == "bool" {
 		// Manual bit of code injected for dual returns of TYPE+bool.
@@ -133,7 +128,8 @@ if err := json.Unmarshal(r, &%s); err != nil {
 	return %s, b, nil
 }
 return %s, true, nil
-`, retVarName, retVarType, retVarName, defaultRetVal, defaultRetVal, addr+retVarName), nil
+`, retVarName, retVarType, retVarName, defaultRetVal, defaultRetVal, retVarName), nil
+
 	} else if len(retTypes) >= 2 {
 		return "", fmt.Errorf("no existing support for multiple return types of %v", retTypes)
 	}
@@ -143,12 +139,14 @@ return %s, true, nil
 	if rawType := strings.TrimPrefix(retType, "[]"); isArray(retType) && len(d.Types[rawType].Subtypes) != 0 {
 		// Handle interface array returns such as []ChatMember from GetChatAdministrators
 		returnString.WriteString(fmt.Sprintf("\nreturn unmarshal%sArray(r)", rawType))
+
 	} else if len(d.Types[retType].Subtypes) != 0 {
 		// Handle interface returns such as ChatMember from GetChatMember
 		returnString.WriteString(fmt.Sprintf("\nreturn unmarshal%s(r)", retType))
+
 	} else {
 		returnString.WriteString("\nvar " + retVarName + " " + retVarType)
-		returnString.WriteString("\nreturn " + addr + retVarName + ", json.Unmarshal(r, &" + retVarName + ")")
+		returnString.WriteString("\nreturn " + retVarName + ", json.Unmarshal(r, &" + retVarName + ")")
 	}
 
 	return returnString.String(), nil
@@ -164,7 +162,7 @@ func (m MethodDescription) description(d APIDescription) (string, error) {
 			continue
 		}
 
-		prefType, err := f.getPreferredType(d)
+		prefType, err := m.getPreferredFieldType(d, f)
 		if err != nil {
 			return "", err
 		}
@@ -189,7 +187,7 @@ func (m MethodDescription) argsToValues(d APIDescription, methodName string) (st
 			continue
 		}
 
-		contents, err := generateValue(d, methodName, f, goParam)
+		contents, err := m.generateFieldValue(d, methodName, f, goParam)
 		if err != nil {
 			return "", err
 		}
@@ -200,7 +198,7 @@ func (m MethodDescription) argsToValues(d APIDescription, methodName string) (st
 		bd.WriteString("\nif opts != nil {")
 		for _, f := range optionals {
 			goParam := "opts." + snakeToTitle(f.Name)
-			contents, err := generateValue(d, methodName, f, goParam)
+			contents, err := m.generateFieldValue(d, methodName, f, goParam)
 			if err != nil {
 				return "", err
 			}
@@ -213,13 +211,17 @@ func (m MethodDescription) argsToValues(d APIDescription, methodName string) (st
 	return bd.String(), nil
 }
 
-func generateValue(d APIDescription, methodName string, f Field, goParam string) (string, error) {
-	fieldType, err := f.getPreferredType(d)
+func (m MethodDescription) generateFieldValue(d APIDescription, methodName string, f Field, goParam string) (string, error) {
+	fieldType, err := m.getPreferredFieldType(d, f)
 	if err != nil {
 		return "", fmt.Errorf("failed to get preferred type: %w", err)
 	}
 
 	if f.Required {
+		if f.Name == "chat_id" {
+			// As of bot API 10.4, "chat_id" can be marked as optional. Since 0 is not a valid chatId, we skip it if unset.
+			return fmt.Sprintf("\naddIfValueNotZero(v, \"%s\", %s, %s == %s)", f.Name, goParam, goParam, getDefaultTypeVal(d, fieldType)), nil
+		}
 		return fmt.Sprintf("\nv[\"%s\"] = %s", f.Name, goParam), nil
 	}
 
@@ -241,13 +243,17 @@ if opts.Type == "quiz" {
 		return "", fmt.Errorf("method %s contains a 'required for' field %s which may require special handling", methodName, f.Name)
 	}
 
-	// Telegram types can't be compared; we just add them automatically
-	if _, ok := d.Types[fieldType]; ok {
+	defaultVal := getDefaultTypeVal(d, fieldType)
+
+	// Telegram struct types can't be compared; we just add them automatically.
+	// Interfaces (eg InputFile, BotCommandScope) can be nil-checked, so are handled below; otherwise they'd get sent as
+	// "null".
+	if _, ok := d.Types[fieldType]; ok && defaultVal != "nil" {
 		return "\n	v[\"" + f.Name + "\"] = " + goParam, nil
 	}
 
 	// otherwise, we only add the field if it's non-zero; this avoids us sending unnecessary data to tg
-	return fmt.Sprintf("\naddIfValueNotZero(v, \"%s\", %s, %s == %s)", f.Name, goParam, goParam, getDefaultTypeVal(d, fieldType)), nil
+	return fmt.Sprintf("\naddIfValueNotZero(v, \"%s\", %s, %s == %s)", f.Name, goParam, goParam, defaultVal), nil
 }
 
 func getRetVarName(retType string) string {
@@ -256,9 +262,7 @@ func getRetVarName(retType string) string {
 	return strings.ToLower(retType[:1])
 }
 
-type Fields []Field
-
-func (m MethodDescription) getRequiredFields() Fields {
+func (m MethodDescription) getRequiredFields() []Field {
 	var req []Field
 	for _, f := range m.Fields {
 		if f.Required {
@@ -274,7 +278,8 @@ func (m MethodDescription) getRequiredFields() Fields {
 	return req
 }
 
-func (fs Fields) getNames() []string {
+// getFieldNames turns a list of fields into a list of the field's names, as described.
+func getFieldNames(fs []Field) []string {
 	var names []string
 	for _, f := range fs {
 		names = append(names, snakeToCamel(f.Name))
@@ -282,14 +287,10 @@ func (fs Fields) getNames() []string {
 	return names
 }
 
-func (fs Fields) getFunctionArgs(d APIDescription) ([]string, error) {
+func (m MethodDescription) getFunctionArgs(d APIDescription, reqFields []Field) ([]string, error) {
 	var args []string
-	for _, f := range fs {
-		if !f.Required {
-			continue
-		}
-
-		fieldType, err := f.getPreferredType(d)
+	for _, f := range reqFields {
+		fieldType, err := m.getPreferredFieldType(d, f)
 		if err != nil {
 			return nil, fmt.Errorf("failed to get preferred type: %w", err)
 		}
@@ -313,7 +314,7 @@ func (m MethodDescription) getOptionalsStruct(d APIDescription) (string, error) 
 			continue
 		}
 
-		fieldType, err := f.getPreferredType(d)
+		fieldType, err := m.getPreferredFieldType(d, f)
 		if err != nil {
 			return "", fmt.Errorf("failed to get preferred type: %w", err)
 		}

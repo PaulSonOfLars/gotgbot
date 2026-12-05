@@ -5,31 +5,35 @@ package gotgbot
 
 // The consts listed below represent all the update types that can be requested from telegram.
 const (
-	UpdateTypeMessage                 = "message"
-	UpdateTypeEditedMessage           = "edited_message"
-	UpdateTypeChannelPost             = "channel_post"
-	UpdateTypeEditedChannelPost       = "edited_channel_post"
-	UpdateTypeBusinessConnection      = "business_connection"
-	UpdateTypeBusinessMessage         = "business_message"
-	UpdateTypeEditedBusinessMessage   = "edited_business_message"
-	UpdateTypeDeletedBusinessMessages = "deleted_business_messages"
-	UpdateTypeGuestMessage            = "guest_message"
-	UpdateTypeMessageReaction         = "message_reaction"
-	UpdateTypeMessageReactionCount    = "message_reaction_count"
-	UpdateTypeInlineQuery             = "inline_query"
-	UpdateTypeChosenInlineResult      = "chosen_inline_result"
-	UpdateTypeCallbackQuery           = "callback_query"
-	UpdateTypeShippingQuery           = "shipping_query"
-	UpdateTypePreCheckoutQuery        = "pre_checkout_query"
-	UpdateTypePurchasedPaidMedia      = "purchased_paid_media"
-	UpdateTypePoll                    = "poll"
-	UpdateTypePollAnswer              = "poll_answer"
-	UpdateTypeMyChatMember            = "my_chat_member"
-	UpdateTypeChatMember              = "chat_member"
-	UpdateTypeChatJoinRequest         = "chat_join_request"
-	UpdateTypeChatBoost               = "chat_boost"
-	UpdateTypeRemovedChatBoost        = "removed_chat_boost"
-	UpdateTypeManagedBot              = "managed_bot"
+	UpdateTypeMessage                  = "message"
+	UpdateTypeEditedMessage            = "edited_message"
+	UpdateTypeChannelPost              = "channel_post"
+	UpdateTypeEditedChannelPost        = "edited_channel_post"
+	UpdateTypeBusinessConnection       = "business_connection"
+	UpdateTypeBusinessMessage          = "business_message"
+	UpdateTypeEditedBusinessMessage    = "edited_business_message"
+	UpdateTypeDeletedBusinessMessages  = "deleted_business_messages"
+	UpdateTypeGuestMessage             = "guest_message"
+	UpdateTypeMessageReaction          = "message_reaction"
+	UpdateTypeMessageReactionCount     = "message_reaction_count"
+	UpdateTypeInlineQuery              = "inline_query"
+	UpdateTypeChosenInlineResult       = "chosen_inline_result"
+	UpdateTypeCallbackQuery            = "callback_query"
+	UpdateTypeWidgetQuery              = "widget_query"
+	UpdateTypeSharedWidgetQuery        = "shared_widget_query"
+	UpdateTypeShippingQuery            = "shipping_query"
+	UpdateTypePreCheckoutQuery         = "pre_checkout_query"
+	UpdateTypePurchasedPaidMedia       = "purchased_paid_media"
+	UpdateTypePoll                     = "poll"
+	UpdateTypePollAnswer               = "poll_answer"
+	UpdateTypeMyChatMember             = "my_chat_member"
+	UpdateTypeChatMember               = "chat_member"
+	UpdateTypeChatJoinRequest          = "chat_join_request"
+	UpdateTypeChatBoost                = "chat_boost"
+	UpdateTypeRemovedChatBoost         = "removed_chat_boost"
+	UpdateTypeManagedBot               = "managed_bot"
+	UpdateTypeSubscription             = "subscription"
+	UpdateTypeStoppedMessageGeneration = "stopped_message_generation"
 )
 
 // GetType is a helper method to easily identify the type of update that is being received.
@@ -77,6 +81,12 @@ func (u Update) GetType() string {
 	case u.CallbackQuery != nil:
 		return UpdateTypeCallbackQuery
 
+	case u.WidgetQuery != nil:
+		return UpdateTypeWidgetQuery
+
+	case u.SharedWidgetQuery != nil:
+		return UpdateTypeSharedWidgetQuery
+
 	case u.ShippingQuery != nil:
 		return UpdateTypeShippingQuery
 
@@ -109,6 +119,12 @@ func (u Update) GetType() string {
 
 	case u.ManagedBot != nil:
 		return UpdateTypeManagedBot
+
+	case u.Subscription != nil:
+		return UpdateTypeSubscription
+
+	case u.StoppedMessageGeneration != nil:
+		return UpdateTypeStoppedMessageGeneration
 
 	default:
 		return "unknown"
@@ -161,6 +177,8 @@ const (
 	MessageEntityTypeUrl                  = "url"
 	MessageEntityTypeEmail                = "email"
 	MessageEntityTypePhoneNumber          = "phone_number"
+	MessageEntityTypeBankCardNumber       = "bank_card_number"
+	MessageEntityTypeTonAddress           = "ton_address"
 	MessageEntityTypeBold                 = "bold"
 	MessageEntityTypeItalic               = "italic"
 	MessageEntityTypeUnderline            = "underline"
@@ -219,6 +237,18 @@ const (
 	ChatMemberStatusKicked        = "kicked"
 )
 
+// The consts listed below represent all the ChatShareTheme types.
+const (
+	ChatShareThemeTypeEmoji      = "emoji"
+	ChatShareThemeTypeUniqueGift = "unique_gift"
+)
+
+// The consts listed below represent all the EmojiType types.
+const (
+	EmojiTypeTypeEmoji       = "emoji"
+	EmojiTypeTypeCustomEmoji = "custom_emoji"
+)
+
 // The consts listed below represent all the InlineQueryResult types.
 const (
 	InlineQueryResultTypeAudio    = "audio"
@@ -268,6 +298,7 @@ const (
 // The consts listed below represent all the InputPollOptionMedia types.
 const (
 	InputPollOptionMediaTypeAnimation = "animation"
+	InputPollOptionMediaTypeLink      = "link"
 	InputPollOptionMediaTypeLivePhoto = "live_photo"
 	InputPollOptionMediaTypeLocation  = "location"
 	InputPollOptionMediaTypePhoto     = "photo"
@@ -280,6 +311,34 @@ const (
 const (
 	InputProfilePhotoTypeStatic   = "static"
 	InputProfilePhotoTypeAnimated = "animated"
+)
+
+// The consts listed below represent all the InputRichBlock types.
+const (
+	InputRichBlockTypeParagraph              = "paragraph"
+	InputRichBlockTypeHeading                = "heading"
+	InputRichBlockTypePre                    = "pre"
+	InputRichBlockTypeFooter                 = "footer"
+	InputRichBlockTypeDivider                = "divider"
+	InputRichBlockTypeMathematicalExpression = "mathematical_expression"
+	InputRichBlockTypeAnchor                 = "anchor"
+	InputRichBlockTypeList                   = "list"
+	InputRichBlockTypeBlockquote             = "blockquote"
+	InputRichBlockTypeExpandableBlockquote   = "expandable_blockquote"
+	InputRichBlockTypePullquote              = "pullquote"
+	InputRichBlockTypeCollage                = "collage"
+	InputRichBlockTypeSlideshow              = "slideshow"
+	InputRichBlockTypeTable                  = "table"
+	InputRichBlockTypeDetails                = "details"
+	InputRichBlockTypeMap                    = "map"
+	InputRichBlockTypeButtons                = "buttons"
+	InputRichBlockTypeAnimation              = "animation"
+	InputRichBlockTypeAudio                  = "audio"
+	InputRichBlockTypeDocument               = "document"
+	InputRichBlockTypePhoto                  = "photo"
+	InputRichBlockTypeVideo                  = "video"
+	InputRichBlockTypeVoiceNote              = "voice_note"
+	InputRichBlockTypeThinking               = "thinking"
 )
 
 // The consts listed below represent all the InputStoryContent types.
@@ -344,6 +403,66 @@ const (
 	RevenueWithdrawalStateTypeFailed    = "failed"
 )
 
+// The consts listed below represent all the RichBlock types.
+const (
+	RichBlockTypeParagraph              = "paragraph"
+	RichBlockTypeHeading                = "heading"
+	RichBlockTypePre                    = "pre"
+	RichBlockTypeFooter                 = "footer"
+	RichBlockTypeDivider                = "divider"
+	RichBlockTypeMathematicalExpression = "mathematical_expression"
+	RichBlockTypeAnchor                 = "anchor"
+	RichBlockTypeList                   = "list"
+	RichBlockTypeBlockquote             = "blockquote"
+	RichBlockTypeExpandableBlockquote   = "expandable_blockquote"
+	RichBlockTypePullquote              = "pullquote"
+	RichBlockTypeCollage                = "collage"
+	RichBlockTypeSlideshow              = "slideshow"
+	RichBlockTypeTable                  = "table"
+	RichBlockTypeDetails                = "details"
+	RichBlockTypeMap                    = "map"
+	RichBlockTypeButtons                = "buttons"
+	RichBlockTypeAnimation              = "animation"
+	RichBlockTypeAudio                  = "audio"
+	RichBlockTypeDocument               = "document"
+	RichBlockTypePhoto                  = "photo"
+	RichBlockTypeVideo                  = "video"
+	RichBlockTypeVoiceNote              = "voice_note"
+	RichBlockTypeThinking               = "thinking"
+)
+
+// The consts listed below represent all the RichText types.
+const (
+	RichTextTypeString                 = "string"
+	RichTextTypeBold                   = "bold"
+	RichTextTypeItalic                 = "italic"
+	RichTextTypeUnderline              = "underline"
+	RichTextTypeStrikethrough          = "strikethrough"
+	RichTextTypeSpoiler                = "spoiler"
+	RichTextTypeDateTime               = "date_time"
+	RichTextTypeTextMention            = "text_mention"
+	RichTextTypeSubscript              = "subscript"
+	RichTextTypeSuperscript            = "superscript"
+	RichTextTypeMarked                 = "marked"
+	RichTextTypeCode                   = "code"
+	RichTextTypeCustomEmoji            = "custom_emoji"
+	RichTextTypeMathematicalExpression = "mathematical_expression"
+	RichTextTypeUrl                    = "url"
+	RichTextTypeEmailAddress           = "email_address"
+	RichTextTypePhoneNumber            = "phone_number"
+	RichTextTypeBankCardNumber         = "bank_card_number"
+	RichTextTypeTonAddress             = "ton_address"
+	RichTextTypeMention                = "mention"
+	RichTextTypeHashtag                = "hashtag"
+	RichTextTypeCashtag                = "cashtag"
+	RichTextTypeBotCommand             = "bot_command"
+	RichTextTypeButton                 = "button"
+	RichTextTypeAnchor                 = "anchor"
+	RichTextTypeAnchorLink             = "anchor_link"
+	RichTextTypeReference              = "reference"
+	RichTextTypeReferenceLink          = "reference_link"
+)
+
 // The consts listed below represent all the StoryAreaType types.
 const (
 	StoryAreaTypeTypeLocation          = "location"
@@ -362,4 +481,11 @@ const (
 	TransactionPartnerTypeTelegramAds      = "telegram_ads"
 	TransactionPartnerTypeTelegramApi      = "telegram_api"
 	TransactionPartnerTypeOther            = "other"
+)
+
+// The consts listed below represent all the WidgetQueryType types.
+const (
+	WidgetQueryTypeTypeData            = "data"
+	WidgetQueryTypeTypeSignData        = "sign_data"
+	WidgetQueryTypeTypeSentTransaction = "sent_transaction"
 )

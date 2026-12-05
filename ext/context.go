@@ -10,9 +10,9 @@ import (
 type Context struct {
 	// gotgbot.Update is inlined so that we can access all fields immediately if necessary.
 	*gotgbot.Update
-	// Bot represents gotgbot.User behind the Bot that received this update, so we can keep track of update ownership.
+	// Bot represents gotgbot.BotFullInfo behind the Bot that received this update, so we can keep track of update ownership.
 	// Note: this information may be incomplete in the case where token validation is disabled.
-	Bot gotgbot.User
+	Bot gotgbot.BotFullInfo
 	// Data represents update-local storage.
 	// This can be used to pass data across handlers - for example, to cache operations relevant to the current update,
 	// such as admin checks.
@@ -125,6 +125,9 @@ func NewContext(b *gotgbot.Bot, update *gotgbot.Update, data map[string]any) *Co
 	case update.PreCheckoutQuery != nil:
 		user = &update.PreCheckoutQuery.From
 
+	case update.PurchasedPaidMedia != nil:
+		user = &update.PurchasedPaidMedia.From
+
 	case update.Poll != nil:
 		// no data
 
@@ -151,6 +154,16 @@ func NewContext(b *gotgbot.Bot, update *gotgbot.Update, data map[string]any) *Co
 	case update.RemovedChatBoost != nil:
 		chat = &update.RemovedChatBoost.Chat
 		user = update.RemovedChatBoost.Source.MergeChatBoostSource().User
+
+	case update.WidgetQuery != nil:
+		user = &update.WidgetQuery.From
+		chat = update.WidgetQuery.Chat
+		if chat != nil {
+			sender = &gotgbot.Sender{User: user, ChatId: chat.Id}
+		}
+
+	case update.SharedWidgetQuery != nil:
+		user = &update.SharedWidgetQuery.From
 	}
 
 	if data == nil {
@@ -170,7 +183,7 @@ func NewContext(b *gotgbot.Bot, update *gotgbot.Update, data map[string]any) *Co
 
 	return &Context{
 		Update:           update,
-		Bot:              b.User,
+		Bot:              b.BotFullInfo,
 		Data:             data,
 		EffectiveMessage: msg,
 		EffectiveChat:    chat,
@@ -185,5 +198,9 @@ func (c *Context) Args() []string {
 		return nil
 	}
 
-	return strings.Fields(c.EffectiveMessage.GetText())
+	text := c.EffectiveMessage.GetText()
+	if c.EffectiveMessage.RichMessage != nil {
+		text = c.EffectiveMessage.RichMessage.PlainText()
+	}
+	return strings.Fields(text)
 }
