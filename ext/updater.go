@@ -237,11 +237,17 @@ func (u *Updater) Idle() {
 	<-u.stopIdling
 }
 
-// Stop stops the current updater and dispatcher instances.
+// Stop calls StopWithContext with a background context.
+func (u *Updater) Stop() error {
+	return u.StopWithContext(context.Background())
+}
+
+// StopWithContext stops the current updater and dispatcher instances, using the given context to bound the webhook
+// server shutdown.
 //
-// When using long polling, Stop() will wait for the getUpdates call to return, which may cause a delay due to the
-// request timeout.
-func (u *Updater) Stop(ctx context.Context) error {
+// When using long polling, StopWithContext() will wait for the getUpdates call to return, which may cause a delay due
+// to the request timeout.
+func (u *Updater) StopWithContext(ctx context.Context) error {
 	// Stop any running servers.
 	if u.webhookServer != nil {
 		err := u.webhookServer.Shutdown(ctx)
