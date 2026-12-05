@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/PaulSonOfLars/gotgbot/v2"
@@ -37,8 +38,11 @@ type Updater struct {
 	// Logger specifies an optional logger for unexpected behavior from handlers.
 	Logger *slog.Logger
 
-	// stopIdling is the channel that blocks the main thread from exiting, to keep the bots running.
-	stopIdling chan struct{}
+	// idleCtx is cancelled by Stop, which ends Idle.
+	idleCtx    context.Context
+	stopIdling context.CancelFunc
+	// dispatcherLoops tracks running Dispatcher.Start calls.
+	dispatcherLoops sync.WaitGroup
 	// webhookServer is the server in charge of receiving all incoming webhook updates.
 	webhookServer *http.Server
 
@@ -66,11 +70,15 @@ func NewUpdater(dispatcher UpdateDispatcher, opts *UpdaterOpts) *Updater {
 		unhandledErrFunc = opts.UnhandledErrFunc
 	}
 
+	idleCtx, stopIdling := context.WithCancel(context.Background())
+
 	return &Updater{
 		Dispatcher:       dispatcher,
 		UnhandledErrFunc: unhandledErrFunc,
 		Logger:           logger.With("component", "updater"),
 		botMapping:       botMapping{},
+		idleCtx:          idleCtx,
+		stopIdling:       stopIdling,
 	}
 }
 
@@ -151,7 +159,7 @@ func (u *Updater) StartPolling(b *gotgbot.Bot, opts *PollingOpts) error {
 		return fmt.Errorf("failed to add bot with long polling: %w", err)
 	}
 
-	go u.Dispatcher.Start(b, bData.updateChan)
+	u.startDispatcher(b, bData.updateChan)
 
 	bData.updateWriterControl.Add(1)
 	go func() {
@@ -230,21 +238,23 @@ func (u *Updater) pollingLoop(ctx context.Context, bData *botData, opts *gotgbot
 
 // Idle starts an infinite loop to avoid the program exciting while the background threads handle updates.
 func (u *Updater) Idle() {
-	// Create the idling channel
-	u.stopIdling = make(chan struct{})
-
-	// Wait until some input is received from the idle channel, which will stop the idling.
-	<-u.stopIdling
+	<-u.idleCtx.Done()
 }
 
-// Stop stops the current updater and dispatcher instances.
-//
-// When using long polling, Stop() will wait for the getUpdates call to return, which may cause a delay due to the
-// request timeout.
+// Stop calls StopWithContext with a background context.
 func (u *Updater) Stop() error {
+	return u.StopWithContext(context.Background())
+}
+
+// StopWithContext stops the current updater and dispatcher instances, using the given context to bound the webhook
+// server shutdown.
+//
+// When using long polling, StopWithContext() will wait for the getUpdates call to return, which may cause a delay due
+// to the request timeout.
+func (u *Updater) StopWithContext(ctx context.Context) error {
 	// Stop any running servers.
 	if u.webhookServer != nil {
-		err := u.webhookServer.Shutdown(context.Background())
+		err := u.webhookServer.Shutdown(ctx)
 		if err != nil {
 			return fmt.Errorf("failed to shutdown server: %w", err)
 		}
@@ -253,14 +263,21 @@ func (u *Updater) Stop() error {
 	// Close all existing bot channels.
 	u.StopAllBots()
 
-	// Stop the dispatcher from processing any further updates.
+	// Wait for dispatchers to drain the closed channels before stopping them.
+	u.dispatcherLoops.Wait()
 	u.Dispatcher.Stop()
 
 	// Finally, stop idling.
-	if u.stopIdling != nil {
-		close(u.stopIdling)
-	}
+	u.stopIdling()
 	return nil
+}
+
+func (u *Updater) startDispatcher(b *gotgbot.Bot, updates <-chan json.RawMessage) {
+	u.dispatcherLoops.Add(1)
+	go func() {
+		defer u.dispatcherLoops.Done()
+		u.Dispatcher.Start(b, updates)
+	}()
 }
 
 func (u *Updater) StopBot(token string) bool {
@@ -320,7 +337,7 @@ func (u *Updater) AddWebhook(b *gotgbot.Bot, urlPath string, opts *AddWebhookOpt
 	}
 
 	// Webhook has been added; relevant dispatcher should also be started.
-	go u.Dispatcher.Start(b, bData.updateChan)
+	u.startDispatcher(b, bData.updateChan)
 	return nil
 }
 
@@ -357,15 +374,16 @@ func (u *Updater) StartServer(opts WebhookOpts) error {
 		return ErrMissingCertOrKeyFile
 	}
 
+	// Check this before listening, so a rejected call doesn't leave a listener open.
+	if u.webhookServer != nil {
+		return ErrExpectedEmptyServer
+	}
+
 	var lc net.ListenConfig
 	// TODO: Expose Listen context
 	ln, err := lc.Listen(context.Background(), opts.GetListenNet(), opts.ListenAddr)
 	if err != nil {
-		return fmt.Errorf("failed to listen on %s:%s: %w", opts.ListenNet, opts.ListenAddr, err)
-	}
-
-	if u.webhookServer != nil {
-		return ErrExpectedEmptyServer
+		return fmt.Errorf("failed to listen on %s:%s: %w", opts.GetListenNet(), opts.ListenAddr, err)
 	}
 
 	u.webhookServer = &http.Server{
