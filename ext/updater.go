@@ -154,14 +154,14 @@ func (u *Updater) StartPolling(b *gotgbot.Bot, opts *PollingOpts) error {
 
 	ctx, closeFn := context.WithCancel(context.Background())
 
-	bData, err := u.botMapping.addPollingBot(b, closeFn)
+	bData, err := u.botMapping.addPollingBot(b, closeFn, 1)
 	if err != nil {
+		closeFn()
 		return fmt.Errorf("failed to add bot with long polling: %w", err)
 	}
 
 	u.startDispatcher(b, bData.updateChan)
 
-	bData.updateWriterControl.Add(1)
 	go func() {
 		// defer, so it gets called even in case of panics.
 		defer bData.updateWriterControl.Done()
