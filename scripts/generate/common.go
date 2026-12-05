@@ -73,11 +73,13 @@ func toGoType(s string) string {
 }
 
 func stripPointersAndArrays(retType string) string {
-	for isPointer(retType) {
+	// Note: Not using isPointer() or isArray() here, since those also match types without a prefix to trim (eg
+	// InputFile, RichTextArray), which would loop forever.
+	for strings.HasPrefix(retType, "*") {
 		retType = strings.TrimPrefix(retType, "*")
 	}
 
-	for isArray(retType) {
+	for strings.HasPrefix(retType, "[]") {
 		retType = strings.TrimPrefix(retType, "[]")
 	}
 	return retType
@@ -259,14 +261,6 @@ func getCommonFields(types []TypeDescription) []Field {
 	}
 
 	return fields
-}
-
-// getFieldNames turns a list of fields into a list of the field's names, as described.
-func getFieldNames(fs []Field) (out []string) {
-	for _, t := range fs {
-		out = append(out, t.Name)
-	}
-	return out
 }
 
 // getReplyMarkupTypes gets all the different types which are used in "reply_markup" fields.
