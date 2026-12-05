@@ -40,17 +40,6 @@ func TestWidgetQueryHandler(t *testing.T) {
 		t.Errorf("expected response function to run")
 	}
 
-	// Nil context check
-	if h.CheckUpdate(b, nil) {
-		t.Errorf("expected handler not to match nil context")
-	}
-
-	// Empty handler response
-	emptyHandler := handlers.WidgetQuery{}
-	if err := emptyHandler.HandleUpdate(b, matchingUpd); err != nil {
-		t.Errorf("expected no error from empty handler: %v", err)
-	}
-
 	// Non-matching update
 	nonMatchingUpd := ext.NewContext(b, &gotgbot.Update{
 		WidgetQuery: &gotgbot.WidgetQuery{
@@ -81,6 +70,7 @@ func TestWidgetQueryFilters(t *testing.T) {
 		ChatInstance: "inst_1",
 		ChatType:     "private",
 		WidgetId:     "wid_1",
+		Type:         gotgbot.WidgetQueryTypeData{},
 	}
 
 	tests := []struct {
@@ -106,15 +96,8 @@ func TestWidgetQueryFilters(t *testing.T) {
 		{name: "ChatType filter mismatch", filter: widgetquery.ChatType("channel"), input: wq, want: false},
 		{name: "WidgetID filter match", filter: widgetquery.WidgetID("wid_1"), input: wq, want: true},
 		{name: "WidgetID filter mismatch", filter: widgetquery.WidgetID("wid_2"), input: wq, want: false},
-		// Nil input checks
-		{name: "Equal nil", filter: widgetquery.Equal("test"), input: nil, want: false},
-		{name: "Prefix nil", filter: widgetquery.Prefix("test"), input: nil, want: false},
-		{name: "Suffix nil", filter: widgetquery.Suffix("test"), input: nil, want: false},
-		{name: "Contains nil", filter: widgetquery.Contains("test"), input: nil, want: false},
-		{name: "FromUserID nil", filter: widgetquery.FromUserID(123), input: nil, want: false},
-		{name: "ChatInstance nil", filter: widgetquery.ChatInstance("inst"), input: nil, want: false},
-		{name: "ChatType nil", filter: widgetquery.ChatType("private"), input: nil, want: false},
-		{name: "WidgetID nil", filter: widgetquery.WidgetID("wid"), input: nil, want: false},
+		{name: "Type filter match", filter: widgetquery.Type(gotgbot.WidgetQueryTypeTypeData), input: wq, want: true},
+		{name: "Type filter mismatch", filter: widgetquery.Type(gotgbot.WidgetQueryTypeTypeSignData), input: wq, want: false},
 	}
 
 	for _, tt := range tests {

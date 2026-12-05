@@ -23,14 +23,11 @@ func NewSharedWidgetQuery(filter filters.SharedWidgetQuery, r Response) SharedWi
 }
 
 func (w SharedWidgetQuery) HandleUpdate(b *gotgbot.Bot, ctx *ext.Context) error {
-	if w.Response == nil {
-		return nil
-	}
 	return w.Response(b, ctx)
 }
 
 func (w SharedWidgetQuery) CheckUpdate(b *gotgbot.Bot, ctx *ext.Context) bool {
-	if ctx == nil || ctx.SharedWidgetQuery == nil {
+	if ctx.SharedWidgetQuery == nil {
 		return false
 	}
 	return w.Filter == nil || w.Filter(ctx.SharedWidgetQuery)

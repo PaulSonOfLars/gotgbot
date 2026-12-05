@@ -55,7 +55,8 @@
 </div>
 
 <script>
-    const T = window.Telegram && window.Telegram.Widget;
+    // Injected by Telegram before any script runs; undefined when opened in a plain browser.
+    const T = window.TelegramWidget;
     const countEl = document.getElementById('count');
 
     function updateCount(val) {
@@ -74,15 +75,16 @@
 
     function sendAction(action) {
         if (!T) return;
-        T.sendData('counter:' + action, function (err, responseData) {
-            if (err) return;
+        // request() resolves with the data the bot passed to answerWidgetQuery.
+        T.request('counter:' + action).then(function (answer) {
+            if (!answer.result) return;
             try {
-                const res = JSON.parse(responseData);
+                const res = JSON.parse(answer.result);
                 if (typeof res.count === 'number') {
                     updateCount(res.count);
                 }
             } catch (e) {}
-        });
+        }, function () {});
     }
 
     document.getElementById('inc').addEventListener('click', () => sendAction('inc'));

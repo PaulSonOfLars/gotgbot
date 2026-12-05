@@ -17,9 +17,6 @@ import (
 	"github.com/PaulSonOfLars/gotgbot/v2/ext/handlers/filters/widgetquery"
 )
 
-//go:embed widget.html
-var widgetHTML string
-
 type counterState struct {
 	Count int `json:"count"`
 }
@@ -73,14 +70,20 @@ func main() {
 	if err != nil {
 		panic("failed to start polling: " + err.Error())
 	}
-	log.Printf("%s has been started...\n", b.User.Username)
+	logger.Info("Bot has been started...", "bot_username", b.BotFullInfo.Username)
 
 	updater.Idle()
 }
 
+//go:embed widget.html
+var widgetHTML string
+
 func sendCounterWidget(b *gotgbot.Bot, ctx *ext.Context) error {
-	initialData, _ := json.Marshal(counterState{Count: 0})
-	_, err := b.SendWidget(ctx.EffectiveChat.Id, widgetHTML, &gotgbot.SendWidgetOpts{
+	initialData, err := json.Marshal(counterState{Count: 0})
+	if err != nil {
+		return fmt.Errorf("failed to marshal initial widget data: %w", err)
+	}
+	_, err = b.SendWidget(ctx.EffectiveChat.Id, widgetHTML, &gotgbot.SendWidgetOpts{
 		AllowQueries: true,
 		ChatData:     string(initialData),
 	})
@@ -89,14 +92,12 @@ func sendCounterWidget(b *gotgbot.Bot, ctx *ext.Context) error {
 
 func handleCounterQuery(b *gotgbot.Bot, ctx *ext.Context) error {
 	wq := ctx.WidgetQuery
-	if wq == nil {
-		return nil
-	}
 
 	key := getWidgetKey(wq)
 
 	counterMu.Lock()
-	count := counterValues[key]
+	prev := counterValues[key]
+	count := prev
 	switch wq.Data {
 	case "counter:inc":
 		count++
@@ -114,10 +115,19 @@ func handleCounterQuery(b *gotgbot.Bot, ctx *ext.Context) error {
 		return err
 	}
 
-	// Persist the updated state to the widget's chatData
-	persistChatData(b, wq, string(raw))
+	// EditMessageWidgetData updates the message's stored chat state (chatData). Telegram pushes it
+	// to every open copy of this widget in the chat, firing their 'chatDataChanged' event, so other
+	// users see the new count too. It does NOT answer the query.
+	// Telegram rejects edits that change nothing, so skip it when the count is unchanged (e.g. reset at 0).
+	if count != prev {
+		if err := persistChatData(b, wq, string(raw)); err != nil {
+			return fmt.Errorf("failed to persist widget chat data: %w", err)
+		}
+	}
 
-	// Answer the widget query with the new state
+	// AnswerWidgetQuery replies to the request; every query must be answered within 15 seconds.
+	// The data is delivered only to the widget that sent the request (as the result of its
+	// TelegramWidget.request() call), and does NOT change the stored state seen by anyone else.
 	_, err = b.AnswerWidgetQuery(wq.Id, &gotgbot.AnswerWidgetQueryOpts{
 		Data: string(raw),
 	})
@@ -134,7 +144,7 @@ func getWidgetKey(wq *gotgbot.WidgetQuery) string {
 	return "user:" + strconv.FormatInt(wq.From.Id, 10)
 }
 
-func persistChatData(b *gotgbot.Bot, wq *gotgbot.WidgetQuery, data string) {
+func persistChatData(b *gotgbot.Bot, wq *gotgbot.WidgetQuery, data string) error {
 	opts := &gotgbot.EditMessageWidgetDataOpts{ChatData: data}
 	if wq.InlineMessageId != "" {
 		opts.InlineMessageId = wq.InlineMessageId
@@ -142,7 +152,8 @@ func persistChatData(b *gotgbot.Bot, wq *gotgbot.WidgetQuery, data string) {
 		opts.ChatId = wq.Chat.Id
 		opts.MessageId = wq.MessageId
 	} else {
-		return
+		return nil
 	}
-	_, _ = b.EditMessageWidgetData(opts)
+	_, err := b.EditMessageWidgetData(opts)
+	return err
 }

@@ -13,48 +13,55 @@ func All(_ *gotgbot.WidgetQuery) bool {
 
 func Prefix(prefix string) filters.WidgetQuery {
 	return func(wq *gotgbot.WidgetQuery) bool {
-		return wq != nil && strings.HasPrefix(wq.Data, prefix)
+		return strings.HasPrefix(wq.Data, prefix)
 	}
 }
 
 func Suffix(suffix string) filters.WidgetQuery {
 	return func(wq *gotgbot.WidgetQuery) bool {
-		return wq != nil && strings.HasSuffix(wq.Data, suffix)
+		return strings.HasSuffix(wq.Data, suffix)
 	}
 }
 
 func Equal(match string) filters.WidgetQuery {
 	return func(wq *gotgbot.WidgetQuery) bool {
-		return wq != nil && wq.Data == match
+		return wq.Data == match
 	}
 }
 
 func Contains(substr string) filters.WidgetQuery {
 	return func(wq *gotgbot.WidgetQuery) bool {
-		return wq != nil && strings.Contains(wq.Data, substr)
+		return strings.Contains(wq.Data, substr)
 	}
 }
 
 func FromUserID(id int64) filters.WidgetQuery {
 	return func(wq *gotgbot.WidgetQuery) bool {
-		return wq != nil && wq.From.Id == id
+		return wq.From.Id == id
 	}
 }
 
 func ChatInstance(instance string) filters.WidgetQuery {
 	return func(wq *gotgbot.WidgetQuery) bool {
-		return wq != nil && wq.ChatInstance == instance
+		return wq.ChatInstance == instance
 	}
 }
 
 func ChatType(chatType string) filters.WidgetQuery {
 	return func(wq *gotgbot.WidgetQuery) bool {
-		return wq != nil && wq.ChatType == chatType
+		return wq.ChatType == chatType
 	}
 }
 
 func WidgetID(widgetID string) filters.WidgetQuery {
 	return func(wq *gotgbot.WidgetQuery) bool {
-		return wq != nil && wq.WidgetId == widgetID
+		return wq.WidgetId == widgetID
+	}
+}
+
+// Type filters by query type; see the gotgbot.WidgetQueryTypeType* consts.
+func Type(queryType string) filters.WidgetQuery {
+	return func(wq *gotgbot.WidgetQuery) bool {
+		return wq.Type.GetType() == queryType
 	}
 }

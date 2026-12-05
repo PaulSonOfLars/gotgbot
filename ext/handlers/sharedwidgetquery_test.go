@@ -40,17 +40,6 @@ func TestSharedWidgetQueryHandler(t *testing.T) {
 		t.Errorf("expected response function to run")
 	}
 
-	// Nil context check
-	if h.CheckUpdate(b, nil) {
-		t.Errorf("expected handler not to match nil context")
-	}
-
-	// Empty handler response
-	emptyHandler := handlers.SharedWidgetQuery{}
-	if err := emptyHandler.HandleUpdate(b, matchingUpd); err != nil {
-		t.Errorf("expected no error from empty handler: %v", err)
-	}
-
 	nonMatchingUpd := ext.NewContext(b, &gotgbot.Update{
 		SharedWidgetQuery: &gotgbot.SharedWidgetQuery{
 			Id:       "swq_2",
@@ -71,6 +60,7 @@ func TestSharedWidgetQueryFilters(t *testing.T) {
 		From:     gotgbot.User{Id: 999},
 		Data:     "view_details_done",
 		WidgetId: "wid_555",
+		Type:     gotgbot.WidgetQueryTypeData{},
 	}
 
 	tests := []struct {
@@ -92,13 +82,8 @@ func TestSharedWidgetQueryFilters(t *testing.T) {
 		{name: "FromUserID filter mismatch", filter: sharedwidgetquery.FromUserID(111), input: swq, want: false},
 		{name: "WidgetID filter match", filter: sharedwidgetquery.WidgetID("wid_555"), input: swq, want: true},
 		{name: "WidgetID filter mismatch", filter: sharedwidgetquery.WidgetID("other_wid"), input: swq, want: false},
-		// Nil input checks
-		{name: "Equal nil", filter: sharedwidgetquery.Equal("test"), input: nil, want: false},
-		{name: "Prefix nil", filter: sharedwidgetquery.Prefix("test"), input: nil, want: false},
-		{name: "Suffix nil", filter: sharedwidgetquery.Suffix("test"), input: nil, want: false},
-		{name: "Contains nil", filter: sharedwidgetquery.Contains("test"), input: nil, want: false},
-		{name: "FromUserID nil", filter: sharedwidgetquery.FromUserID(123), input: nil, want: false},
-		{name: "WidgetID nil", filter: sharedwidgetquery.WidgetID("wid"), input: nil, want: false},
+		{name: "Type filter match", filter: sharedwidgetquery.Type(gotgbot.WidgetQueryTypeTypeData), input: swq, want: true},
+		{name: "Type filter mismatch", filter: sharedwidgetquery.Type(gotgbot.WidgetQueryTypeTypeSignData), input: swq, want: false},
 	}
 
 	for _, tt := range tests {
