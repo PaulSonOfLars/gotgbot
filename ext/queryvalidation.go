@@ -4,15 +4,22 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/url"
 	"slices"
 	"strings"
 )
 
+var ErrEmptyToken = errors.New("bot token must not be empty")
+
 // ValidateLoginQuery validates a login widget query.
 // See https://core.telegram.org/widgets/login#checking-authorization for more details.
 func ValidateLoginQuery(query url.Values, token string) (bool, error) {
+	if token == "" {
+		return false, ErrEmptyToken
+	}
+
 	tokenHash, err := getSHA256(token)
 	if err != nil {
 		return false, fmt.Errorf("failed to hash token: %w", err)
@@ -37,6 +44,10 @@ func ValidateWebAppInitData(initData string, token string) (bool, error) {
 // The input is expected to be the parsed initData query string.
 // See https://core.telegram.org/bots/webapps#validating-data-received-via-the-web-app for more details.
 func ValidateWebAppQuery(query url.Values, token string) (bool, error) {
+	if token == "" {
+		return false, ErrEmptyToken
+	}
+
 	tokenHMAC, err := generateHMAC256(token, []byte("WebAppData"))
 	if err != nil {
 		return false, fmt.Errorf("failed to generate token HMAC: %w", err)
