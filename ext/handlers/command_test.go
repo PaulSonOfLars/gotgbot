@@ -7,8 +7,10 @@ import (
 )
 
 func TestCheckMessage(t *testing.T) {
-	bot := &gotgbot.Bot{BotFullInfo: gotgbot.BotFullInfo{Username: "MyBot"}}
-	bot.UpdateAdditionalUsernames([]string{"secondaryBot"})
+	bot := &gotgbot.Bot{BotFullInfo: gotgbot.BotFullInfo{
+		Username:        "MyBot",
+		ActiveUsernames: []string{"MyBot", "secondaryBot"},
+	}}
 
 	c := Command{Triggers: []rune{'!'}, Command: "start"}
 
