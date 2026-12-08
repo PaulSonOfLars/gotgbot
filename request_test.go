@@ -338,3 +338,37 @@ func TestRichMessageNestedFilesAttached(t *testing.T) {
 		}
 	}
 }
+
+// Regression test for fields which are documented as strings, but accept "attach://" uploads (eg profile photos,
+// story contents, video covers). These must be uploaded and referenced, like any other InputFile.
+func TestStringTypedFileFieldsAttached(t *testing.T) {
+	params := map[string]any{
+		"photo":   InputProfilePhotoStatic{Photo: InputFileByReader("me.jpg", bytes.NewReader([]byte("profile")))},
+		"content": InputStoryContentVideo{Video: InputFileByReader("story.mp4", bytes.NewReader([]byte("story")))},
+		"media": InputMedias{InputMediaVideo{
+			Media: InputFileByReader("video.mp4", bytes.NewReader([]byte("video"))),
+			Cover: InputFileByReader("cover.jpg", bytes.NewReader([]byte("cover"))),
+		}},
+	}
+
+	r, contentType := buildMultipart(context.Background(), params)
+	body, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatalf("failed to read multipart body: %v", err)
+	}
+
+	for formName, want := range map[string]string{
+		"photo":         "profile",
+		"content":       "story",
+		"media_0":       "video",
+		"media_0-cover": "cover",
+	} {
+		if got := extractFileFromMultipart(t, contentType, body, formName); string(got) != want {
+			t.Errorf("unexpected contents for %s: got %q, want %q", formName, got, want)
+		}
+	}
+
+	if !bytes.Contains(body, []byte(`"cover":"attach://media_0-cover"`)) {
+		t.Errorf("media JSON does not reference the uploaded cover: %s", body)
+	}
+}

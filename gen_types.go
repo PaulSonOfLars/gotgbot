@@ -6285,7 +6285,7 @@ type InputMediaLivePhoto struct {
 	// Video of the live photo to send. Pass a file_id to send a file that exists on the Telegram servers (recommended) or pass "attach://<file_attach_name>" to upload a new one using multipart/form-data under <file_attach_name> name. More information on Sending Files: https://core.telegram.org/bots/api#sending-files. Sending live photos by a URL is currently unsupported.
 	Media InputFileOrString `json:"media"`
 	// The static photo to send. Pass a file_id to send a file that exists on the Telegram servers (recommended) or pass "attach://<file_attach_name>" to upload a new one using multipart/form-data under <file_attach_name> name. More information on Sending Files: https://core.telegram.org/bots/api#sending-files. Sending live photos by a URL is currently unsupported.
-	Photo string `json:"photo"`
+	Photo InputFileOrString `json:"photo"`
 	// Optional. Caption of the live photo to be sent, 0-1024 characters after entities parsing
 	Caption string `json:"caption,omitempty"`
 	// Optional. Mode for parsing entities in the live photo caption. See formatting options for more details.
@@ -6335,6 +6335,13 @@ func (v InputMediaLivePhoto) Attach(mediaName string, w *multipart.Writer) error
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
 			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	if v.Photo != nil {
+		err := v.Photo.Attach(mediaName+"-photo", w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'photo' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -6545,7 +6552,7 @@ type InputMediaVideo struct {
 	// Optional. Thumbnail of the file sent; can be ignored if thumbnail generation for the file is supported server-side. The thumbnail should be in JPEG format and less than 200 kB in size. A thumbnail's width and height should not exceed 320. Ignored if the file is not uploaded using multipart/form-data. Thumbnails can't be reused and can be only uploaded as a new file, so you can pass "attach://<file_attach_name>" if the thumbnail was uploaded using multipart/form-data under <file_attach_name>. More information on Sending Files: https://core.telegram.org/bots/api#sending-files
 	Thumbnail InputFile `json:"thumbnail,omitempty"`
 	// Optional. Cover for the video in the message. Pass a file_id to send a file that exists on the Telegram servers (recommended), pass an HTTP URL for Telegram to get a file from the Internet, or pass "attach://<file_attach_name>" to upload a new one using multipart/form-data under <file_attach_name> name. More information on Sending Files: https://core.telegram.org/bots/api#sending-files
-	Cover string `json:"cover,omitempty"`
+	Cover InputFileOrString `json:"cover,omitempty"`
 	// Optional. Start timestamp for the video in the message
 	StartTimestamp int64 `json:"start_timestamp,omitempty"`
 	// Optional. Caption of the video to be sent, 0-1024 characters after entities parsing
@@ -6612,6 +6619,13 @@ func (v InputMediaVideo) Attach(mediaName string, w *multipart.Writer) error {
 		err := v.Thumbnail.Attach(mediaName+"-thumbnail", w)
 		if err != nil {
 			return fmt.Errorf("failed to attach 'thumbnail' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	if v.Cover != nil {
+		err := v.Cover.Attach(mediaName+"-cover", w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'cover' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -6719,7 +6733,7 @@ type InputPaidMediaLivePhoto struct {
 	// Video of the live photo to send. Pass a file_id to send a file that exists on the Telegram servers (recommended) or pass "attach://<file_attach_name>" to upload a new one using multipart/form-data under <file_attach_name> name. More information on Sending Files: https://core.telegram.org/bots/api#sending-files. Sending live photos by a URL is currently unsupported.
 	Media InputFileOrString `json:"media"`
 	// The static photo to send. Pass a file_id to send a file that exists on the Telegram servers (recommended) or pass "attach://<file_attach_name>" to upload a new one using multipart/form-data under <file_attach_name> name. More information on Sending Files: https://core.telegram.org/bots/api#sending-files. Sending live photos by a URL is currently unsupported.
-	Photo string `json:"photo"`
+	Photo InputFileOrString `json:"photo"`
 }
 
 // InputPaidMediaLivePhoto.inputPaidMedia is a dummy method to avoid interface implementation.
@@ -6753,6 +6767,13 @@ func (v InputPaidMediaLivePhoto) Attach(mediaName string, w *multipart.Writer) e
 		err := v.Media.Attach(mediaName, w)
 		if err != nil {
 			return fmt.Errorf("failed to attach 'media' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	if v.Photo != nil {
+		err := v.Photo.Attach(mediaName+"-photo", w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'photo' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -6813,7 +6834,7 @@ type InputPaidMediaVideo struct {
 	// Optional. Thumbnail of the file sent; can be ignored if thumbnail generation for the file is supported server-side. The thumbnail should be in JPEG format and less than 200 kB in size. A thumbnail's width and height should not exceed 320. Ignored if the file is not uploaded using multipart/form-data. Thumbnails can't be reused and can be only uploaded as a new file, so you can pass "attach://<file_attach_name>" if the thumbnail was uploaded using multipart/form-data under <file_attach_name>. More information on Sending Files: https://core.telegram.org/bots/api#sending-files
 	Thumbnail InputFile `json:"thumbnail,omitempty"`
 	// Optional. Cover for the video in the message. Pass a file_id to send a file that exists on the Telegram servers (recommended), pass an HTTP URL for Telegram to get a file from the Internet, or pass "attach://<file_attach_name>" to upload a new one using multipart/form-data under <file_attach_name> name. More information on Sending Files: https://core.telegram.org/bots/api#sending-files
-	Cover string `json:"cover,omitempty"`
+	Cover InputFileOrString `json:"cover,omitempty"`
 	// Optional. Start timestamp for the video in the message
 	StartTimestamp int64 `json:"start_timestamp,omitempty"`
 	// Optional. Video width
@@ -6864,6 +6885,13 @@ func (v InputPaidMediaVideo) Attach(mediaName string, w *multipart.Writer) error
 		err := v.Thumbnail.Attach(mediaName+"-thumbnail", w)
 		if err != nil {
 			return fmt.Errorf("failed to attach 'thumbnail' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	if v.Cover != nil {
+		err := v.Cover.Attach(mediaName+"-cover", w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'cover' input file for %s: %w", mediaName, err)
 		}
 	}
 
@@ -6977,6 +7005,8 @@ var (
 //   - InputProfilePhotoAnimated
 type InputProfilePhoto interface {
 	GetType() string
+	// Attach allows for uploading attachments with files.
+	Attach
 	// MergeInputProfilePhoto returns a MergedInputProfilePhoto struct to simplify working with complex telegram types in a non-generic world.
 	MergeInputProfilePhoto() MergedInputProfilePhoto
 	// inputProfilePhoto exists to avoid external types implementing this interface.
@@ -6994,9 +7024,9 @@ type MergedInputProfilePhoto struct {
 	// Type of the profile photo
 	Type string `json:"type"`
 	// Optional. The static profile photo. Profile photos can't be reused and can only be uploaded as a new file, so you can pass "attach://<file_attach_name>" if the photo was uploaded using multipart/form-data under <file_attach_name>. More information on Sending Files: https://core.telegram.org/bots/api#sending-files (Only for static)
-	Photo string `json:"photo,omitempty"`
+	Photo InputFile `json:"photo,omitempty"`
 	// Optional. The animated profile photo. Profile photos can't be reused and can only be uploaded as a new file, so you can pass "attach://<file_attach_name>" if the photo was uploaded using multipart/form-data under <file_attach_name>. More information on Sending Files: https://core.telegram.org/bots/api#sending-files (Only for animated)
-	Animation string `json:"animation,omitempty"`
+	Animation InputFile `json:"animation,omitempty"`
 	// Optional. Timestamp in seconds of the frame that will be used as the static profile photo. Defaults to 0.0. (Only for animated)
 	MainFrameTimestamp float64 `json:"main_frame_timestamp,omitempty"`
 }
@@ -7019,7 +7049,7 @@ func (v MergedInputProfilePhoto) MergeInputProfilePhoto() MergedInputProfilePhot
 // An animated profile photo in the MPEG4 format.
 type InputProfilePhotoAnimated struct {
 	// The animated profile photo. Profile photos can't be reused and can only be uploaded as a new file, so you can pass "attach://<file_attach_name>" if the photo was uploaded using multipart/form-data under <file_attach_name>. More information on Sending Files: https://core.telegram.org/bots/api#sending-files
-	Animation string `json:"animation"`
+	Animation InputFile `json:"animation"`
 	// Optional. Timestamp in seconds of the frame that will be used as the static profile photo. Defaults to 0.0.
 	MainFrameTimestamp float64 `json:"main_frame_timestamp,omitempty"`
 }
@@ -7054,12 +7084,23 @@ func (v InputProfilePhotoAnimated) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InputProfilePhotoAnimated) Attach(mediaName string, w *multipart.Writer) error {
+	if v.Animation != nil {
+		err := v.Animation.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'animation' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InputProfilePhotoStatic (https://core.telegram.org/bots/api#inputprofilephotostatic)
 //
 // A static profile photo in the .JPG format.
 type InputProfilePhotoStatic struct {
 	// The static profile photo. Profile photos can't be reused and can only be uploaded as a new file, so you can pass "attach://<file_attach_name>" if the photo was uploaded using multipart/form-data under <file_attach_name>. More information on Sending Files: https://core.telegram.org/bots/api#sending-files
-	Photo string `json:"photo"`
+	Photo InputFile `json:"photo"`
 }
 
 // InputProfilePhotoStatic.inputProfilePhoto is a dummy method to avoid interface implementation.
@@ -7089,6 +7130,17 @@ func (v InputProfilePhotoStatic) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InputProfilePhotoStatic) Attach(mediaName string, w *multipart.Writer) error {
+	if v.Photo != nil {
+		err := v.Photo.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'photo' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InputRichBlock (https://core.telegram.org/bots/api#inputrichblock)
@@ -8266,6 +8318,8 @@ func (ts InputStickers) Attach(k string, w *multipart.Writer) error {
 //   - InputStoryContentVideo
 type InputStoryContent interface {
 	GetType() string
+	// Attach allows for uploading attachments with files.
+	Attach
 	// MergeInputStoryContent returns a MergedInputStoryContent struct to simplify working with complex telegram types in a non-generic world.
 	MergeInputStoryContent() MergedInputStoryContent
 	// inputStoryContent exists to avoid external types implementing this interface.
@@ -8283,9 +8337,9 @@ type MergedInputStoryContent struct {
 	// Type of the content
 	Type string `json:"type"`
 	// Optional. The photo to post as a story. The photo must be of the size 1080x1920 and must not exceed 10 MB. The photo can't be reused and can only be uploaded as a new file, so you can pass "attach://<file_attach_name>" if the photo was uploaded using multipart/form-data under <file_attach_name>. More information on Sending Files: https://core.telegram.org/bots/api#sending-files (Only for photo)
-	Photo string `json:"photo,omitempty"`
+	Photo InputFile `json:"photo,omitempty"`
 	// Optional. The video to post as a story. The video must be of the size 720x1280, streamable, encoded with H.265 codec, with key frames added each second in the MPEG4 format, and must not exceed 30 MB. The video can't be reused and can only be uploaded as a new file, so you can pass "attach://<file_attach_name>" if the video was uploaded using multipart/form-data under <file_attach_name>. More information on Sending Files: https://core.telegram.org/bots/api#sending-files (Only for video)
-	Video string `json:"video,omitempty"`
+	Video InputFile `json:"video,omitempty"`
 	// Optional. Precise duration of the video in seconds; 0-60 (Only for video)
 	Duration float64 `json:"duration,omitempty"`
 	// Optional. Timestamp in seconds of the frame that will be used as the static cover for the story. Defaults to 0.0. (Only for video)
@@ -8312,7 +8366,7 @@ func (v MergedInputStoryContent) MergeInputStoryContent() MergedInputStoryConten
 // Describes a photo to post as a story.
 type InputStoryContentPhoto struct {
 	// The photo to post as a story. The photo must be of the size 1080x1920 and must not exceed 10 MB. The photo can't be reused and can only be uploaded as a new file, so you can pass "attach://<file_attach_name>" if the photo was uploaded using multipart/form-data under <file_attach_name>. More information on Sending Files: https://core.telegram.org/bots/api#sending-files
-	Photo string `json:"photo"`
+	Photo InputFile `json:"photo"`
 }
 
 // InputStoryContentPhoto.inputStoryContent is a dummy method to avoid interface implementation.
@@ -8344,12 +8398,23 @@ func (v InputStoryContentPhoto) MarshalJSON() ([]byte, error) {
 	return json.Marshal(a)
 }
 
+func (v InputStoryContentPhoto) Attach(mediaName string, w *multipart.Writer) error {
+	if v.Photo != nil {
+		err := v.Photo.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'photo' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
+}
+
 // InputStoryContentVideo (https://core.telegram.org/bots/api#inputstorycontentvideo)
 //
 // Describes a video to post as a story.
 type InputStoryContentVideo struct {
 	// The video to post as a story. The video must be of the size 720x1280, streamable, encoded with H.265 codec, with key frames added each second in the MPEG4 format, and must not exceed 30 MB. The video can't be reused and can only be uploaded as a new file, so you can pass "attach://<file_attach_name>" if the video was uploaded using multipart/form-data under <file_attach_name>. More information on Sending Files: https://core.telegram.org/bots/api#sending-files
-	Video string `json:"video"`
+	Video InputFile `json:"video"`
 	// Optional. Precise duration of the video in seconds; 0-60
 	Duration float64 `json:"duration,omitempty"`
 	// Optional. Timestamp in seconds of the frame that will be used as the static cover for the story. Defaults to 0.0.
@@ -8388,6 +8453,17 @@ func (v InputStoryContentVideo) MarshalJSON() ([]byte, error) {
 		alias: (alias)(v),
 	}
 	return json.Marshal(a)
+}
+
+func (v InputStoryContentVideo) Attach(mediaName string, w *multipart.Writer) error {
+	if v.Video != nil {
+		err := v.Video.Attach(mediaName, w)
+		if err != nil {
+			return fmt.Errorf("failed to attach 'video' input file for %s: %w", mediaName, err)
+		}
+	}
+
+	return nil
 }
 
 // InputTextMessageContent (https://core.telegram.org/bots/api#inputtextmessagecontent)
