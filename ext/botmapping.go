@@ -53,16 +53,16 @@ var (
 )
 
 func (m *botMapping) addWebhookBot(b *gotgbot.Bot, urlPath string, webhookSecret string) (*botData, error) {
-	return m.addBot(b, true, urlPath, webhookSecret, nil)
+	return m.addBot(b, true, urlPath, webhookSecret, nil, 0)
 }
 
-func (m *botMapping) addPollingBot(b *gotgbot.Bot, ctxClose context.CancelFunc) (*botData, error) {
-	return m.addBot(b, false, "", "", ctxClose)
+func (m *botMapping) addPollingBot(b *gotgbot.Bot, ctxClose context.CancelFunc, initialWriters int) (*botData, error) {
+	return m.addBot(b, false, "", "", ctxClose, initialWriters)
 }
 
 // addBot Adds a new bot to the botMapping structure.
 // Pass isWebhook=false and empty urlPath/webhookSecret if using polling instead of webhooks.
-func (m *botMapping) addBot(b *gotgbot.Bot, isWebhook bool, urlPath string, webhookSecret string, ctxClose context.CancelFunc) (*botData, error) {
+func (m *botMapping) addBot(b *gotgbot.Bot, isWebhook bool, urlPath string, webhookSecret string, ctxClose context.CancelFunc, initialWriters int) (*botData, error) {
 	// Clean up the URLPath such that it remains consistent.
 	urlPath = strings.TrimPrefix(urlPath, "/")
 
@@ -86,12 +86,17 @@ func (m *botMapping) addBot(b *gotgbot.Bot, isWebhook bool, urlPath string, webh
 		}
 	}
 
+	writerWG := &sync.WaitGroup{}
+	if initialWriters > 0 {
+		writerWG.Add(initialWriters)
+	}
+
 	bData := botData{
 		bot:                  b,
 		updateChan:           make(chan json.RawMessage),
 		pollingContextCloser: ctxClose,
 		stopUpdates:          make(chan struct{}),
-		updateWriterControl:  &sync.WaitGroup{},
+		updateWriterControl:  writerWG,
 		isWebhook:            isWebhook,
 		urlPath:              urlPath,
 		webhookSecret:        webhookSecret,
@@ -154,17 +159,24 @@ func (m *botMapping) getBot(token string) (botData, bool) {
 	return bData, ok
 }
 
-func (m *botMapping) getBotFromURL(urlPath string) (botData, bool) {
+// acquireBotFromURL looks up a bot by webhook URL path and increments its
+// updateWriterControl under the mapping read lock so concurrent bot removal
+// cannot Wait on the WaitGroup before this writer is registered.
+func (m *botMapping) acquireBotFromURL(urlPath string) (botData, bool) {
 	m.mux.RLock()
 	defer m.mux.RUnlock()
 
 	token, ok := m.urlMapping[urlPath]
 	if !ok {
-		return botData{}, ok
+		return botData{}, false
 	}
 
 	bData, ok := m.mapping[token]
-	return bData, ok
+	if !ok {
+		return botData{}, false
+	}
+	bData.updateWriterControl.Add(1)
+	return bData, true
 }
 
 func (m *botMapping) getHandlerFunc(logger *slog.Logger, errFunc ErrorFunc, prefix string) func(writer http.ResponseWriter, request *http.Request) {
@@ -177,14 +189,12 @@ func (m *botMapping) getHandlerFunc(logger *slog.Logger, errFunc ErrorFunc, pref
 			return
 		}
 
-		b, ok := m.getBotFromURL(strings.TrimPrefix(r.URL.Path, prefix))
+		b, ok := m.acquireBotFromURL(strings.TrimPrefix(r.URL.Path, prefix))
 		if !ok {
 			// If we don't recognise the URL, we return a 404.
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
-
-		b.updateWriterControl.Add(1)
 		defer b.updateWriterControl.Done()
 
 		if b.shouldStopUpdates() {
