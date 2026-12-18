@@ -2,6 +2,7 @@ package gotgbot
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -50,6 +51,13 @@ func isSeekable(a Attach) bool {
 }
 
 var (
+	// ErrNilFileReader is returned when a nil *FileReader is sent.
+	ErrNilFileReader = errors.New("nil FileReader")
+	// ErrFileNotResendable is returned when a FileReader with non-seekable data is sent more than once.
+	ErrFileNotResendable = errors.New("file has already been read and cannot be resent; use an io.Seeker (e.g. *os.File, *bytes.Reader) to allow resending")
+)
+
+var (
 	_ seekableAttach    = &FileReader{}
 	_ InputFileOrString = &FileReader{}
 	_ InputFile         = &FileReader{}
@@ -60,6 +68,8 @@ type FileReader struct {
 	Data io.Reader
 
 	value string
+	// consumed is set once non-seekable Data has been read, as it cannot be read again.
+	consumed bool
 }
 
 func (f *FileReader) MarshalJSON() ([]byte, error) {
@@ -73,7 +83,13 @@ func (f *FileReader) justFiles() {}
 // if FileReader.Data is an io.Seeker, then we seek the start of the file to ensure that the entire thing is sent.
 // This also ensures that the request can be seamlessly retried.
 // A Seeker interface can be easily obtained by using an *os.File, *bytes.Reader, or *strings.Reader.
+// If FileReader.Data is not an io.Seeker, it can only be sent once; attempting to send it again returns an error,
+// rather than silently sending an empty file.
 func (f *FileReader) Attach(key string, w *multipart.Writer) error {
+	if f == nil {
+		return fmt.Errorf("%w provided for field %s", ErrNilFileReader, key)
+	}
+
 	if f.Data == nil {
 		// if no data, this must be a string; nothing to "attach".
 		return nil
@@ -95,6 +111,12 @@ func (f *FileReader) Attach(key string, w *multipart.Writer) error {
 		if err != nil {
 			return fmt.Errorf("failed to seek file for field %s and fileName %s: %w", key, fileName, err)
 		}
+	} else {
+		// Non-seekable data cannot be rewound, so it can only be sent once.
+		if f.consumed {
+			return fmt.Errorf("field %s and fileName %s: %w", key, fileName, ErrFileNotResendable)
+		}
+		f.consumed = true
 	}
 
 	_, err = io.Copy(part, f.Data)
@@ -118,6 +140,9 @@ func (f *FileReader) seekable() bool {
 // getValue returns the file attach reference for the relevant multipart form.
 // Make sure to only call getValue after having called Attach(), to ensure any files have been included.
 func (f *FileReader) getValue() string {
+	if f == nil {
+		return ""
+	}
 	return f.value
 }
 

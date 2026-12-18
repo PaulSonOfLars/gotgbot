@@ -12,6 +12,8 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -134,7 +136,7 @@ func TestGetBodyReturnsCorrectRetryReader(t *testing.T) {
 		},
 	}
 
-	req, err := (&BaseBotClient{}).buildRequest(context.Background(), params, "test-token", "sendDocument", nil)
+	req, _, err := (&BaseBotClient{}).buildRequest(context.Background(), params, "test-token", "sendDocument", nil)
 	if err != nil {
 		t.Fatalf("unexpected error building request: %v", err)
 	}
@@ -388,7 +390,7 @@ func TestGetBodyKeepsMultipartBoundary(t *testing.T) {
 		"document": InputFileByReader("test.txt", bytes.NewReader(fileContents)),
 	}
 
-	req, err := (&BaseBotClient{}).buildRequest(context.Background(), params, "test-token", "sendDocument", nil)
+	req, _, err := (&BaseBotClient{}).buildRequest(context.Background(), params, "test-token", "sendDocument", nil)
 	if err != nil {
 		t.Fatalf("unexpected error building request: %v", err)
 	}
@@ -569,7 +571,7 @@ func TestAllFilesSeekable(t *testing.T) {
 				t.Errorf("allFilesSeekable() = %v, want %v", got, tt.want)
 			}
 
-			req, err := (&BaseBotClient{}).buildRequest(context.Background(), tt.params, "token", "method", nil)
+			req, _, err := (&BaseBotClient{}).buildRequest(context.Background(), tt.params, "token", "method", nil)
 			if err != nil {
 				t.Fatalf("unexpected error building request: %v", err)
 			}
@@ -577,5 +579,188 @@ func TestAllFilesSeekable(t *testing.T) {
 				t.Errorf("GetBody set = %v, want %v", req.GetBody != nil, tt.want)
 			}
 		})
+	}
+}
+
+// blockingSeeker is a seekable reader whose first Read blocks until released, simulating a slow file read which is
+// still in progress when a request gets retried.
+type blockingSeeker struct {
+	r        *bytes.Reader
+	started  chan struct{}
+	release  chan struct{}
+	inRead   atomic.Bool
+	overlaps atomic.Int32
+	once     sync.Once
+}
+
+func newBlockingSeeker(data []byte) *blockingSeeker {
+	return &blockingSeeker{
+		r:       bytes.NewReader(data),
+		started: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+}
+
+func (b *blockingSeeker) Read(p []byte) (int, error) {
+	if b.inRead.Swap(true) {
+		b.overlaps.Add(1)
+	}
+	defer b.inRead.Store(false)
+
+	b.once.Do(func() {
+		close(b.started)
+		<-b.release
+	})
+	return b.r.Read(p)
+}
+
+func (b *blockingSeeker) Seek(offset int64, whence int) (int64, error) {
+	if b.inRead.Load() {
+		b.overlaps.Add(1)
+	}
+	return b.r.Seek(offset, whence)
+}
+
+// Regression test: GetBody must not rebuild the body while the previous body is still reading the input files, as
+// both bodies would read (and seek) the same reader concurrently, corrupting the upload.
+func TestGetBodyWaitsForPreviousBody(t *testing.T) {
+	fileContents := []byte("hello, this is some file content")
+	file := newBlockingSeeker(fileContents)
+	params := map[string]any{"document": InputFileByReader("test.txt", file)}
+
+	req, _, err := (&BaseBotClient{}).buildRequest(context.Background(), params, "token", "sendDocument", nil)
+	if err != nil {
+		t.Fatalf("unexpected error building request: %v", err)
+	}
+
+	// Start reading the original body, until the file read is in progress.
+	go func() { _, _ = io.Copy(io.Discard, req.Body) }()
+	<-file.started
+
+	// Release the original read after GetBody has been called.
+	go func() {
+		time.Sleep(20 * time.Millisecond)
+		close(file.release)
+	}()
+
+	retryBody, err := req.GetBody()
+	if err != nil {
+		t.Fatalf("GetBody returned error: %v", err)
+	}
+	if file.inRead.Load() {
+		t.Fatal("GetBody returned while the previous body was still reading the file")
+	}
+
+	retryBodyBytes, err := io.ReadAll(retryBody)
+	if err != nil {
+		t.Fatalf("failed to read retry body: %v", err)
+	}
+	if got := extractFileFromMultipart(t, req.Header.Get("Content-Type"), retryBodyBytes, "document"); !bytes.Equal(got, fileContents) {
+		t.Errorf("retry file contents mismatch: got %q, want %q", got, fileContents)
+	}
+	if n := file.overlaps.Load(); n != 0 {
+		t.Errorf("file was accessed concurrently %d times", n)
+	}
+}
+
+// Regression test: if the previous body is stuck reading a file, GetBody must still respect the request context.
+func TestGetBodyRespectsContextWhileWaiting(t *testing.T) {
+	file := newBlockingSeeker([]byte("data"))
+	defer close(file.release)
+	params := map[string]any{"document": InputFileByReader("test.txt", file)}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	req, _, err := (&BaseBotClient{}).buildRequest(ctx, params, "token", "sendDocument", nil)
+	if err != nil {
+		t.Fatalf("unexpected error building request: %v", err)
+	}
+
+	go func() { _, _ = io.Copy(io.Discard, req.Body) }()
+	<-file.started
+	cancel()
+
+	if _, err := req.GetBody(); !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled from GetBody, got: %v", err)
+	}
+}
+
+// Regression test: non-seekable files can only be read once. Sending them again must fail, rather than silently
+// sending an empty file.
+func TestNonSeekableFileReuseFails(t *testing.T) {
+	file := InputFileByReader("test.txt", nonSeekableReader{bytes.NewReader([]byte("data"))})
+
+	first, contentType := buildMultipart(context.Background(), map[string]any{"document": file}, randomBoundary())
+	firstBytes, err := io.ReadAll(first)
+	if err != nil {
+		t.Fatalf("unexpected error on first send: %v", err)
+	}
+	if got := extractFileFromMultipart(t, contentType, firstBytes, "document"); string(got) != "data" {
+		t.Fatalf("unexpected first file contents: %q", got)
+	}
+
+	second, _ := buildMultipart(context.Background(), map[string]any{"document": file}, randomBoundary())
+	if _, err := io.ReadAll(second); !errors.Is(err, ErrFileNotResendable) {
+		t.Fatalf("expected an error when resending a non-seekable file, got: %v", err)
+	}
+}
+
+func TestSeekableFileReuseSucceeds(t *testing.T) {
+	file := InputFileByReader("test.txt", bytes.NewReader([]byte("data")))
+	for i := 0; i < 2; i++ {
+		body, contentType := buildMultipart(context.Background(), map[string]any{"document": file}, randomBoundary())
+		bodyBytes, err := io.ReadAll(body)
+		if err != nil {
+			t.Fatalf("unexpected error on send %d: %v", i, err)
+		}
+		if got := extractFileFromMultipart(t, contentType, bodyBytes, "document"); string(got) != "data" {
+			t.Fatalf("unexpected file contents on send %d: %q", i, got)
+		}
+	}
+}
+
+// Regression test: a nil *FileReader must return an error, rather than panicking in the body writer goroutine (which
+// would crash the whole program).
+func TestNilFileReaderReturnsError(t *testing.T) {
+	tests := map[string]map[string]any{
+		"top-level": {"document": (*FileReader)(nil)},
+		"nested":    {"media": InputMedias{InputMediaPhoto{Media: (*FileReader)(nil)}}},
+	}
+	for name, params := range tests {
+		t.Run(name, func(t *testing.T) {
+			body, _ := buildMultipart(context.Background(), params, randomBoundary())
+			if _, err := io.ReadAll(body); !errors.Is(err, ErrNilFileReader) {
+				t.Fatalf("expected nil FileReader error, got: %v", err)
+			}
+		})
+	}
+}
+
+// Regression test: a request must not return while still reading the input files (e.g. after a timeout), otherwise
+// the caller may reuse (e.g. retry) or close the files while we are still reading them.
+func TestRequestWaitsForFileReadsBeforeReturning(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		w.Write([]byte(`{"ok":true,"result":true}`))
+	}))
+	defer ts.Close()
+
+	file := newBlockingSeeker([]byte("data"))
+	var released atomic.Bool
+	go func() {
+		<-file.started
+		// Only release the file read well after the request has timed out.
+		time.Sleep(100 * time.Millisecond)
+		released.Store(true)
+		close(file.release)
+	}()
+
+	bot := &BaseBotClient{Client: *ts.Client()}
+	params := map[string]any{"document": InputFileByReader("test.txt", file)}
+	_, err := bot.RequestWithContext(context.Background(), "token", "sendDocument", params, &RequestOpts{APIURL: ts.URL, Timeout: 20 * time.Millisecond})
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected the request to time out, got: %v", err)
+	}
+	if !released.Load() || file.inRead.Load() {
+		t.Fatal("request returned while still reading the input file")
 	}
 }
