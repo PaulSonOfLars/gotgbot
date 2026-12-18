@@ -30,7 +30,27 @@ type Attach interface {
 	Attach(name string, w *multipart.Writer) error
 }
 
+// seekableAttach is implemented by attachable types which can report whether all of their files can be rewound and
+// resent. This is required to safely rebuild request bodies for retries and redirects.
+type seekableAttach interface {
+	Attach
+	seekable() bool
+}
+
+// isSeekable returns true if all files attached by a can be rewound and resent.
+// Unknown Attach implementations are assumed to not be seekable, since we cannot verify them.
+func isSeekable(a Attach) bool {
+	if a == nil {
+		return true
+	}
+	if s, ok := a.(seekableAttach); ok {
+		return s.seekable()
+	}
+	return false
+}
+
 var (
+	_ seekableAttach    = &FileReader{}
 	_ InputFileOrString = &FileReader{}
 	_ InputFile         = &FileReader{}
 )
@@ -83,6 +103,16 @@ func (f *FileReader) Attach(key string, w *multipart.Writer) error {
 	}
 	f.value = "attach://" + key
 	return nil
+}
+
+// seekable returns true if the FileReader can be resent; either because it contains no data, or because the data can
+// be rewound.
+func (f *FileReader) seekable() bool {
+	if f == nil || f.Data == nil {
+		return true
+	}
+	_, ok := f.Data.(io.Seeker)
+	return ok
 }
 
 // getValue returns the file attach reference for the relevant multipart form.

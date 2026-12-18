@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -102,7 +104,7 @@ func TestFileNotBufferedIntoMemory(t *testing.T) {
 		},
 	}
 
-	r, _ := buildMultipart(context.Background(), params)
+	r, _ := buildMultipart(context.Background(), params, randomBoundary())
 
 	// Before draining: file should not have been read yet (streaming, not buffered).
 	if cr.bytesRead != 0 {
@@ -221,7 +223,7 @@ func TestBuildMultipartContextHandling(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 
-		r, _ := buildMultipart(ctx, params)
+		r, _ := buildMultipart(ctx, params, randomBoundary())
 		_, err := io.ReadAll(r)
 		if err != nil {
 			t.Fatalf("expected clean read, got: %v", err)
@@ -231,7 +233,7 @@ func TestBuildMultipartContextHandling(t *testing.T) {
 	t.Run("body read fails after context cancelled", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 
-		r, _ := buildMultipart(ctx, params)
+		r, _ := buildMultipart(ctx, params, randomBoundary())
 		cancel()
 		time.Sleep(10 * time.Millisecond)
 
@@ -245,7 +247,7 @@ func TestBuildMultipartContextHandling(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
 		defer cancel()
 
-		r, _ := buildMultipart(ctx, params)
+		r, _ := buildMultipart(ctx, params, randomBoundary())
 		time.Sleep(20 * time.Millisecond)
 
 		_, err := io.ReadAll(r)
@@ -257,7 +259,7 @@ func TestBuildMultipartContextHandling(t *testing.T) {
 	t.Run("mid-read fails after context cancelled", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 
-		r, _ := buildMultipart(ctx, params)
+		r, _ := buildMultipart(ctx, params, randomBoundary())
 
 		buf := make([]byte, 4)
 		if _, err := r.Read(buf); err != nil {
@@ -315,7 +317,7 @@ func TestRichMessageNestedFilesAttached(t *testing.T) {
 		},
 	}
 
-	r, contentType := buildMultipart(context.Background(), params)
+	r, contentType := buildMultipart(context.Background(), params, randomBoundary())
 	body, err := io.ReadAll(r)
 	if err != nil {
 		t.Fatalf("failed to read multipart body: %v", err)
@@ -351,7 +353,7 @@ func TestStringTypedFileFieldsAttached(t *testing.T) {
 		}},
 	}
 
-	r, contentType := buildMultipart(context.Background(), params)
+	r, contentType := buildMultipart(context.Background(), params, randomBoundary())
 	body, err := io.ReadAll(r)
 	if err != nil {
 		t.Fatalf("failed to read multipart body: %v", err)
@@ -370,5 +372,210 @@ func TestStringTypedFileFieldsAttached(t *testing.T) {
 
 	if !bytes.Contains(body, []byte(`"cover":"attach://media_0-cover"`)) {
 		t.Errorf("media JSON does not reference the uploaded cover: %s", body)
+	}
+}
+
+// nonSeekableReader hides any io.Seeker implementation of the underlying reader.
+type nonSeekableReader struct {
+	io.Reader
+}
+
+// Regression test for https://github.com/PaulSonOfLars/gotgbot/issues/322: rebuilt request bodies must use the same
+// multipart boundary as the original Content-Type header, and must not modify the request headers.
+func TestGetBodyKeepsMultipartBoundary(t *testing.T) {
+	fileContents := []byte("hello, this is some file content")
+	params := map[string]any{
+		"document": InputFileByReader("test.txt", bytes.NewReader(fileContents)),
+	}
+
+	req, err := (&BaseBotClient{}).buildRequest(context.Background(), params, "test-token", "sendDocument", nil)
+	if err != nil {
+		t.Fatalf("unexpected error building request: %v", err)
+	}
+	if req.GetBody == nil {
+		t.Fatal("GetBody should be set for seekable files")
+	}
+
+	contentType := req.Header.Get("Content-Type")
+	if _, err := io.ReadAll(req.Body); err != nil {
+		t.Fatalf("failed to read original body: %v", err)
+	}
+
+	// Snapshot the header, as the http.Client does before following redirects.
+	headerSnapshot := req.Header.Clone()
+
+	retryBody, err := req.GetBody()
+	if err != nil {
+		t.Fatalf("GetBody returned error: %v", err)
+	}
+	retryBodyBytes, err := io.ReadAll(retryBody)
+	if err != nil {
+		t.Fatalf("failed to read retry body: %v", err)
+	}
+
+	if got := req.Header.Get("Content-Type"); got != contentType {
+		t.Errorf("GetBody modified the request Content-Type: got %q, want %q", got, contentType)
+	}
+
+	// The retry body must be parseable with the snapshotted header.
+	retryFile := extractFileFromMultipart(t, headerSnapshot.Get("Content-Type"), retryBodyBytes, "document")
+	if !bytes.Equal(retryFile, fileContents) {
+		t.Errorf("retry file contents mismatch: got %q, want %q", retryFile, fileContents)
+	}
+}
+
+// Regression test for https://github.com/PaulSonOfLars/gotgbot/issues/322: file uploads must survive 307/308 redirects.
+func TestFileUploadFollowsRedirect(t *testing.T) {
+	for _, code := range []int{http.StatusTemporaryRedirect, http.StatusPermanentRedirect} {
+		t.Run(strconv.Itoa(code), func(t *testing.T) {
+			fileContents := []byte("fake-image-bytes")
+			mediaContents := []byte("fake-media-bytes")
+
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if !strings.HasSuffix(r.URL.Path, "/redirected") {
+					http.Redirect(w, r, "/redirected", code)
+					return
+				}
+
+				if err := r.ParseMultipartForm(1 << 20); err != nil {
+					fmt.Fprintf(w, `{"ok":false,"error_code":400,"description":%q}`, "multipart parse error: "+err.Error())
+					return
+				}
+				for formName, want := range map[string][]byte{"photo": fileContents, "media_0": mediaContents} {
+					f, _, err := r.FormFile(formName)
+					if err != nil {
+						fmt.Fprintf(w, `{"ok":false,"error_code":400,"description":%q}`, "missing file "+formName+": "+err.Error())
+						return
+					}
+					got, _ := io.ReadAll(f)
+					if !bytes.Equal(got, want) {
+						fmt.Fprintf(w, `{"ok":false,"error_code":400,"description":%q}`, fmt.Sprintf("bad contents for %s: %q", formName, got))
+						return
+					}
+				}
+				w.Write([]byte(`{"ok":true,"result":true}`))
+			}))
+			defer ts.Close()
+
+			bot := &BaseBotClient{Client: *ts.Client()}
+			params := map[string]any{
+				"photo": InputFileByReader("photo.jpg", bytes.NewReader(fileContents)),
+				"media": InputMedias{InputMediaPhoto{Media: InputFileByReader("media.jpg", bytes.NewReader(mediaContents))}},
+			}
+
+			_, err := bot.RequestWithContext(context.Background(), "token", "sendPhoto", params, &RequestOpts{APIURL: ts.URL})
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+		})
+	}
+}
+
+// Regression test for https://github.com/PaulSonOfLars/gotgbot/issues/322: non-seekable files nested within other
+// values must not be silently resent as empty files when a request is redirected.
+func TestNonSeekableNestedFileNotResentOnRedirect(t *testing.T) {
+	var redirectedHit bool
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/redirected") {
+			redirectedHit = true
+			w.Write([]byte(`{"ok":true,"result":true}`))
+			return
+		}
+		http.Redirect(w, r, "/redirected", http.StatusTemporaryRedirect)
+	}))
+	defer ts.Close()
+
+	bot := &BaseBotClient{Client: *ts.Client()}
+	params := map[string]any{
+		"media": InputMedias{
+			InputMediaPhoto{Media: InputFileByReader("photo.jpg", nonSeekableReader{bytes.NewReader([]byte("data"))})},
+		},
+	}
+
+	_, err := bot.RequestWithContext(context.Background(), "token", "sendMediaGroup", params, &RequestOpts{APIURL: ts.URL})
+	if err == nil {
+		t.Fatal("expected an error, as non-seekable request bodies cannot follow redirects")
+	}
+	if redirectedHit {
+		t.Fatal("redirect should not have been followed with a non-seekable body")
+	}
+}
+
+// customAttach is an Attach implementation unknown to the library, which cannot report whether it is seekable.
+type customAttach struct{}
+
+func (customAttach) Attach(string, *multipart.Writer) error { return nil }
+
+func TestAllFilesSeekable(t *testing.T) {
+	seekable := func() InputFile { return InputFileByReader("f", bytes.NewReader([]byte("data"))) }
+	nonSeekable := func() InputFile { return InputFileByReader("f", nonSeekableReader{bytes.NewReader([]byte("data"))}) }
+
+	tests := []struct {
+		name   string
+		params map[string]any
+		want   bool
+	}{
+		{name: "nil params", params: nil, want: true},
+		{name: "no files", params: map[string]any{"chat_id": int64(1), "text": "hi"}, want: true},
+		{name: "file by url", params: map[string]any{"photo": InputFileByURL("https://example.com/a.png")}, want: true},
+		{name: "file by id", params: map[string]any{"photo": InputFileByID("abc")}, want: true},
+		{name: "nil interface value", params: map[string]any{"photo": InputFile(nil)}, want: true},
+		{name: "unknown attach implementation", params: map[string]any{"custom": customAttach{}}, want: false},
+		{name: "top-level seekable", params: map[string]any{"photo": seekable()}, want: true},
+		{name: "top-level non-seekable", params: map[string]any{"photo": nonSeekable()}, want: false},
+		{
+			name:   "seekable media in InputMedias",
+			params: map[string]any{"media": InputMedias{InputMediaPhoto{Media: seekable()}, InputMediaDocument{Media: seekable(), Thumbnail: seekable()}}},
+			want:   true,
+		}, {
+			name:   "non-seekable media in InputMedias",
+			params: map[string]any{"media": InputMedias{InputMediaPhoto{Media: seekable()}, InputMediaPhoto{Media: nonSeekable()}}},
+			want:   false,
+		}, {
+			name:   "non-seekable thumbnail in InputMedias",
+			params: map[string]any{"media": InputMedias{InputMediaDocument{Media: seekable(), Thumbnail: nonSeekable()}}},
+			want:   false,
+		}, {
+			name:   "non-seekable single InputMedia",
+			params: map[string]any{"media": InputMediaVideo{Media: nonSeekable()}},
+			want:   false,
+		}, {
+			name:   "non-seekable paid media",
+			params: map[string]any{"media": InputPaidMedias{InputPaidMediaPhoto{Media: nonSeekable()}}},
+			want:   false,
+		}, {
+			name:   "non-seekable sticker slice",
+			params: map[string]any{"stickers": InputStickers{{Sticker: seekable()}, {Sticker: nonSeekable()}}},
+			want:   false,
+		}, {
+			name:   "non-seekable pointer struct",
+			params: map[string]any{"sticker": &InputSticker{Sticker: nonSeekable()}},
+			want:   false,
+		}, {
+			name: "deeply nested non-seekable rich message",
+			params: map[string]any{"rich_message": InputRichMessage{
+				Blocks: []InputRichBlock{
+					InputRichBlockCollage{Blocks: []InputRichBlock{
+						InputRichBlockPhoto{Photo: InputMediaPhoto{Media: nonSeekable()}},
+					}},
+				},
+			}},
+			want: false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := allFilesSeekable(tt.params); got != tt.want {
+				t.Errorf("allFilesSeekable() = %v, want %v", got, tt.want)
+			}
+
+			req, err := (&BaseBotClient{}).buildRequest(context.Background(), tt.params, "token", "method", nil)
+			if err != nil {
+				t.Fatalf("unexpected error building request: %v", err)
+			}
+			if (req.GetBody != nil) != tt.want {
+				t.Errorf("GetBody set = %v, want %v", req.GetBody != nil, tt.want)
+			}
+		})
 	}
 }

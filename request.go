@@ -2,6 +2,8 @@ package gotgbot
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -176,19 +178,22 @@ func (bot *BaseBotClient) RequestWithContext(parentCtx context.Context, token st
 	return r.Result, nil
 }
 
+// allFilesSeekable checks whether every file in the params can be rewound, which is required for a request body to be
+// safely rebuilt for retries or redirects. This includes files nested within other values (e.g. InputMedia slices).
 func allFilesSeekable(params map[string]any) bool {
 	for _, v := range params {
-		if f, ok := v.(*FileReader); ok && f.Data != nil {
-			if _, ok := f.Data.(io.Seeker); !ok {
-				return false
-			}
+		if a, ok := v.(Attach); ok && !isSeekable(a) {
+			return false
 		}
 	}
 	return true
 }
 
 func (bot *BaseBotClient) buildRequest(ctx context.Context, params map[string]any, token string, method string, opts *RequestOpts) (*http.Request, error) {
-	body, contentType := buildMultipart(ctx, params)
+	// Use a fixed boundary for this request, so that any rebuilt body (via GetBody) matches the Content-Type header.
+	// The HTTP client snapshots the headers before following redirects, so the header must not change after this point.
+	boundary := randomBoundary()
+	body, contentType := buildMultipart(ctx, params, boundary)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, bot.methodEndpoint(token, method, opts), body)
 	if err != nil {
@@ -199,19 +204,32 @@ func (bot *BaseBotClient) buildRequest(ctx context.Context, params map[string]an
 
 	if allFilesSeekable(params) {
 		req.GetBody = func() (io.ReadCloser, error) {
-			retryBody, contentType := buildMultipart(ctx, params)
-			req.Header.Set("Content-Type", contentType)
+			retryBody, _ := buildMultipart(ctx, params, boundary)
 			return io.NopCloser(retryBody), nil
 		}
 	}
 	return req, nil
 }
 
+// randomBoundary generates a random multipart boundary, in the same format as the multipart package.
+func randomBoundary() string {
+	var buf [30]byte
+	_, _ = rand.Read(buf[:]) // crypto/rand.Read never returns an error.
+	return hex.EncodeToString(buf[:])
+}
+
 // buildMultipart creates a lazy multipart reader/writer which only writes while it gets read.
+// The provided boundary is used to delimit parts; calling this multiple times with the same boundary produces
+// bodies compatible with the same Content-Type header.
 // If the ctx gets closed, so does this.
-func buildMultipart(ctx context.Context, params map[string]any) (io.Reader, string) {
+func buildMultipart(ctx context.Context, params map[string]any, boundary string) (io.Reader, string) {
 	pr, pw := io.Pipe()
 	w := multipart.NewWriter(pw)
+	if err := w.SetBoundary(boundary); err != nil {
+		// Only happens for invalid boundaries, which randomBoundary never generates.
+		pw.CloseWithError(fmt.Errorf("failed to set multipart boundary: %w", err))
+		return pr, w.FormDataContentType()
+	}
 
 	go func() {
 		done := make(chan struct{})
