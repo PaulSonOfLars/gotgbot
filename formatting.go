@@ -235,17 +235,17 @@ func writeFinalHTML(data []uint16, ent MessageEntity, start int64, cntnt string)
 			return prevText + "<pre>" + cntnt + "</pre>"
 		}
 		// <pre><code class="lang">text</code></pre>
-		return prevText + `<pre><code class="` + ent.Language + `">` + cntnt + "</code></pre>"
+		return prevText + `<pre><code class="language-` + html.EscapeString(ent.Language) + `">` + cntnt + "</code></pre>"
 	case "custom_emoji":
 		// <tg-emoji emoji-id="5368324170671202286">👍</tg-emoji>
-		return prevText + `<tg-emoji emoji-id="` + ent.CustomEmojiId + `">` + cntnt + "</tg-emoji>"
+		return prevText + `<tg-emoji emoji-id="` + html.EscapeString(ent.CustomEmojiId) + `">` + cntnt + "</tg-emoji>"
 	case "date_time":
 		// <tg-time unix="1647531900" format="wDT">22:45 tomorrow</tg-time>
 		// <tg-time unix="1647531900" format="t">22:45 tomorrow</tg-time>
 		// <tg-time unix="1647531900" format="r">22:45 tomorrow</tg-time>
 		// <tg-time unix="1647531900">22:45 tomorrow</tg-time>
 		if ent.DateTimeFormat != "" {
-			return prevText + `<tg-time unix="` + strconv.FormatInt(ent.UnixTime, 10) + `" format="` + ent.DateTimeFormat + `">` + cntnt + "</tg-time>"
+			return prevText + `<tg-time unix="` + strconv.FormatInt(ent.UnixTime, 10) + `" format="` + html.EscapeString(ent.DateTimeFormat) + `">` + cntnt + "</tg-time>"
 		}
 		return prevText + `<tg-time unix="` + strconv.FormatInt(ent.UnixTime, 10) + `">` + cntnt + "</tg-time>"
 	case "text_mention":
@@ -253,7 +253,7 @@ func writeFinalHTML(data []uint16, ent MessageEntity, start int64, cntnt string)
 		return prevText + `<a href="tg://user?id=` + strconv.FormatInt(ent.User.Id, 10) + `">` + cntnt + "</a>"
 	case "text_link":
 		// <a href="http://www.example.com/">inline URL</a>
-		return prevText + `<a href="` + ent.Url + `">` + cntnt + "</a>"
+		return prevText + `<a href="` + html.EscapeString(ent.Url) + `">` + cntnt + "</a>"
 	case "blockquote":
 		// <blockquote>Block quotation started\nBlock quotation continued\nThe last line of the block quotation</blockquote>
 		return prevText + `<blockquote>` + cntnt + "</blockquote>"
