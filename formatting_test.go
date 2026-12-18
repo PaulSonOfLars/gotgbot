@@ -283,3 +283,17 @@ func TestSplitEdgeWhitespace(t *testing.T) {
 		})
 	}
 }
+
+func Test_OriginalHTML_PreLanguageAndAttrs(t *testing.T) {
+	msg := Message{
+		Text: "print(1) link",
+		Entities: []MessageEntity{
+			{Type: "pre", Offset: 0, Length: 8, Language: "python"},
+			{Type: "text_link", Offset: 9, Length: 4, Url: "https://example.com/?a=1&b=2"},
+		},
+	}
+	want := `<pre><code class="language-python">print(1)</code></pre> <a href="https://example.com/?a=1&amp;b=2">link</a>`
+	if got := msg.OriginalHTML(); got != want {
+		t.Errorf("OriginalHTML() = %q, want %q", got, want)
+	}
+}
