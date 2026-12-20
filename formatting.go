@@ -145,7 +145,7 @@ func getOrigMsgHTML(utf16Data []uint16, ents []MessageEntity) string {
 
 func getOrigMsgMDV2(utf16Data []uint16, ents []MessageEntity) string {
 	if len(ents) == 0 {
-		return string(utf16.Decode(utf16Data))
+		return escapeMDV2(string(utf16.Decode(utf16Data)))
 	}
 
 	bd := strings.Builder{}
@@ -156,7 +156,7 @@ func getOrigMsgMDV2(utf16Data []uint16, ents []MessageEntity) string {
 		prev = end
 	}
 
-	bd.WriteString(string(utf16.Decode(utf16Data[prev:])))
+	bd.WriteString(escapeMDV2(string(utf16.Decode(utf16Data[prev:]))))
 	return bd.String()
 }
 
@@ -191,7 +191,7 @@ func fillNestedMarkdownV2(data []uint16, ent MessageEntity, start int64, entitie
 	entEnd := ent.Offset + ent.Length
 	if len(entities) == 0 || entEnd < entities[0].Offset {
 		// no nesting; just return straight away and move to next.
-		return writeFinalMarkdownV2(data, ent, start, string(utf16.Decode(data[ent.Offset:entEnd]))), entEnd
+		return writeFinalMarkdownV2(data, ent, start, escapeMDV2Content(ent, string(utf16.Decode(data[ent.Offset:entEnd])))), entEnd
 	}
 	subPrev := ent.Offset
 	subEnd := ent.Offset
@@ -209,7 +209,7 @@ func fillNestedMarkdownV2(data []uint16, ent MessageEntity, start int64, entitie
 		subPrev = end
 	}
 
-	bd.WriteString(string(utf16.Decode(data[subPrev:entEnd])))
+	bd.WriteString(escapeMDV2Content(ent, string(utf16.Decode(data[subPrev:entEnd]))))
 
 	return writeFinalMarkdownV2(data, ent, start, bd.String()), entEnd
 }
@@ -274,7 +274,7 @@ func closeHTMLTag(s string) string {
 }
 
 func writeFinalMarkdownV2(data []uint16, ent MessageEntity, start int64, cntnt string) string {
-	prevText := string(utf16.Decode(data[start:ent.Offset]))
+	prevText := escapeMDV2(string(utf16.Decode(data[start:ent.Offset])))
 	pre, cleanCntnt, post := splitEdgeWhitespace(cntnt, ent)
 	switch ent.Type {
 	case "bold", "italic", "code", "underline", "strikethrough", "spoiler":
@@ -316,7 +316,7 @@ func writeFinalMarkdownV2(data []uint16, ent MessageEntity, start int64, cntnt s
 		return prevText + pre + "[" + cleanCntnt + "](tg://user?id=" + strconv.FormatInt(ent.User.Id, 10) + ")" + post
 	case "text_link":
 		// [inline URL](http://www.example.com/)
-		return prevText + pre + "[" + cleanCntnt + "](" + ent.Url + ")" + post
+		return prevText + pre + "[" + cleanCntnt + "](" + escapeMDV2URL(ent.Url) + ")" + post
 	case "blockquote":
 		// >Block quotation started
 		// >Block quotation continued
@@ -335,6 +335,36 @@ func writeFinalMarkdownV2(data []uint16, ent MessageEntity, start int64, cntnt s
 	default:
 		return prevText + cntnt
 	}
+}
+
+// mdV2Escaper escapes the characters Telegram requires to be escaped in
+// MarkdownV2 plain text.
+var mdV2Escaper = strings.NewReplacer(
+	"\\", "\\\\",
+	"_", "\\_", "*", "\\*", "[", "\\[", "]", "\\]",
+	"(", "\\(", ")", "\\)", "~", "\\~", "`", "\\`",
+	">", "\\>", "#", "\\#", "+", "\\+", "-", "\\-",
+	"=", "\\=", "|", "\\|", "{", "\\{", "}", "\\}",
+	".", "\\.", "!", "\\!",
+)
+
+func escapeMDV2(s string) string {
+	return mdV2Escaper.Replace(s)
+}
+
+// escapeMDV2Content escapes entity content. Inside code and pre entities
+// Telegram only requires backtick and backslash to be escaped.
+func escapeMDV2Content(ent MessageEntity, s string) string {
+	if ent.Type == "code" || ent.Type == "pre" {
+		return strings.NewReplacer("\\", "\\\\", "`", "\\`").Replace(s)
+	}
+	return escapeMDV2(s)
+}
+
+// escapeMDV2URL escapes the characters that would end the URL part of a
+// MarkdownV2 link.
+func escapeMDV2URL(s string) string {
+	return strings.NewReplacer("\\", "\\\\", ")", "\\)").Replace(s)
 }
 
 func getUpperEntities(ents []MessageEntity) []MessageEntity {

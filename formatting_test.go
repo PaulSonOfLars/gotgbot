@@ -283,3 +283,59 @@ func TestSplitEdgeWhitespace(t *testing.T) {
 		})
 	}
 }
+
+func Test_OriginalMDV2_Escaping(t *testing.T) {
+	testCases := []struct {
+		name string
+		msg  Message
+		want string
+	}{
+		{
+			name: "plain text without entities",
+			msg:  Message{Text: "hello, world! price is 1.5 (approx)"},
+			want: `hello, world\! price is 1\.5 \(approx\)`,
+		},
+		{
+			name: "plain text around a bold entity",
+			msg: Message{
+				Text:     "a.b bold! c_d",
+				Entities: []MessageEntity{{Type: "bold", Offset: 4, Length: 5}},
+			},
+			want: `a\.b *bold\!* c\_d`,
+		},
+		{
+			name: "code only escapes backtick and backslash",
+			msg: Message{
+				Text:     "x = `a.b` \\ done",
+				Entities: []MessageEntity{{Type: "code", Offset: 0, Length: 16}},
+			},
+			want: "`x = \\`a.b\\` \\\\ done`",
+		},
+		{
+			name: "link url escapes closing paren",
+			msg: Message{
+				Text:     "see docs",
+				Entities: []MessageEntity{{Type: "text_link", Offset: 4, Length: 4, Url: "https://example.com/a_(b)"}},
+			},
+			want: `see [docs](https://example.com/a_(b\))`,
+		},
+		{
+			name: "nested italic inside bold with plain tail",
+			msg: Message{
+				Text: "bold italic tail.",
+				Entities: []MessageEntity{
+					{Type: "bold", Offset: 0, Length: 17},
+					{Type: "italic", Offset: 5, Length: 6},
+				},
+			},
+			want: `*bold _italic_ tail\.*`,
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.msg.OriginalMDV2(); got != tc.want {
+				t.Errorf("OriginalMDV2() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
