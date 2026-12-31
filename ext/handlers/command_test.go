@@ -152,3 +152,48 @@ func TestCheckMessageRichCommand(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckMessageTriggerCaseInsensitive(t *testing.T) {
+	// Text is lowercased before trigger matching.
+	bot := &gotgbot.Bot{BotFullInfo: gotgbot.BotFullInfo{Username: "MyBot"}}
+
+	lower := Command{Triggers: []rune{'x'}, Command: "start"}
+	if !lower.checkMessage(bot, &gotgbot.Message{Text: "Xstart"}) {
+		t.Errorf("expected lowercase trigger to match uppercase text")
+	}
+
+	upper := Command{Triggers: []rune{'X'}, Command: "start"}
+	if upper.checkMessage(bot, &gotgbot.Message{Text: "Xstart"}) {
+		t.Errorf("expected uppercase trigger not to match")
+	}
+}
+
+func BenchmarkCheckMessage(b *testing.B) {
+	bot := &gotgbot.Bot{BotFullInfo: gotgbot.BotFullInfo{Username: "MyBot"}}
+	c := NewCommand("start", nil)
+
+	richNonCommand := &gotgbot.RichMessage{Blocks: []gotgbot.RichBlock{
+		gotgbot.RichBlockParagraph{Text: gotgbot.RichTextArray{
+			gotgbot.RichTextBold{Text: gotgbot.RichTextString("Hello")},
+			gotgbot.RichTextString(" there, this is a fairly normal message which is not a command at all."),
+		}},
+	}}
+
+	cases := []struct {
+		name string
+		msg  *gotgbot.Message
+	}{
+		{"plain non-command", &gotgbot.Message{Text: "Hello There, this is a fairly normal message which is not a command at all."}},
+		{"plain command", &gotgbot.Message{Text: "/Start@MyBot some args"}},
+		{"rich non-command", &gotgbot.Message{RichMessage: richNonCommand}},
+	}
+
+	for _, tc := range cases {
+		b.Run(tc.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				c.checkMessage(bot, tc.msg)
+			}
+		})
+	}
+}
