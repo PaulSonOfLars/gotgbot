@@ -6,6 +6,18 @@ import (
 	"strings"
 )
 
+// firstJSONByte returns the first non-whitespace byte of a JSON value, or 0 if there is none.
+func firstJSONByte(d []byte) byte {
+	for _, c := range d {
+		switch c {
+		case ' ', '\t', '\n', '\r':
+			continue
+		}
+		return c
+	}
+	return 0
+}
+
 type renderCtx struct {
 	sb      strings.Builder
 	media   []InputRichMessageMedia

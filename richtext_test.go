@@ -1,7 +1,9 @@
 package gotgbot
 
 import (
+	"encoding/json"
 	"os"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -1246,6 +1248,62 @@ func TestRichMessageSending(t *testing.T) {
 			// no ids to change
 			if got := strings.TrimSpace(m.RichMessage.PlainText()); got != tt.wantText {
 				t.Errorf("Text() mismatch:\n got: %q\nwant: %q", got, tt.wantText)
+			}
+		})
+	}
+}
+
+func BenchmarkUnmarshalRichMessage(b *testing.B) {
+	rm := RichMessage{Blocks: RichBlockArray{
+		RichBlockSectionHeading{Size: 1, Text: RichTextString("A heading")},
+		RichBlockParagraph{Text: RichTextArray{
+			RichTextString("Some "),
+			RichTextBold{Text: RichTextString("bold")},
+			RichTextString(" and "),
+			RichTextItalic{Text: RichTextArray{
+				RichTextString("nested "),
+				RichTextUrl{Url: "https://example.com", Text: RichTextBold{Text: RichTextString("link")}},
+			}},
+			RichTextString(" text, in a fairly typical paragraph."),
+		}},
+		RichBlockParagraph{Text: RichTextString("A second, plain paragraph.")},
+	}}
+	data, err := json.Marshal(rm)
+	if err != nil {
+		b.Fatal(err)
+	}
+
+	b.ReportAllocs()
+	for b.Loop() {
+		var out RichMessage
+		if err := json.Unmarshal(data, &out); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func TestUnmarshalRichTextShapes(t *testing.T) {
+	tests := []struct {
+		name string
+		data string
+		want RichText
+	}{
+		{name: "string", data: `"hi"`, want: RichTextString("hi")},
+		{name: "string with leading whitespace", data: " \n\t\"hi\"", want: RichTextString("hi")},
+		{name: "array", data: `["a", {"type": "bold", "text": "b"}]`, want: RichTextArray{RichTextString("a"), RichTextBold{Text: RichTextString("b")}}},
+		{name: "object", data: ` {"type": "italic", "text": "c"}`, want: RichTextItalic{Text: RichTextString("c")}},
+		{name: "unknown type", data: `{"type": "new_thing"}`, want: RichTextUnknown{RawType: "new_thing", Data: json.RawMessage(`{"type": "new_thing"}`)}},
+		{name: "null", data: `null`, want: RichTextUnknown{Data: json.RawMessage(`null`)}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := unmarshalRichText(json.RawMessage(tt.data))
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("got %#v, want %#v", got, tt.want)
 			}
 		})
 	}

@@ -1002,20 +1002,15 @@ func {{.UnmarshalFuncName}}(d json.RawMessage) ({{.ParentType}}, error) {
 		{{ if .IsRichText }}
 		// RichText types require special handling to cover the various type structures set up by telegram.
 		// Namely, we need to support unmarshalling into either a string, an array, or a JSON blob.
-		// We do this by doing an small double-unmarshal into an "any" type and letting the json unmarshaller figure it out.
-		var probe any
-		if err := json.Unmarshal(d, &probe); err != nil {
-			return nil, fmt.Errorf("failed to unmarshal {{.ParentType}}: %w", err)
-		}
-
-		switch probe.(type) {
-		case string:
+		// The first JSON byte tells us which one we have.
+		switch firstJSONByte(d) {
+		case '"':
 		   var s string
 		   if err := json.Unmarshal(d, &s); err != nil {
 			  return nil, fmt.Errorf("failed to unmarshal {{.ParentType}} as string: %w", err)
 		   }
 		   return RichTextString(s), nil
-		case []any:
+		case '[':
 		   vs, err := {{.UnmarshalFuncName}}Array(d)
 		   if err != nil {
 			  return nil, fmt.Errorf("failed to unmarshal {{.ParentType}} as array: %w", err)
