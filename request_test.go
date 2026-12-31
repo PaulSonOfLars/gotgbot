@@ -579,3 +579,98 @@ func TestAllFilesSeekable(t *testing.T) {
 		})
 	}
 }
+
+func BenchmarkRequestHTTP2(b *testing.B) {
+	ts := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.ProtoMajor != 2 {
+			http.Error(w, "expected HTTP/2", http.StatusBadRequest)
+			return
+		}
+		if err := r.ParseMultipartForm(1 << 20); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		_, _ = w.Write([]byte(`{"ok":true,"result":true}`))
+	}))
+	ts.EnableHTTP2 = true
+	ts.StartTLS()
+	defer ts.Close()
+
+	bot := &BaseBotClient{Client: *ts.Client(), DefaultRequestOpts: &RequestOpts{APIURL: ts.URL}}
+	b.ReportAllocs()
+	for b.Loop() {
+		params := map[string]any{
+			"chat_id":                     int64(-1001234567890),
+			"text":                        "Hello there, this is a fairly typical message reply.",
+			"reply_parameters":            ReplyParameters{MessageId: 1234},
+			"link_preview_options":        LinkPreviewOptions{IsDisabled: true},
+			"allow_sending_without_reply": true,
+		}
+		if _, err := bot.RequestWithContext(context.Background(), "token", "sendMessage", params, nil); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func TestHasFileData(t *testing.T) {
+	tests := []struct {
+		name   string
+		params map[string]any
+		want   bool
+	}{
+		{name: "no params", params: nil, want: false},
+		{name: "simple values", params: map[string]any{"chat_id": int64(1), "text": "hi", "reply_parameters": ReplyParameters{MessageId: 1}}, want: false},
+		{name: "file by id", params: map[string]any{"photo": InputFileByID("some-file-id")}, want: false},
+		{name: "file by url", params: map[string]any{"photo": InputFileByURL("https://example.com/a.png")}, want: false},
+		{name: "nil file reader", params: map[string]any{"photo": (*FileReader)(nil)}, want: false},
+		{name: "file by reader", params: map[string]any{"photo": InputFileByReader("a.png", bytes.NewReader([]byte("a")))}, want: true},
+		{name: "nested attach", params: map[string]any{"media": InputMedias{InputMediaPhoto{Media: InputFileByID("id")}}}, want: true},
+		{name: "custom attach", params: map[string]any{"thing": customAttach{}}, want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := hasFileData(tt.params); got != tt.want {
+				t.Errorf("hasFileData() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestBuildRequestWithoutFilesIsBuffered(t *testing.T) {
+	params := map[string]any{"chat_id": int64(123), "text": "hello", "photo": InputFileByID("some-file-id")}
+
+	req, err := (&BaseBotClient{}).buildRequest(context.Background(), params, "test-token", "sendPhoto", nil)
+	if err != nil {
+		t.Fatalf("unexpected error building request: %v", err)
+	}
+	if req.ContentLength <= 0 {
+		t.Errorf("expected a known content length, got %d", req.ContentLength)
+	}
+	if req.GetBody == nil {
+		t.Fatal("GetBody should be set for buffered requests")
+	}
+
+	for _, getBody := range []func() (io.ReadCloser, error){
+		func() (io.ReadCloser, error) { return req.Body, nil },
+		req.GetBody,
+	} {
+		body, err := getBody()
+		if err != nil {
+			t.Fatalf("failed to get body: %v", err)
+		}
+
+		r, err := http.NewRequestWithContext(context.Background(), http.MethodPost, "/", body)
+		if err != nil {
+			t.Fatalf("failed to build parse request: %v", err)
+		}
+		r.Header.Set("Content-Type", req.Header.Get("Content-Type"))
+		if err := r.ParseMultipartForm(1 << 20); err != nil {
+			t.Fatalf("failed to parse body: %v", err)
+		}
+		for k, want := range map[string]string{"chat_id": "123", "text": "hello", "photo": "some-file-id"} {
+			if got := r.FormValue(k); got != want {
+				t.Errorf("unexpected value for %s: got %q, want %q", k, got, want)
+			}
+		}
+	}
+}
