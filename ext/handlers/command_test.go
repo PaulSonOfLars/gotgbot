@@ -105,6 +105,7 @@ func TestCheckMessageRichCommand(t *testing.T) {
 	}}
 
 	// Telegram sets BotCommand to the full command text without the leading slash, so it includes any bot username.
+	// Matching uses the rendered Text instead.
 	botCommand := func(cmd string) gotgbot.RichText {
 		return gotgbot.RichTextBotCommand{Text: gotgbot.RichTextString("/" + cmd), BotCommand: cmd}
 	}
@@ -119,6 +120,10 @@ func TestCheckMessageRichCommand(t *testing.T) {
 		{name: "secondary username", text: botCommand("start@secondaryBot"), want: true},
 		{name: "wrong bot target", text: botCommand("start@OtherBot"), want: false},
 		{name: "wrong command", text: botCommand("stop"), want: false},
+		{name: "matches text, not bot_command", text: gotgbot.RichTextBotCommand{
+			Text:       gotgbot.RichTextString("/start"),
+			BotCommand: "stop",
+		}, want: true},
 		{name: "command case insensitive", text: botCommand("START"), want: true},
 		{name: "command with target and args", text: gotgbot.RichTextArray{
 			botCommand("start@MyBot"),
