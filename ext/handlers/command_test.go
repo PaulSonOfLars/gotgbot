@@ -97,3 +97,58 @@ func TestExtractCommandMultibyteTrigger(t *testing.T) {
 		t.Errorf("expected 好, got %q", got)
 	}
 }
+
+func TestCheckMessageRichCommand(t *testing.T) {
+	bot := &gotgbot.Bot{BotFullInfo: gotgbot.BotFullInfo{
+		Username:        "MyBot",
+		ActiveUsernames: []string{"MyBot", "secondaryBot"},
+	}}
+
+	// Telegram sets BotCommand to the full command text without the leading slash, so it includes any bot username.
+	// Matching uses the rendered Text instead.
+	botCommand := func(cmd string) gotgbot.RichText {
+		return gotgbot.RichTextBotCommand{Text: gotgbot.RichTextString("/" + cmd), BotCommand: cmd}
+	}
+
+	tests := []struct {
+		name string
+		text gotgbot.RichText
+		want bool
+	}{
+		{name: "matching command", text: botCommand("start"), want: true},
+		{name: "matching command with target", text: botCommand("start@MyBot"), want: true},
+		{name: "secondary username", text: botCommand("start@secondaryBot"), want: true},
+		{name: "wrong bot target", text: botCommand("start@OtherBot"), want: false},
+		{name: "wrong command", text: botCommand("stop"), want: false},
+		{name: "matches text, not bot_command", text: gotgbot.RichTextBotCommand{
+			Text:       gotgbot.RichTextString("/start"),
+			BotCommand: "stop",
+		}, want: true},
+		{name: "command case insensitive", text: botCommand("START"), want: true},
+		{name: "command with target and args", text: gotgbot.RichTextArray{
+			botCommand("start@MyBot"),
+			gotgbot.RichTextString(" arg"),
+		}, want: true},
+		{name: "command not at the start", text: gotgbot.RichTextArray{
+			gotgbot.RichTextString("use "),
+			botCommand("start"),
+		}, want: false},
+		{name: "custom trigger with args", text: gotgbot.RichTextString("!start arg"), want: true},
+		{name: "custom trigger with target", text: gotgbot.RichTextString("!start@MyBot"), want: true},
+		{name: "custom trigger with wrong bot target", text: gotgbot.RichTextString("!start@OtherBot"), want: false},
+		{name: "empty text", text: gotgbot.RichTextString(""), want: false},
+		{name: "empty array", text: gotgbot.RichTextArray{}, want: false},
+	}
+
+	c := NewCommand("start", nil).SetTriggers([]rune("/!"))
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			msg := &gotgbot.Message{RichMessage: &gotgbot.RichMessage{
+				Blocks: []gotgbot.RichBlock{gotgbot.RichBlockParagraph{Text: tt.text}},
+			}}
+			if got := c.checkMessage(bot, msg); got != tt.want {
+				t.Errorf("checkMessage() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

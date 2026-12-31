@@ -95,8 +95,7 @@ func (c Command) Name() string {
 
 func (c Command) checkMessage(b *gotgbot.Bot, msg *gotgbot.Message) bool {
 	if rich := msg.RichMessage; rich != nil {
-		cmd, _ := c.extractRichCommand(rich)
-		return cmd != "" && cmd == c.Command
+		return c.matchesText(b, richCommandText(rich))
 	}
 
 	text := msg.GetText()
@@ -109,6 +108,11 @@ func (c Command) checkMessage(b *gotgbot.Bot, msg *gotgbot.Message) bool {
 		return false
 	}
 
+	return c.matchesText(b, text)
+}
+
+// matchesText checks whether the first word of the text is this command, and that it doesn't target another bot.
+func (c Command) matchesText(b *gotgbot.Bot, text string) bool {
 	// Find the end of the first field without scanning the whole string
 	end := strings.IndexAny(text, " \t\n\v\f\r")
 	var firstField string
@@ -137,41 +141,32 @@ func (c Command) extractCommand(command string) string {
 	return ""
 }
 
-func (c Command) extractRichCommand(rm *gotgbot.RichMessage) (command string, ok bool) {
-	if rm == nil || len(rm.Blocks) == 0 {
-		return "", false
+// richCommandText returns the text of the first node of a rich message, which is where a command would be.
+func richCommandText(rm *gotgbot.RichMessage) string {
+	if len(rm.Blocks) == 0 {
+		return ""
 	}
 
 	paragraph, ok := rm.Blocks[0].(gotgbot.RichBlockParagraph)
 	if !ok {
-		return "", false
+		return ""
 	}
-
-	wholeText := strings.TrimLeft(gotgbot.RichBlockContent(paragraph), " \n\t")
-	return c.matchRichNode(paragraph.Text, wholeText)
+	return richNodeCommandText(paragraph.Text)
 }
 
-func (c Command) matchRichNode(rt gotgbot.RichText, wholeText string) (string, bool) {
+func richNodeCommandText(rt gotgbot.RichText) string {
 	switch v := rt.(type) {
 	case gotgbot.RichTextArray:
 		if len(v) == 0 {
-			return "", false
+			return ""
 		}
-		return c.matchRichNode(v[0], wholeText)
+		return richNodeCommandText(v[0])
 
 	case gotgbot.RichTextString:
-		cmd := c.extractCommand(string(v))
-		return cmd, cmd != ""
+		return string(v)
 
 	case gotgbot.RichTextBotCommand:
-		cmdString := gotgbot.RichTextContent(v) // rendered token, e.g. "/start@mybot"
-
-		cmd := c.extractCommand(cmdString)
-		if cmd == "" {
-			return "", false
-		}
-
-		return v.BotCommand, strings.HasPrefix(wholeText, cmdString)
+		return gotgbot.RichTextContent(v) // rendered token, e.g. "/start@mybot"
 	}
-	return "", false
+	return ""
 }
