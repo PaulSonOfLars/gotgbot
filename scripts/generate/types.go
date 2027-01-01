@@ -319,16 +319,7 @@ func (ts %s) Attach(k string, w *multipart.Writer) error {
 
 	return nil
 }
-
-func (ts %s) seekable() bool {
-	for _, item := range ts {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
-}
-`, tgType.pluralisedName(), tgType.Name, tgType.pluralisedName(), tgType.pluralisedName())
+`, tgType.pluralisedName(), tgType.Name, tgType.pluralisedName())
 }
 
 // Incoming types which marshal into interfaces need special handling to make sure the interfaces are
@@ -927,16 +918,21 @@ type customUnmarshalData struct {
 const customUnmarshal = `
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *{{.Type}}) UnmarshalJSON(b []byte) error {
-	// All fields in {{.Type}}, with interface fields as json.RawMessage
-	type tmp struct {
-        {{ range $f := .Fields }}
-		{{ $f.Name }} {{ if $f.Custom }} json.RawMessage {{ else }} {{ $f.Type }} {{ end }} {{ $f.JSONTag -}}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias {{.Type}}
+	t := struct {
+		*alias
+		{{- range $f := .Fields }}
+		{{- if $f.Custom }}
+		{{ $f.Name }} json.RawMessage {{ $f.JSONTag }}
 		{{- end }}
-	}
-	t := tmp{}
+		{{- end }}
+	}{alias: (*alias)(v)}
+
+	*v = {{.Type}}{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal {{.Type}} JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal {{.Type}} JSON: %w", err)
 	}
 	{{ range $f := .Fields }}
 		{{- if $f.Custom}}
@@ -944,8 +940,6 @@ func (v *{{.Type}}) UnmarshalJSON(b []byte) error {
 			if err != nil {
 				return fmt.Errorf("failed to unmarshal custom JSON field {{$f.Name}}: %w", err)
 			}
-		{{- else }}
-			v.{{ $f.Name }} = t.{{ $f.Name }}
 		{{- end }}
 	{{- end }}
 
@@ -1093,11 +1087,6 @@ const emptyAttachMethod = `
 func (v {{.Type}}) Attach(_ string, _ *multipart.Writer) error {
 	return nil
 }
-
-// seekable always returns true, as {{.Type}} contains no input files.
-func (v {{.Type}}) seekable() bool {
-	return true
-}
 `
 const attachMethod = `
 func (v {{.Type}}) Attach(mediaName string, w *multipart.Writer) error {
@@ -1128,23 +1117,5 @@ func (v {{.Type}}) Attach(mediaName string, w *multipart.Writer) error {
 	{{- end }}
 	{{ end }}
 	return nil
-}
-
-// seekable returns true if all input files contained in {{.Type}} can be rewound and resent.
-func (v {{.Type}}) seekable() bool {
-	{{- range .Fields }}
-	{{- if .IsArray }}
-	for _, item := range v.{{.Field}} {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	{{- else }}
-	if !isSeekable(v.{{.Field}}) {
-		return false
-	}
-	{{- end }}
-	{{- end }}
-	return true
 }
 `

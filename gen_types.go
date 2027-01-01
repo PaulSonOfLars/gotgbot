@@ -583,22 +583,23 @@ type BackgroundTypeFill struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *BackgroundTypeFill) UnmarshalJSON(b []byte) error {
-	// All fields in BackgroundTypeFill, with interface fields as json.RawMessage
-	type tmp struct {
-		Fill             json.RawMessage `json:"fill"`
-		DarkThemeDimming int64           `json:"dark_theme_dimming"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias BackgroundTypeFill
+	t := struct {
+		*alias
+		Fill json.RawMessage `json:"fill"`
+	}{alias: (*alias)(v)}
+
+	*v = BackgroundTypeFill{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal BackgroundTypeFill JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal BackgroundTypeFill JSON: %w", err)
 	}
 
 	v.Fill, err = unmarshalBackgroundFill(t.Fill)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Fill: %w", err)
 	}
-	v.DarkThemeDimming = t.DarkThemeDimming
 
 	return nil
 }
@@ -651,28 +652,23 @@ type BackgroundTypePattern struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *BackgroundTypePattern) UnmarshalJSON(b []byte) error {
-	// All fields in BackgroundTypePattern, with interface fields as json.RawMessage
-	type tmp struct {
-		Document   Document        `json:"document"`
-		Fill       json.RawMessage `json:"fill"`
-		Intensity  int64           `json:"intensity"`
-		IsInverted bool            `json:"is_inverted"`
-		IsMoving   bool            `json:"is_moving"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias BackgroundTypePattern
+	t := struct {
+		*alias
+		Fill json.RawMessage `json:"fill"`
+	}{alias: (*alias)(v)}
+
+	*v = BackgroundTypePattern{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal BackgroundTypePattern JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal BackgroundTypePattern JSON: %w", err)
 	}
 
-	v.Document = t.Document
 	v.Fill, err = unmarshalBackgroundFill(t.Fill)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Fill: %w", err)
 	}
-	v.Intensity = t.Intensity
-	v.IsInverted = t.IsInverted
-	v.IsMoving = t.IsMoving
 
 	return nil
 }
@@ -1299,32 +1295,23 @@ type CallbackQuery struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *CallbackQuery) UnmarshalJSON(b []byte) error {
-	// All fields in CallbackQuery, with interface fields as json.RawMessage
-	type tmp struct {
-		Id              string          `json:"id"`
-		From            User            `json:"from"`
-		Message         json.RawMessage `json:"message"`
-		InlineMessageId string          `json:"inline_message_id"`
-		ChatInstance    string          `json:"chat_instance"`
-		Data            string          `json:"data"`
-		GameShortName   string          `json:"game_short_name"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias CallbackQuery
+	t := struct {
+		*alias
+		Message json.RawMessage `json:"message"`
+	}{alias: (*alias)(v)}
+
+	*v = CallbackQuery{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal CallbackQuery JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal CallbackQuery JSON: %w", err)
 	}
 
-	v.Id = t.Id
-	v.From = t.From
 	v.Message, err = unmarshalMaybeInaccessibleMessage(t.Message)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Message: %w", err)
 	}
-	v.InlineMessageId = t.InlineMessageId
-	v.ChatInstance = t.ChatInstance
-	v.Data = t.Data
-	v.GameShortName = t.GameShortName
 
 	return nil
 }
@@ -1403,14 +1390,17 @@ type ChatBackground struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *ChatBackground) UnmarshalJSON(b []byte) error {
-	// All fields in ChatBackground, with interface fields as json.RawMessage
-	type tmp struct {
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias ChatBackground
+	t := struct {
+		*alias
 		Type json.RawMessage `json:"type"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = ChatBackground{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal ChatBackground JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal ChatBackground JSON: %w", err)
 	}
 
 	v.Type, err = unmarshalBackgroundType(t.Type)
@@ -1437,22 +1427,19 @@ type ChatBoost struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *ChatBoost) UnmarshalJSON(b []byte) error {
-	// All fields in ChatBoost, with interface fields as json.RawMessage
-	type tmp struct {
-		BoostId        string          `json:"boost_id"`
-		AddDate        int64           `json:"add_date"`
-		ExpirationDate int64           `json:"expiration_date"`
-		Source         json.RawMessage `json:"source"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias ChatBoost
+	t := struct {
+		*alias
+		Source json.RawMessage `json:"source"`
+	}{alias: (*alias)(v)}
+
+	*v = ChatBoost{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal ChatBoost JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal ChatBoost JSON: %w", err)
 	}
 
-	v.BoostId = t.BoostId
-	v.AddDate = t.AddDate
-	v.ExpirationDate = t.ExpirationDate
 	v.Source, err = unmarshalChatBoostSource(t.Source)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Source: %w", err)
@@ -1485,22 +1472,19 @@ type ChatBoostRemoved struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *ChatBoostRemoved) UnmarshalJSON(b []byte) error {
-	// All fields in ChatBoostRemoved, with interface fields as json.RawMessage
-	type tmp struct {
-		Chat       Chat            `json:"chat"`
-		BoostId    string          `json:"boost_id"`
-		RemoveDate int64           `json:"remove_date"`
-		Source     json.RawMessage `json:"source"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias ChatBoostRemoved
+	t := struct {
+		*alias
+		Source json.RawMessage `json:"source"`
+	}{alias: (*alias)(v)}
+
+	*v = ChatBoostRemoved{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal ChatBoostRemoved JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal ChatBoostRemoved JSON: %w", err)
 	}
 
-	v.Chat = t.Chat
-	v.BoostId = t.BoostId
-	v.RemoveDate = t.RemoveDate
 	v.Source, err = unmarshalChatBoostSource(t.Source)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Source: %w", err)
@@ -1895,127 +1879,24 @@ type ChatFullInfo struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *ChatFullInfo) UnmarshalJSON(b []byte) error {
-	// All fields in ChatFullInfo, with interface fields as json.RawMessage
-	type tmp struct {
-		Id                                 int64                 `json:"id"`
-		Type                               string                `json:"type"`
-		Title                              string                `json:"title"`
-		Username                           string                `json:"username"`
-		FirstName                          string                `json:"first_name"`
-		LastName                           string                `json:"last_name"`
-		IsForum                            bool                  `json:"is_forum"`
-		IsDirectMessages                   bool                  `json:"is_direct_messages"`
-		AccentColorId                      int64                 `json:"accent_color_id"`
-		MaxReactionCount                   int64                 `json:"max_reaction_count"`
-		Photo                              *ChatPhoto            `json:"photo"`
-		ActiveUsernames                    []string              `json:"active_usernames"`
-		Birthdate                          *Birthdate            `json:"birthdate"`
-		BusinessIntro                      *BusinessIntro        `json:"business_intro"`
-		BusinessLocation                   *BusinessLocation     `json:"business_location"`
-		BusinessOpeningHours               *BusinessOpeningHours `json:"business_opening_hours"`
-		PersonalChat                       *Chat                 `json:"personal_chat"`
-		ParentChat                         *Chat                 `json:"parent_chat"`
-		AvailableReactions                 json.RawMessage       `json:"available_reactions"`
-		BackgroundCustomEmojiId            string                `json:"background_custom_emoji_id"`
-		ProfileAccentColorId               int64                 `json:"profile_accent_color_id"`
-		ProfileBackgroundCustomEmojiId     string                `json:"profile_background_custom_emoji_id"`
-		EmojiStatusCustomEmojiId           string                `json:"emoji_status_custom_emoji_id"`
-		EmojiStatusExpirationDate          int64                 `json:"emoji_status_expiration_date"`
-		Bio                                string                `json:"bio"`
-		HasPrivateForwards                 bool                  `json:"has_private_forwards"`
-		HasRestrictedVoiceAndVideoMessages bool                  `json:"has_restricted_voice_and_video_messages"`
-		JoinToSendMessages                 bool                  `json:"join_to_send_messages"`
-		JoinByRequest                      bool                  `json:"join_by_request"`
-		Description                        string                `json:"description"`
-		InviteLink                         string                `json:"invite_link"`
-		PinnedMessage                      *Message              `json:"pinned_message"`
-		Permissions                        *ChatPermissions      `json:"permissions"`
-		AcceptedGiftTypes                  AcceptedGiftTypes     `json:"accepted_gift_types"`
-		CanSendPaidMedia                   bool                  `json:"can_send_paid_media"`
-		SlowModeDelay                      int64                 `json:"slow_mode_delay"`
-		UnrestrictBoostCount               int64                 `json:"unrestrict_boost_count"`
-		MessageAutoDeleteTime              int64                 `json:"message_auto_delete_time"`
-		HasAggressiveAntiSpamEnabled       bool                  `json:"has_aggressive_anti_spam_enabled"`
-		HasHiddenMembers                   bool                  `json:"has_hidden_members"`
-		HasProtectedContent                bool                  `json:"has_protected_content"`
-		HasVisibleHistory                  bool                  `json:"has_visible_history"`
-		StickerSetName                     string                `json:"sticker_set_name"`
-		CanSetStickerSet                   bool                  `json:"can_set_sticker_set"`
-		CustomEmojiStickerSetName          string                `json:"custom_emoji_sticker_set_name"`
-		LinkedChatId                       int64                 `json:"linked_chat_id"`
-		Location                           *ChatLocation         `json:"location"`
-		Rating                             *UserRating           `json:"rating"`
-		FirstProfileAudio                  *Audio                `json:"first_profile_audio"`
-		UniqueGiftColors                   *UniqueGiftColors     `json:"unique_gift_colors"`
-		PaidMessageStarCount               int64                 `json:"paid_message_star_count"`
-		GuardBot                           *User                 `json:"guard_bot"`
-		Community                          *Community            `json:"community"`
-		TonWalletCard                      *TonWalletCard        `json:"ton_wallet_card"`
-		ShareTheme                         json.RawMessage       `json:"share_theme"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias ChatFullInfo
+	t := struct {
+		*alias
+		AvailableReactions json.RawMessage `json:"available_reactions"`
+		ShareTheme         json.RawMessage `json:"share_theme"`
+	}{alias: (*alias)(v)}
+
+	*v = ChatFullInfo{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal ChatFullInfo JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal ChatFullInfo JSON: %w", err)
 	}
 
-	v.Id = t.Id
-	v.Type = t.Type
-	v.Title = t.Title
-	v.Username = t.Username
-	v.FirstName = t.FirstName
-	v.LastName = t.LastName
-	v.IsForum = t.IsForum
-	v.IsDirectMessages = t.IsDirectMessages
-	v.AccentColorId = t.AccentColorId
-	v.MaxReactionCount = t.MaxReactionCount
-	v.Photo = t.Photo
-	v.ActiveUsernames = t.ActiveUsernames
-	v.Birthdate = t.Birthdate
-	v.BusinessIntro = t.BusinessIntro
-	v.BusinessLocation = t.BusinessLocation
-	v.BusinessOpeningHours = t.BusinessOpeningHours
-	v.PersonalChat = t.PersonalChat
-	v.ParentChat = t.ParentChat
 	v.AvailableReactions, err = unmarshalReactionTypeArray(t.AvailableReactions)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field AvailableReactions: %w", err)
 	}
-	v.BackgroundCustomEmojiId = t.BackgroundCustomEmojiId
-	v.ProfileAccentColorId = t.ProfileAccentColorId
-	v.ProfileBackgroundCustomEmojiId = t.ProfileBackgroundCustomEmojiId
-	v.EmojiStatusCustomEmojiId = t.EmojiStatusCustomEmojiId
-	v.EmojiStatusExpirationDate = t.EmojiStatusExpirationDate
-	v.Bio = t.Bio
-	v.HasPrivateForwards = t.HasPrivateForwards
-	v.HasRestrictedVoiceAndVideoMessages = t.HasRestrictedVoiceAndVideoMessages
-	v.JoinToSendMessages = t.JoinToSendMessages
-	v.JoinByRequest = t.JoinByRequest
-	v.Description = t.Description
-	v.InviteLink = t.InviteLink
-	v.PinnedMessage = t.PinnedMessage
-	v.Permissions = t.Permissions
-	v.AcceptedGiftTypes = t.AcceptedGiftTypes
-	v.CanSendPaidMedia = t.CanSendPaidMedia
-	v.SlowModeDelay = t.SlowModeDelay
-	v.UnrestrictBoostCount = t.UnrestrictBoostCount
-	v.MessageAutoDeleteTime = t.MessageAutoDeleteTime
-	v.HasAggressiveAntiSpamEnabled = t.HasAggressiveAntiSpamEnabled
-	v.HasHiddenMembers = t.HasHiddenMembers
-	v.HasProtectedContent = t.HasProtectedContent
-	v.HasVisibleHistory = t.HasVisibleHistory
-	v.StickerSetName = t.StickerSetName
-	v.CanSetStickerSet = t.CanSetStickerSet
-	v.CustomEmojiStickerSetName = t.CustomEmojiStickerSetName
-	v.LinkedChatId = t.LinkedChatId
-	v.Location = t.Location
-	v.Rating = t.Rating
-	v.FirstProfileAudio = t.FirstProfileAudio
-	v.UniqueGiftColors = t.UniqueGiftColors
-	v.PaidMessageStarCount = t.PaidMessageStarCount
-	v.GuardBot = t.GuardBot
-	v.Community = t.Community
-	v.TonWalletCard = t.TonWalletCard
 	v.ShareTheme, err = unmarshalChatShareTheme(t.ShareTheme)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field ShareTheme: %w", err)
@@ -2733,26 +2614,20 @@ type ChatMemberUpdated struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *ChatMemberUpdated) UnmarshalJSON(b []byte) error {
-	// All fields in ChatMemberUpdated, with interface fields as json.RawMessage
-	type tmp struct {
-		Chat                    Chat            `json:"chat"`
-		From                    User            `json:"from"`
-		Date                    int64           `json:"date"`
-		OldChatMember           json.RawMessage `json:"old_chat_member"`
-		NewChatMember           json.RawMessage `json:"new_chat_member"`
-		InviteLink              *ChatInviteLink `json:"invite_link"`
-		ViaJoinRequest          bool            `json:"via_join_request"`
-		ViaChatFolderInviteLink bool            `json:"via_chat_folder_invite_link"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias ChatMemberUpdated
+	t := struct {
+		*alias
+		OldChatMember json.RawMessage `json:"old_chat_member"`
+		NewChatMember json.RawMessage `json:"new_chat_member"`
+	}{alias: (*alias)(v)}
+
+	*v = ChatMemberUpdated{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal ChatMemberUpdated JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal ChatMemberUpdated JSON: %w", err)
 	}
 
-	v.Chat = t.Chat
-	v.From = t.From
-	v.Date = t.Date
 	v.OldChatMember, err = unmarshalChatMember(t.OldChatMember)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field OldChatMember: %w", err)
@@ -2761,9 +2636,6 @@ func (v *ChatMemberUpdated) UnmarshalJSON(b []byte) error {
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field NewChatMember: %w", err)
 	}
-	v.InviteLink = t.InviteLink
-	v.ViaJoinRequest = t.ViaJoinRequest
-	v.ViaChatFolderInviteLink = t.ViaChatFolderInviteLink
 
 	return nil
 }
@@ -2994,22 +2866,23 @@ type ChatShareThemeEmoji struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *ChatShareThemeEmoji) UnmarshalJSON(b []byte) error {
-	// All fields in ChatShareThemeEmoji, with interface fields as json.RawMessage
-	type tmp struct {
-		Emojis               json.RawMessage `json:"emojis"`
-		BackgroundBackdropId int64           `json:"background_backdrop_id"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias ChatShareThemeEmoji
+	t := struct {
+		*alias
+		Emojis json.RawMessage `json:"emojis"`
+	}{alias: (*alias)(v)}
+
+	*v = ChatShareThemeEmoji{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal ChatShareThemeEmoji JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal ChatShareThemeEmoji JSON: %w", err)
 	}
 
 	v.Emojis, err = unmarshalEmojiTypeArray(t.Emojis)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Emojis: %w", err)
 	}
-	v.BackgroundBackdropId = t.BackgroundBackdropId
 
 	return nil
 }
@@ -3586,72 +3459,23 @@ type ExternalReplyInfo struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *ExternalReplyInfo) UnmarshalJSON(b []byte) error {
-	// All fields in ExternalReplyInfo, with interface fields as json.RawMessage
-	type tmp struct {
-		Origin             json.RawMessage     `json:"origin"`
-		Chat               *Chat               `json:"chat"`
-		MessageId          int64               `json:"message_id"`
-		LinkPreviewOptions *LinkPreviewOptions `json:"link_preview_options"`
-		Animation          *Animation          `json:"animation"`
-		Audio              *Audio              `json:"audio"`
-		Document           *Document           `json:"document"`
-		LivePhoto          *LivePhoto          `json:"live_photo"`
-		PaidMedia          *PaidMediaInfo      `json:"paid_media"`
-		Photo              []PhotoSize         `json:"photo"`
-		Sticker            *Sticker            `json:"sticker"`
-		Story              *Story              `json:"story"`
-		Video              *Video              `json:"video"`
-		VideoNote          *VideoNote          `json:"video_note"`
-		Voice              *Voice              `json:"voice"`
-		Widget             *Widget             `json:"widget"`
-		HasMediaSpoiler    bool                `json:"has_media_spoiler"`
-		Checklist          *Checklist          `json:"checklist"`
-		Contact            *Contact            `json:"contact"`
-		Dice               *Dice               `json:"dice"`
-		Game               *Game               `json:"game"`
-		Giveaway           *Giveaway           `json:"giveaway"`
-		GiveawayWinners    *GiveawayWinners    `json:"giveaway_winners"`
-		Invoice            *Invoice            `json:"invoice"`
-		Location           *Location           `json:"location"`
-		Poll               *Poll               `json:"poll"`
-		Venue              *Venue              `json:"venue"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias ExternalReplyInfo
+	t := struct {
+		*alias
+		Origin json.RawMessage `json:"origin"`
+	}{alias: (*alias)(v)}
+
+	*v = ExternalReplyInfo{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal ExternalReplyInfo JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal ExternalReplyInfo JSON: %w", err)
 	}
 
 	v.Origin, err = unmarshalMessageOrigin(t.Origin)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Origin: %w", err)
 	}
-	v.Chat = t.Chat
-	v.MessageId = t.MessageId
-	v.LinkPreviewOptions = t.LinkPreviewOptions
-	v.Animation = t.Animation
-	v.Audio = t.Audio
-	v.Document = t.Document
-	v.LivePhoto = t.LivePhoto
-	v.PaidMedia = t.PaidMedia
-	v.Photo = t.Photo
-	v.Sticker = t.Sticker
-	v.Story = t.Story
-	v.Video = t.Video
-	v.VideoNote = t.VideoNote
-	v.Voice = t.Voice
-	v.Widget = t.Widget
-	v.HasMediaSpoiler = t.HasMediaSpoiler
-	v.Checklist = t.Checklist
-	v.Contact = t.Contact
-	v.Dice = t.Dice
-	v.Game = t.Game
-	v.Giveaway = t.Giveaway
-	v.GiveawayWinners = t.GiveawayWinners
-	v.Invoice = t.Invoice
-	v.Location = t.Location
-	v.Poll = t.Poll
-	v.Venue = t.Venue
 
 	return nil
 }
@@ -4241,15 +4065,6 @@ func (ts InlineQueryResults) Attach(k string, w *multipart.Writer) error {
 	return nil
 }
 
-func (ts InlineQueryResults) seekable() bool {
-	for _, item := range ts {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
-}
-
 // InlineQueryResultArticle (https://core.telegram.org/bots/api#inlinequeryresultarticle)
 //
 // Represents a link to an article or web page.
@@ -4325,14 +4140,6 @@ func (v InlineQueryResultArticle) Attach(mediaName string, w *multipart.Writer) 
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InlineQueryResultArticle can be rewound and resent.
-func (v InlineQueryResultArticle) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
 }
 
 // InlineQueryResultAudio (https://core.telegram.org/bots/api#inlinequeryresultaudio)
@@ -4415,14 +4222,6 @@ func (v InlineQueryResultAudio) Attach(mediaName string, w *multipart.Writer) er
 	return nil
 }
 
-// seekable returns true if all input files contained in InlineQueryResultAudio can be rewound and resent.
-func (v InlineQueryResultAudio) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
-}
-
 // InlineQueryResultCachedAudio (https://core.telegram.org/bots/api#inlinequeryresultcachedaudio)
 //
 // Represents a link to an MP3 audio file stored on the Telegram servers. By default, this audio file will be sent by the user. Alternatively, you can use input_message_content to send a message with the specified content instead of the audio.
@@ -4492,14 +4291,6 @@ func (v InlineQueryResultCachedAudio) Attach(mediaName string, w *multipart.Writ
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InlineQueryResultCachedAudio can be rewound and resent.
-func (v InlineQueryResultCachedAudio) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
 }
 
 // InlineQueryResultCachedDocument (https://core.telegram.org/bots/api#inlinequeryresultcacheddocument)
@@ -4579,14 +4370,6 @@ func (v InlineQueryResultCachedDocument) Attach(mediaName string, w *multipart.W
 	return nil
 }
 
-// seekable returns true if all input files contained in InlineQueryResultCachedDocument can be rewound and resent.
-func (v InlineQueryResultCachedDocument) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
-}
-
 // InlineQueryResultCachedGif (https://core.telegram.org/bots/api#inlinequeryresultcachedgif)
 //
 // Represents a link to an animated GIF file stored on the Telegram servers. By default, this animated GIF file will be sent by the user with an optional caption. Alternatively, you can use input_message_content to send a message with specified content instead of the animation.
@@ -4664,14 +4447,6 @@ func (v InlineQueryResultCachedGif) Attach(mediaName string, w *multipart.Writer
 	return nil
 }
 
-// seekable returns true if all input files contained in InlineQueryResultCachedGif can be rewound and resent.
-func (v InlineQueryResultCachedGif) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
-}
-
 // InlineQueryResultCachedMpeg4Gif (https://core.telegram.org/bots/api#inlinequeryresultcachedmpeg4gif)
 //
 // Represents a link to a video animation (H.264/MPEG-4 AVC video without sound) stored on the Telegram servers. By default, this animated MPEG-4 file will be sent by the user with an optional caption. Alternatively, you can use input_message_content to send a message with the specified content instead of the animation.
@@ -4747,14 +4522,6 @@ func (v InlineQueryResultCachedMpeg4Gif) Attach(mediaName string, w *multipart.W
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InlineQueryResultCachedMpeg4Gif can be rewound and resent.
-func (v InlineQueryResultCachedMpeg4Gif) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
 }
 
 // InlineQueryResultCachedPhoto (https://core.telegram.org/bots/api#inlinequeryresultcachedphoto)
@@ -4837,14 +4604,6 @@ func (v InlineQueryResultCachedPhoto) Attach(mediaName string, w *multipart.Writ
 	return nil
 }
 
-// seekable returns true if all input files contained in InlineQueryResultCachedPhoto can be rewound and resent.
-func (v InlineQueryResultCachedPhoto) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
-}
-
 // InlineQueryResultCachedSticker (https://core.telegram.org/bots/api#inlinequeryresultcachedsticker)
 //
 // Represents a link to a sticker stored on the Telegram servers. By default, this sticker will be sent by the user. Alternatively, you can use input_message_content to send a message with the specified content instead of the sticker.
@@ -4905,14 +4664,6 @@ func (v InlineQueryResultCachedSticker) Attach(mediaName string, w *multipart.Wr
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InlineQueryResultCachedSticker can be rewound and resent.
-func (v InlineQueryResultCachedSticker) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
 }
 
 // InlineQueryResultCachedVideo (https://core.telegram.org/bots/api#inlinequeryresultcachedvideo)
@@ -4995,14 +4746,6 @@ func (v InlineQueryResultCachedVideo) Attach(mediaName string, w *multipart.Writ
 	return nil
 }
 
-// seekable returns true if all input files contained in InlineQueryResultCachedVideo can be rewound and resent.
-func (v InlineQueryResultCachedVideo) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
-}
-
 // InlineQueryResultCachedVoice (https://core.telegram.org/bots/api#inlinequeryresultcachedvoice)
 //
 // Represents a link to a voice message stored on the Telegram servers. By default, this voice message will be sent by the user. Alternatively, you can use input_message_content to send a message with the specified content instead of the voice message.
@@ -5075,14 +4818,6 @@ func (v InlineQueryResultCachedVoice) Attach(mediaName string, w *multipart.Writ
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InlineQueryResultCachedVoice can be rewound and resent.
-func (v InlineQueryResultCachedVoice) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
 }
 
 // InlineQueryResultContact (https://core.telegram.org/bots/api#inlinequeryresultcontact)
@@ -5163,14 +4898,6 @@ func (v InlineQueryResultContact) Attach(mediaName string, w *multipart.Writer) 
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InlineQueryResultContact can be rewound and resent.
-func (v InlineQueryResultContact) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
 }
 
 // InlineQueryResultDocument (https://core.telegram.org/bots/api#inlinequeryresultdocument)
@@ -5262,14 +4989,6 @@ func (v InlineQueryResultDocument) Attach(mediaName string, w *multipart.Writer)
 	return nil
 }
 
-// seekable returns true if all input files contained in InlineQueryResultDocument can be rewound and resent.
-func (v InlineQueryResultDocument) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
-}
-
 // InlineQueryResultGame (https://core.telegram.org/bots/api#inlinequeryresultgame)
 //
 // Represents a Game.
@@ -5321,11 +5040,6 @@ func (v InlineQueryResultGame) MarshalJSON() ([]byte, error) {
 // Attach is an empty method to ensure InlineQueryResultGame satisfies any parent interfaces for inputfile containing items.
 func (v InlineQueryResultGame) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InlineQueryResultGame contains no input files.
-func (v InlineQueryResultGame) seekable() bool {
-	return true
 }
 
 // InlineQueryResultGif (https://core.telegram.org/bots/api#inlinequeryresultgif)
@@ -5420,14 +5134,6 @@ func (v InlineQueryResultGif) Attach(mediaName string, w *multipart.Writer) erro
 	return nil
 }
 
-// seekable returns true if all input files contained in InlineQueryResultGif can be rewound and resent.
-func (v InlineQueryResultGif) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
-}
-
 // InlineQueryResultLocation (https://core.telegram.org/bots/api#inlinequeryresultlocation)
 //
 // Represents a location on a map. By default, the location will be sent by the user. Alternatively, you can use input_message_content to send a message with the specified content instead of the location.
@@ -5515,14 +5221,6 @@ func (v InlineQueryResultLocation) Attach(mediaName string, w *multipart.Writer)
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InlineQueryResultLocation can be rewound and resent.
-func (v InlineQueryResultLocation) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
 }
 
 // InlineQueryResultMpeg4Gif (https://core.telegram.org/bots/api#inlinequeryresultmpeg4gif)
@@ -5617,14 +5315,6 @@ func (v InlineQueryResultMpeg4Gif) Attach(mediaName string, w *multipart.Writer)
 	return nil
 }
 
-// seekable returns true if all input files contained in InlineQueryResultMpeg4Gif can be rewound and resent.
-func (v InlineQueryResultMpeg4Gif) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
-}
-
 // InlineQueryResultPhoto (https://core.telegram.org/bots/api#inlinequeryresultphoto)
 //
 // Represents a link to a photo. By default, this photo will be sent by the user with optional caption. Alternatively, you can use input_message_content to send a message with the specified content instead of the photo.
@@ -5712,14 +5402,6 @@ func (v InlineQueryResultPhoto) Attach(mediaName string, w *multipart.Writer) er
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InlineQueryResultPhoto can be rewound and resent.
-func (v InlineQueryResultPhoto) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
 }
 
 // InlineQueryResultVenue (https://core.telegram.org/bots/api#inlinequeryresultvenue)
@@ -5812,14 +5494,6 @@ func (v InlineQueryResultVenue) Attach(mediaName string, w *multipart.Writer) er
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InlineQueryResultVenue can be rewound and resent.
-func (v InlineQueryResultVenue) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
 }
 
 // InlineQueryResultVideo (https://core.telegram.org/bots/api#inlinequeryresultvideo)
@@ -5917,14 +5591,6 @@ func (v InlineQueryResultVideo) Attach(mediaName string, w *multipart.Writer) er
 	return nil
 }
 
-// seekable returns true if all input files contained in InlineQueryResultVideo can be rewound and resent.
-func (v InlineQueryResultVideo) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
-}
-
 // InlineQueryResultVoice (https://core.telegram.org/bots/api#inlinequeryresultvoice)
 //
 // Represents a link to a voice recording in an .OGG container encoded with OPUS. By default, this voice recording will be sent by the user. Alternatively, you can use input_message_content to send a message with the specified content instead of the the voice message.
@@ -6002,14 +5668,6 @@ func (v InlineQueryResultVoice) Attach(mediaName string, w *multipart.Writer) er
 	return nil
 }
 
-// seekable returns true if all input files contained in InlineQueryResultVoice can be rewound and resent.
-func (v InlineQueryResultVoice) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
-}
-
 // InlineQueryResultsButton (https://core.telegram.org/bots/api#inlinequeryresultsbutton)
 //
 // This object represents a button to be shown above inline query results. You must use exactly one of the optional fields.
@@ -6076,11 +5734,6 @@ func (v InputContactMessageContent) Attach(_ string, _ *multipart.Writer) error 
 	return nil
 }
 
-// seekable always returns true, as InputContactMessageContent contains no input files.
-func (v InputContactMessageContent) seekable() bool {
-	return true
-}
-
 // InputFile (https://core.telegram.org/bots/api#inputfile)
 //
 // This object represents the contents of a file to be uploaded. Must be posted using multipart/form-data in the usual way that files are uploaded via the browser.
@@ -6138,11 +5791,6 @@ func (v InputInvoiceMessageContent) Attach(_ string, _ *multipart.Writer) error 
 	return nil
 }
 
-// seekable always returns true, as InputInvoiceMessageContent contains no input files.
-func (v InputInvoiceMessageContent) seekable() bool {
-	return true
-}
-
 // InputLocationMessageContent (https://core.telegram.org/bots/api#inputlocationmessagecontent)
 //
 // Represents the content of a location message to be sent as the result of an inline query.
@@ -6167,11 +5815,6 @@ func (v InputLocationMessageContent) inputMessageContent() {}
 // Attach is an empty method to ensure InputLocationMessageContent satisfies any parent interfaces for inputfile containing items.
 func (v InputLocationMessageContent) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputLocationMessageContent contains no input files.
-func (v InputLocationMessageContent) seekable() bool {
-	return true
 }
 
 // InputMedia (https://core.telegram.org/bots/api#inputmedia)
@@ -6213,15 +5856,6 @@ func (ts InputMedias) Attach(k string, w *multipart.Writer) error {
 	}
 
 	return nil
-}
-
-func (ts InputMedias) seekable() bool {
-	for _, item := range ts {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
 }
 
 // InputMediaAnimation (https://core.telegram.org/bots/api#inputmediaanimation)
@@ -6300,17 +5934,6 @@ func (v InputMediaAnimation) Attach(mediaName string, w *multipart.Writer) error
 	return nil
 }
 
-// seekable returns true if all input files contained in InputMediaAnimation can be rewound and resent.
-func (v InputMediaAnimation) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	if !isSeekable(v.Thumbnail) {
-		return false
-	}
-	return true
-}
-
 // InputMediaAudio (https://core.telegram.org/bots/api#inputmediaaudio)
 //
 // Represents an audio file to be treated as music to be sent.
@@ -6380,17 +6003,6 @@ func (v InputMediaAudio) Attach(mediaName string, w *multipart.Writer) error {
 	return nil
 }
 
-// seekable returns true if all input files contained in InputMediaAudio can be rewound and resent.
-func (v InputMediaAudio) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	if !isSeekable(v.Thumbnail) {
-		return false
-	}
-	return true
-}
-
 // InputMediaDocument (https://core.telegram.org/bots/api#inputmediadocument)
 //
 // Represents a general file to be sent.
@@ -6456,17 +6068,6 @@ func (v InputMediaDocument) Attach(mediaName string, w *multipart.Writer) error 
 	return nil
 }
 
-// seekable returns true if all input files contained in InputMediaDocument can be rewound and resent.
-func (v InputMediaDocument) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	if !isSeekable(v.Thumbnail) {
-		return false
-	}
-	return true
-}
-
 // InputMediaLink (https://core.telegram.org/bots/api#inputmedialink)
 //
 // Represents an HTTP link to be sent.
@@ -6499,11 +6100,6 @@ func (v InputMediaLink) MarshalJSON() ([]byte, error) {
 // Attach is an empty method to ensure InputMediaLink satisfies any parent interfaces for inputfile containing items.
 func (v InputMediaLink) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputMediaLink contains no input files.
-func (v InputMediaLink) seekable() bool {
-	return true
 }
 
 // InputMediaLivePhoto (https://core.telegram.org/bots/api#inputmedialivephoto)
@@ -6576,17 +6172,6 @@ func (v InputMediaLivePhoto) Attach(mediaName string, w *multipart.Writer) error
 	return nil
 }
 
-// seekable returns true if all input files contained in InputMediaLivePhoto can be rewound and resent.
-func (v InputMediaLivePhoto) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	if !isSeekable(v.Photo) {
-		return false
-	}
-	return true
-}
-
 // InputMediaLocation (https://core.telegram.org/bots/api#inputmedialocation)
 //
 // Represents a location to be sent.
@@ -6626,11 +6211,6 @@ func (v InputMediaLocation) inputPollOptionMedia() {}
 // Attach is an empty method to ensure InputMediaLocation satisfies any parent interfaces for inputfile containing items.
 func (v InputMediaLocation) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputMediaLocation contains no input files.
-func (v InputMediaLocation) seekable() bool {
-	return true
 }
 
 // InputMediaPhoto (https://core.telegram.org/bots/api#inputmediaphoto)
@@ -6694,14 +6274,6 @@ func (v InputMediaPhoto) Attach(mediaName string, w *multipart.Writer) error {
 	return nil
 }
 
-// seekable returns true if all input files contained in InputMediaPhoto can be rewound and resent.
-func (v InputMediaPhoto) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	return true
-}
-
 // InputMediaSticker (https://core.telegram.org/bots/api#inputmediasticker)
 //
 // Represents a sticker file to be sent.
@@ -6742,14 +6314,6 @@ func (v InputMediaSticker) Attach(mediaName string, w *multipart.Writer) error {
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InputMediaSticker can be rewound and resent.
-func (v InputMediaSticker) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	return true
 }
 
 // InputMediaVenue (https://core.telegram.org/bots/api#inputmediavenue)
@@ -6801,11 +6365,6 @@ func (v InputMediaVenue) inputPollOptionMedia() {}
 // Attach is an empty method to ensure InputMediaVenue satisfies any parent interfaces for inputfile containing items.
 func (v InputMediaVenue) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputMediaVenue contains no input files.
-func (v InputMediaVenue) seekable() bool {
-	return true
 }
 
 // InputMediaVideo (https://core.telegram.org/bots/api#inputmediavideo)
@@ -6897,20 +6456,6 @@ func (v InputMediaVideo) Attach(mediaName string, w *multipart.Writer) error {
 	return nil
 }
 
-// seekable returns true if all input files contained in InputMediaVideo can be rewound and resent.
-func (v InputMediaVideo) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	if !isSeekable(v.Thumbnail) {
-		return false
-	}
-	if !isSeekable(v.Cover) {
-		return false
-	}
-	return true
-}
-
 // InputMediaVoiceNote (https://core.telegram.org/bots/api#inputmediavoicenote)
 //
 // Represents a voice message file to be sent.
@@ -6938,14 +6483,6 @@ func (v InputMediaVoiceNote) Attach(mediaName string, w *multipart.Writer) error
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InputMediaVoiceNote can be rewound and resent.
-func (v InputMediaVoiceNote) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	return true
 }
 
 // InputMessageContent (https://core.telegram.org/bots/api#inputmessagecontent)
@@ -7013,15 +6550,6 @@ func (ts InputPaidMedias) Attach(k string, w *multipart.Writer) error {
 	return nil
 }
 
-func (ts InputPaidMedias) seekable() bool {
-	for _, item := range ts {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
-}
-
 // InputPaidMediaLivePhoto (https://core.telegram.org/bots/api#inputpaidmedialivephoto)
 //
 // The paid media to send is a live photo.
@@ -7076,17 +6604,6 @@ func (v InputPaidMediaLivePhoto) Attach(mediaName string, w *multipart.Writer) e
 	return nil
 }
 
-// seekable returns true if all input files contained in InputPaidMediaLivePhoto can be rewound and resent.
-func (v InputPaidMediaLivePhoto) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	if !isSeekable(v.Photo) {
-		return false
-	}
-	return true
-}
-
 // InputPaidMediaPhoto (https://core.telegram.org/bots/api#inputpaidmediaphoto)
 //
 // The paid media to send is a photo.
@@ -7130,14 +6647,6 @@ func (v InputPaidMediaPhoto) Attach(mediaName string, w *multipart.Writer) error
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InputPaidMediaPhoto can be rewound and resent.
-func (v InputPaidMediaPhoto) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	return true
 }
 
 // InputPaidMediaVideo (https://core.telegram.org/bots/api#inputpaidmediavideo)
@@ -7213,20 +6722,6 @@ func (v InputPaidMediaVideo) Attach(mediaName string, w *multipart.Writer) error
 	return nil
 }
 
-// seekable returns true if all input files contained in InputPaidMediaVideo can be rewound and resent.
-func (v InputPaidMediaVideo) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	if !isSeekable(v.Thumbnail) {
-		return false
-	}
-	if !isSeekable(v.Cover) {
-		return false
-	}
-	return true
-}
-
 // InputPollMedia (https://core.telegram.org/bots/api#inputpollmedia)
 //
 // This object represents the content of a poll description or a quiz explanation to be sent. It should be one of
@@ -7283,14 +6778,6 @@ func (v InputPollOption) Attach(mediaName string, w *multipart.Writer) error {
 	return nil
 }
 
-// seekable returns true if all input files contained in InputPollOption can be rewound and resent.
-func (v InputPollOption) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	return true
-}
-
 type InputPollOptions []InputPollOption
 
 func (ts InputPollOptions) Attach(k string, w *multipart.Writer) error {
@@ -7302,15 +6789,6 @@ func (ts InputPollOptions) Attach(k string, w *multipart.Writer) error {
 	}
 
 	return nil
-}
-
-func (ts InputPollOptions) seekable() bool {
-	for _, item := range ts {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
 }
 
 // InputPollOptionMedia (https://core.telegram.org/bots/api#inputpolloptionmedia)
@@ -7441,14 +6919,6 @@ func (v InputProfilePhotoAnimated) Attach(mediaName string, w *multipart.Writer)
 	return nil
 }
 
-// seekable returns true if all input files contained in InputProfilePhotoAnimated can be rewound and resent.
-func (v InputProfilePhotoAnimated) seekable() bool {
-	if !isSeekable(v.Animation) {
-		return false
-	}
-	return true
-}
-
 // InputProfilePhotoStatic (https://core.telegram.org/bots/api#inputprofilephotostatic)
 //
 // A static profile photo in the .JPG format.
@@ -7495,14 +6965,6 @@ func (v InputProfilePhotoStatic) Attach(mediaName string, w *multipart.Writer) e
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InputProfilePhotoStatic can be rewound and resent.
-func (v InputProfilePhotoStatic) seekable() bool {
-	if !isSeekable(v.Photo) {
-		return false
-	}
-	return true
 }
 
 // InputRichBlock (https://core.telegram.org/bots/api#inputrichblock)
@@ -7602,11 +7064,6 @@ func (v InputRichBlockAnchor) Attach(_ string, _ *multipart.Writer) error {
 	return nil
 }
 
-// seekable always returns true, as InputRichBlockAnchor contains no input files.
-func (v InputRichBlockAnchor) seekable() bool {
-	return true
-}
-
 // InputRichBlockAnimation (https://core.telegram.org/bots/api#inputrichblockanimation)
 //
 // A block with an animation, corresponding to the HTML tag <video>.
@@ -7646,14 +7103,6 @@ func (v InputRichBlockAnimation) Attach(mediaName string, w *multipart.Writer) e
 	return nil
 }
 
-// seekable returns true if all input files contained in InputRichBlockAnimation can be rewound and resent.
-func (v InputRichBlockAnimation) seekable() bool {
-	if !isSeekable(v.Animation) {
-		return false
-	}
-	return true
-}
-
 // InputRichBlockAudio (https://core.telegram.org/bots/api#inputrichblockaudio)
 //
 // A block with a music file, corresponding to the HTML tag <audio>.
@@ -7691,14 +7140,6 @@ func (v InputRichBlockAudio) Attach(mediaName string, w *multipart.Writer) error
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InputRichBlockAudio can be rewound and resent.
-func (v InputRichBlockAudio) seekable() bool {
-	if !isSeekable(v.Audio) {
-		return false
-	}
-	return true
 }
 
 // InputRichBlockBlockQuotation (https://core.telegram.org/bots/api#inputrichblockblockquotation)
@@ -7746,16 +7187,6 @@ func (v InputRichBlockBlockQuotation) Attach(mediaName string, w *multipart.Writ
 	return nil
 }
 
-// seekable returns true if all input files contained in InputRichBlockBlockQuotation can be rewound and resent.
-func (v InputRichBlockBlockQuotation) seekable() bool {
-	for _, item := range v.Blocks {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
-}
-
 // InputRichBlockButtons (https://core.telegram.org/bots/api#inputrichblockbuttons)
 //
 // A block containing a list of buttons that are shown in one row, corresponding to the custom HTML tag <tg-button-row>.
@@ -7790,11 +7221,6 @@ func (v InputRichBlockButtons) MarshalJSON() ([]byte, error) {
 // Attach is an empty method to ensure InputRichBlockButtons satisfies any parent interfaces for inputfile containing items.
 func (v InputRichBlockButtons) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputRichBlockButtons contains no input files.
-func (v InputRichBlockButtons) seekable() bool {
-	return true
 }
 
 // InputRichBlockCollage (https://core.telegram.org/bots/api#inputrichblockcollage)
@@ -7840,16 +7266,6 @@ func (v InputRichBlockCollage) Attach(mediaName string, w *multipart.Writer) err
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InputRichBlockCollage can be rewound and resent.
-func (v InputRichBlockCollage) seekable() bool {
-	for _, item := range v.Blocks {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
 }
 
 // InputRichBlockDetails (https://core.telegram.org/bots/api#inputrichblockdetails)
@@ -7899,16 +7315,6 @@ func (v InputRichBlockDetails) Attach(mediaName string, w *multipart.Writer) err
 	return nil
 }
 
-// seekable returns true if all input files contained in InputRichBlockDetails can be rewound and resent.
-func (v InputRichBlockDetails) seekable() bool {
-	for _, item := range v.Blocks {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
-}
-
 // InputRichBlockDivider (https://core.telegram.org/bots/api#inputrichblockdivider)
 //
 // A divider, corresponding to the HTML tag <hr/>.
@@ -7938,11 +7344,6 @@ func (v InputRichBlockDivider) MarshalJSON() ([]byte, error) {
 // Attach is an empty method to ensure InputRichBlockDivider satisfies any parent interfaces for inputfile containing items.
 func (v InputRichBlockDivider) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputRichBlockDivider contains no input files.
-func (v InputRichBlockDivider) seekable() bool {
-	return true
 }
 
 // InputRichBlockDocument (https://core.telegram.org/bots/api#inputrichblockdocument)
@@ -7982,14 +7383,6 @@ func (v InputRichBlockDocument) Attach(mediaName string, w *multipart.Writer) er
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InputRichBlockDocument can be rewound and resent.
-func (v InputRichBlockDocument) seekable() bool {
-	if !isSeekable(v.Document) {
-		return false
-	}
-	return true
 }
 
 // InputRichBlockExpandableBlockQuotation (https://core.telegram.org/bots/api#inputrichblockexpandableblockquotation)
@@ -8037,16 +7430,6 @@ func (v InputRichBlockExpandableBlockQuotation) Attach(mediaName string, w *mult
 	return nil
 }
 
-// seekable returns true if all input files contained in InputRichBlockExpandableBlockQuotation can be rewound and resent.
-func (v InputRichBlockExpandableBlockQuotation) seekable() bool {
-	for _, item := range v.Blocks {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
-}
-
 // InputRichBlockFooter (https://core.telegram.org/bots/api#inputrichblockfooter)
 //
 // A footer, corresponding to the HTML tag <footer>.
@@ -8079,11 +7462,6 @@ func (v InputRichBlockFooter) MarshalJSON() ([]byte, error) {
 // Attach is an empty method to ensure InputRichBlockFooter satisfies any parent interfaces for inputfile containing items.
 func (v InputRichBlockFooter) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputRichBlockFooter contains no input files.
-func (v InputRichBlockFooter) seekable() bool {
-	return true
 }
 
 // InputRichBlockList (https://core.telegram.org/bots/api#inputrichblocklist)
@@ -8126,16 +7504,6 @@ func (v InputRichBlockList) Attach(mediaName string, w *multipart.Writer) error 
 	return nil
 }
 
-// seekable returns true if all input files contained in InputRichBlockList can be rewound and resent.
-func (v InputRichBlockList) seekable() bool {
-	for _, item := range v.Items {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
-}
-
 // InputRichBlockListItem (https://core.telegram.org/bots/api#inputrichblocklistitem)
 //
 // An item of a list to be sent.
@@ -8164,16 +7532,6 @@ func (v InputRichBlockListItem) Attach(mediaName string, w *multipart.Writer) er
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InputRichBlockListItem can be rewound and resent.
-func (v InputRichBlockListItem) seekable() bool {
-	for _, item := range v.Blocks {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
 }
 
 // InputRichBlockMap (https://core.telegram.org/bots/api#inputrichblockmap)
@@ -8218,11 +7576,6 @@ func (v InputRichBlockMap) Attach(_ string, _ *multipart.Writer) error {
 	return nil
 }
 
-// seekable always returns true, as InputRichBlockMap contains no input files.
-func (v InputRichBlockMap) seekable() bool {
-	return true
-}
-
 // InputRichBlockMathematicalExpression (https://core.telegram.org/bots/api#inputrichblockmathematicalexpression)
 //
 // A block with a mathematical expression in LaTeX format, corresponding to the custom HTML tag <tg-math-block>.
@@ -8257,11 +7610,6 @@ func (v InputRichBlockMathematicalExpression) Attach(_ string, _ *multipart.Writ
 	return nil
 }
 
-// seekable always returns true, as InputRichBlockMathematicalExpression contains no input files.
-func (v InputRichBlockMathematicalExpression) seekable() bool {
-	return true
-}
-
 // InputRichBlockParagraph (https://core.telegram.org/bots/api#inputrichblockparagraph)
 //
 // A text paragraph, corresponding to the HTML tag <p>.
@@ -8294,11 +7642,6 @@ func (v InputRichBlockParagraph) MarshalJSON() ([]byte, error) {
 // Attach is an empty method to ensure InputRichBlockParagraph satisfies any parent interfaces for inputfile containing items.
 func (v InputRichBlockParagraph) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputRichBlockParagraph contains no input files.
-func (v InputRichBlockParagraph) seekable() bool {
-	return true
 }
 
 // InputRichBlockPhoto (https://core.telegram.org/bots/api#inputrichblockphoto)
@@ -8340,14 +7683,6 @@ func (v InputRichBlockPhoto) Attach(mediaName string, w *multipart.Writer) error
 	return nil
 }
 
-// seekable returns true if all input files contained in InputRichBlockPhoto can be rewound and resent.
-func (v InputRichBlockPhoto) seekable() bool {
-	if !isSeekable(v.Photo) {
-		return false
-	}
-	return true
-}
-
 // InputRichBlockPreformatted (https://core.telegram.org/bots/api#inputrichblockpreformatted)
 //
 // A preformatted text block, corresponding to the nested HTML tags <pre> and <code>.
@@ -8382,11 +7717,6 @@ func (v InputRichBlockPreformatted) MarshalJSON() ([]byte, error) {
 // Attach is an empty method to ensure InputRichBlockPreformatted satisfies any parent interfaces for inputfile containing items.
 func (v InputRichBlockPreformatted) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputRichBlockPreformatted contains no input files.
-func (v InputRichBlockPreformatted) seekable() bool {
-	return true
 }
 
 // InputRichBlockPullQuotation (https://core.telegram.org/bots/api#inputrichblockpullquotation)
@@ -8425,11 +7755,6 @@ func (v InputRichBlockPullQuotation) Attach(_ string, _ *multipart.Writer) error
 	return nil
 }
 
-// seekable always returns true, as InputRichBlockPullQuotation contains no input files.
-func (v InputRichBlockPullQuotation) seekable() bool {
-	return true
-}
-
 // InputRichBlockSectionHeading (https://core.telegram.org/bots/api#inputrichblocksectionheading)
 //
 // A section heading, corresponding to the HTML tags <h1>, <h2>, <h3>, <h4>, <h5>, or <h6>.
@@ -8464,11 +7789,6 @@ func (v InputRichBlockSectionHeading) MarshalJSON() ([]byte, error) {
 // Attach is an empty method to ensure InputRichBlockSectionHeading satisfies any parent interfaces for inputfile containing items.
 func (v InputRichBlockSectionHeading) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputRichBlockSectionHeading contains no input files.
-func (v InputRichBlockSectionHeading) seekable() bool {
-	return true
 }
 
 // InputRichBlockSlideshow (https://core.telegram.org/bots/api#inputrichblockslideshow)
@@ -8516,16 +7836,6 @@ func (v InputRichBlockSlideshow) Attach(mediaName string, w *multipart.Writer) e
 	return nil
 }
 
-// seekable returns true if all input files contained in InputRichBlockSlideshow can be rewound and resent.
-func (v InputRichBlockSlideshow) seekable() bool {
-	for _, item := range v.Blocks {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
-}
-
 // InputRichBlockTable (https://core.telegram.org/bots/api#inputrichblocktable)
 //
 // A table, corresponding to the HTML tag <table>.
@@ -8568,11 +7878,6 @@ func (v InputRichBlockTable) Attach(_ string, _ *multipart.Writer) error {
 	return nil
 }
 
-// seekable always returns true, as InputRichBlockTable contains no input files.
-func (v InputRichBlockTable) seekable() bool {
-	return true
-}
-
 // InputRichBlockThinking (https://core.telegram.org/bots/api#inputrichblockthinking)
 //
 // A block with a "Thinking..." placeholder, corresponding to the custom HTML tag <tg-thinking>. The block may be used only in sendRichMessageDraft, therefore it can't be received in messages. See https://t.me/addemoji/AIActions for examples of custom emoji that are recommended for usage in the block.
@@ -8605,11 +7910,6 @@ func (v InputRichBlockThinking) MarshalJSON() ([]byte, error) {
 // Attach is an empty method to ensure InputRichBlockThinking satisfies any parent interfaces for inputfile containing items.
 func (v InputRichBlockThinking) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputRichBlockThinking contains no input files.
-func (v InputRichBlockThinking) seekable() bool {
-	return true
 }
 
 // InputRichBlockVideo (https://core.telegram.org/bots/api#inputrichblockvideo)
@@ -8651,14 +7951,6 @@ func (v InputRichBlockVideo) Attach(mediaName string, w *multipart.Writer) error
 	return nil
 }
 
-// seekable returns true if all input files contained in InputRichBlockVideo can be rewound and resent.
-func (v InputRichBlockVideo) seekable() bool {
-	if !isSeekable(v.Video) {
-		return false
-	}
-	return true
-}
-
 // InputRichBlockVoiceNote (https://core.telegram.org/bots/api#inputrichblockvoicenote)
 //
 // A block with a voice note, corresponding to the HTML tag <audio>.
@@ -8696,14 +7988,6 @@ func (v InputRichBlockVoiceNote) Attach(mediaName string, w *multipart.Writer) e
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InputRichBlockVoiceNote can be rewound and resent.
-func (v InputRichBlockVoiceNote) seekable() bool {
-	if !isSeekable(v.VoiceNote) {
-		return false
-	}
-	return true
 }
 
 // InputRichMessage (https://core.telegram.org/bots/api#inputrichmessage)
@@ -8745,21 +8029,6 @@ func (v InputRichMessage) Attach(mediaName string, w *multipart.Writer) error {
 	return nil
 }
 
-// seekable returns true if all input files contained in InputRichMessage can be rewound and resent.
-func (v InputRichMessage) seekable() bool {
-	for _, item := range v.Blocks {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	for _, item := range v.Media {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
-}
-
 // InputRichMessageContent (https://core.telegram.org/bots/api#inputrichmessagecontent)
 //
 // Represents the content of a rich message to be sent as the result of an inline query.
@@ -8777,14 +8046,6 @@ func (v InputRichMessageContent) Attach(mediaName string, w *multipart.Writer) e
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InputRichMessageContent can be rewound and resent.
-func (v InputRichMessageContent) seekable() bool {
-	if !isSeekable(v.RichMessage) {
-		return false
-	}
-	return true
 }
 
 // InputRichMessageMedia (https://core.telegram.org/bots/api#inputrichmessagemedia)
@@ -8806,14 +8067,6 @@ func (v InputRichMessageMedia) Attach(mediaName string, w *multipart.Writer) err
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InputRichMessageMedia can be rewound and resent.
-func (v InputRichMessageMedia) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	return true
 }
 
 // InputSharedWidgetMessageContent (https://core.telegram.org/bots/api#inputsharedwidgetmessagecontent)
@@ -8840,11 +8093,6 @@ func (v InputSharedWidgetMessageContent) inputMessageContent() {}
 // Attach is an empty method to ensure InputSharedWidgetMessageContent satisfies any parent interfaces for inputfile containing items.
 func (v InputSharedWidgetMessageContent) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputSharedWidgetMessageContent contains no input files.
-func (v InputSharedWidgetMessageContent) seekable() bool {
-	return true
 }
 
 // InputSticker (https://core.telegram.org/bots/api#inputsticker)
@@ -8874,14 +8122,6 @@ func (v InputSticker) Attach(mediaName string, w *multipart.Writer) error {
 	return nil
 }
 
-// seekable returns true if all input files contained in InputSticker can be rewound and resent.
-func (v InputSticker) seekable() bool {
-	if !isSeekable(v.Sticker) {
-		return false
-	}
-	return true
-}
-
 type InputStickers []InputSticker
 
 func (ts InputStickers) Attach(k string, w *multipart.Writer) error {
@@ -8893,15 +8133,6 @@ func (ts InputStickers) Attach(k string, w *multipart.Writer) error {
 	}
 
 	return nil
-}
-
-func (ts InputStickers) seekable() bool {
-	for _, item := range ts {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
 }
 
 // InputStoryContent (https://core.telegram.org/bots/api#inputstorycontent)
@@ -9002,14 +8233,6 @@ func (v InputStoryContentPhoto) Attach(mediaName string, w *multipart.Writer) er
 	return nil
 }
 
-// seekable returns true if all input files contained in InputStoryContentPhoto can be rewound and resent.
-func (v InputStoryContentPhoto) seekable() bool {
-	if !isSeekable(v.Photo) {
-		return false
-	}
-	return true
-}
-
 // InputStoryContentVideo (https://core.telegram.org/bots/api#inputstorycontentvideo)
 //
 // Describes a video to post as a story.
@@ -9067,14 +8290,6 @@ func (v InputStoryContentVideo) Attach(mediaName string, w *multipart.Writer) er
 	return nil
 }
 
-// seekable returns true if all input files contained in InputStoryContentVideo can be rewound and resent.
-func (v InputStoryContentVideo) seekable() bool {
-	if !isSeekable(v.Video) {
-		return false
-	}
-	return true
-}
-
 // InputTextMessageContent (https://core.telegram.org/bots/api#inputtextmessagecontent)
 //
 // Represents the content of a text message to be sent as the result of an inline query.
@@ -9095,11 +8310,6 @@ func (v InputTextMessageContent) inputMessageContent() {}
 // Attach is an empty method to ensure InputTextMessageContent satisfies any parent interfaces for inputfile containing items.
 func (v InputTextMessageContent) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputTextMessageContent contains no input files.
-func (v InputTextMessageContent) seekable() bool {
-	return true
 }
 
 // InputVenueMessageContent (https://core.telegram.org/bots/api#inputvenuemessagecontent)
@@ -9130,11 +8340,6 @@ func (v InputVenueMessageContent) inputMessageContent() {}
 // Attach is an empty method to ensure InputVenueMessageContent satisfies any parent interfaces for inputfile containing items.
 func (v InputVenueMessageContent) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputVenueMessageContent contains no input files.
-func (v InputVenueMessageContent) seekable() bool {
-	return true
 }
 
 // InputWidgetMessageContent (https://core.telegram.org/bots/api#inputwidgetmessagecontent)
@@ -9171,11 +8376,6 @@ func (v InputWidgetMessageContent) inputMessageContent() {}
 // Attach is an empty method to ensure InputWidgetMessageContent satisfies any parent interfaces for inputfile containing items.
 func (v InputWidgetMessageContent) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputWidgetMessageContent contains no input files.
-func (v InputWidgetMessageContent) seekable() bool {
-	return true
 }
 
 // Invoice (https://core.telegram.org/bots/api#invoice)
@@ -9971,267 +9171,28 @@ type Message struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *Message) UnmarshalJSON(b []byte) error {
-	// All fields in Message, with interface fields as json.RawMessage
-	type tmp struct {
-		MessageId                     int64                          `json:"message_id"`
-		MessageThreadId               int64                          `json:"message_thread_id"`
-		DirectMessagesTopic           *DirectMessagesTopic           `json:"direct_messages_topic"`
-		From                          *User                          `json:"from"`
-		SenderChat                    *Chat                          `json:"sender_chat"`
-		SenderBoostCount              int64                          `json:"sender_boost_count"`
-		SenderBusinessBot             *User                          `json:"sender_business_bot"`
-		SenderTag                     string                         `json:"sender_tag"`
-		ReceiverUser                  *User                          `json:"receiver_user"`
-		EphemeralMessageId            int64                          `json:"ephemeral_message_id"`
-		Date                          int64                          `json:"date"`
-		GuestQueryId                  string                         `json:"guest_query_id"`
-		BusinessConnectionId          string                         `json:"business_connection_id"`
-		Chat                          Chat                           `json:"chat"`
-		ForwardOrigin                 json.RawMessage                `json:"forward_origin"`
-		IsTopicMessage                bool                           `json:"is_topic_message"`
-		IsAutomaticForward            bool                           `json:"is_automatic_forward"`
-		ReplyToMessage                *Message                       `json:"reply_to_message"`
-		ExternalReply                 *ExternalReplyInfo             `json:"external_reply"`
-		Quote                         *TextQuote                     `json:"quote"`
-		ReplyToStory                  *Story                         `json:"reply_to_story"`
-		ReplyToChecklistTaskId        int64                          `json:"reply_to_checklist_task_id"`
-		ReplyToPollOptionId           string                         `json:"reply_to_poll_option_id"`
-		ViaBot                        *User                          `json:"via_bot"`
-		GuestBotCallerUser            *User                          `json:"guest_bot_caller_user"`
-		GuestBotCallerChat            *Chat                          `json:"guest_bot_caller_chat"`
-		EditDate                      int64                          `json:"edit_date"`
-		HasProtectedContent           bool                           `json:"has_protected_content"`
-		IsFromOffline                 bool                           `json:"is_from_offline"`
-		IsPaidPost                    bool                           `json:"is_paid_post"`
-		MediaGroupId                  string                         `json:"media_group_id"`
-		AuthorSignature               string                         `json:"author_signature"`
-		PaidStarCount                 int64                          `json:"paid_star_count"`
-		Text                          string                         `json:"text"`
-		Entities                      []MessageEntity                `json:"entities"`
-		LinkPreviewOptions            *LinkPreviewOptions            `json:"link_preview_options"`
-		SuggestedPostInfo             *SuggestedPostInfo             `json:"suggested_post_info"`
-		EffectId                      string                         `json:"effect_id"`
-		RichMessage                   *RichMessage                   `json:"rich_message"`
-		Animation                     *Animation                     `json:"animation"`
-		Audio                         *Audio                         `json:"audio"`
-		Document                      *Document                      `json:"document"`
-		LivePhoto                     *LivePhoto                     `json:"live_photo"`
-		PaidMedia                     *PaidMediaInfo                 `json:"paid_media"`
-		Photo                         []PhotoSize                    `json:"photo"`
-		Sticker                       *Sticker                       `json:"sticker"`
-		Story                         *Story                         `json:"story"`
-		Video                         *Video                         `json:"video"`
-		VideoNote                     *VideoNote                     `json:"video_note"`
-		Voice                         *Voice                         `json:"voice"`
-		Widget                        *Widget                        `json:"widget"`
-		Caption                       string                         `json:"caption"`
-		CaptionEntities               []MessageEntity                `json:"caption_entities"`
-		ShowCaptionAboveMedia         bool                           `json:"show_caption_above_media"`
-		HasMediaSpoiler               bool                           `json:"has_media_spoiler"`
-		Checklist                     *Checklist                     `json:"checklist"`
-		Contact                       *Contact                       `json:"contact"`
-		Dice                          *Dice                          `json:"dice"`
-		Game                          *Game                          `json:"game"`
-		Poll                          *Poll                          `json:"poll"`
-		Venue                         *Venue                         `json:"venue"`
-		Location                      *Location                      `json:"location"`
-		NewChatMembers                []User                         `json:"new_chat_members"`
-		LeftChatMember                *User                          `json:"left_chat_member"`
-		ChatOwnerLeft                 *ChatOwnerLeft                 `json:"chat_owner_left"`
-		ChatOwnerChanged              *ChatOwnerChanged              `json:"chat_owner_changed"`
-		NewChatTitle                  string                         `json:"new_chat_title"`
-		NewChatPhoto                  []PhotoSize                    `json:"new_chat_photo"`
-		DeleteChatPhoto               bool                           `json:"delete_chat_photo"`
-		GroupChatCreated              bool                           `json:"group_chat_created"`
-		SupergroupChatCreated         bool                           `json:"supergroup_chat_created"`
-		ChannelChatCreated            bool                           `json:"channel_chat_created"`
-		MessageAutoDeleteTimerChanged *MessageAutoDeleteTimerChanged `json:"message_auto_delete_timer_changed"`
-		MigrateToChatId               int64                          `json:"migrate_to_chat_id"`
-		MigrateFromChatId             int64                          `json:"migrate_from_chat_id"`
-		PinnedMessage                 json.RawMessage                `json:"pinned_message"`
-		Invoice                       *Invoice                       `json:"invoice"`
-		SuccessfulPayment             *SuccessfulPayment             `json:"successful_payment"`
-		RefundedPayment               *RefundedPayment               `json:"refunded_payment"`
-		UsersShared                   *UsersShared                   `json:"users_shared"`
-		ChatShared                    *ChatShared                    `json:"chat_shared"`
-		Gift                          *GiftInfo                      `json:"gift"`
-		UniqueGift                    *UniqueGiftInfo                `json:"unique_gift"`
-		GiftUpgradeSent               *GiftInfo                      `json:"gift_upgrade_sent"`
-		ConnectedWebsite              string                         `json:"connected_website"`
-		WriteAccessAllowed            *WriteAccessAllowed            `json:"write_access_allowed"`
-		PassportData                  *PassportData                  `json:"passport_data"`
-		ProximityAlertTriggered       *ProximityAlertTriggered       `json:"proximity_alert_triggered"`
-		BoostAdded                    *ChatBoostAdded                `json:"boost_added"`
-		ChatBackgroundSet             *ChatBackground                `json:"chat_background_set"`
-		ChecklistTasksDone            *ChecklistTasksDone            `json:"checklist_tasks_done"`
-		ChecklistTasksAdded           *ChecklistTasksAdded           `json:"checklist_tasks_added"`
-		CommunityChatAdded            *CommunityChatAdded            `json:"community_chat_added"`
-		CommunityChatJoined           *CommunityChatJoined           `json:"community_chat_joined"`
-		CommunityChatRemoved          *CommunityChatRemoved          `json:"community_chat_removed"`
-		DirectMessagePriceChanged     *DirectMessagePriceChanged     `json:"direct_message_price_changed"`
-		ForumTopicCreated             *ForumTopicCreated             `json:"forum_topic_created"`
-		ForumTopicEdited              *ForumTopicEdited              `json:"forum_topic_edited"`
-		ForumTopicClosed              *ForumTopicClosed              `json:"forum_topic_closed"`
-		ForumTopicReopened            *ForumTopicReopened            `json:"forum_topic_reopened"`
-		GeneralForumTopicHidden       *GeneralForumTopicHidden       `json:"general_forum_topic_hidden"`
-		GeneralForumTopicUnhidden     *GeneralForumTopicUnhidden     `json:"general_forum_topic_unhidden"`
-		GiveawayCreated               *GiveawayCreated               `json:"giveaway_created"`
-		Giveaway                      *Giveaway                      `json:"giveaway"`
-		GiveawayWinners               *GiveawayWinners               `json:"giveaway_winners"`
-		GiveawayCompleted             *GiveawayCompleted             `json:"giveaway_completed"`
-		ManagedBotCreated             *ManagedBotCreated             `json:"managed_bot_created"`
-		PaidMessagePriceChanged       *PaidMessagePriceChanged       `json:"paid_message_price_changed"`
-		PaidMessagesWaived            *PaidMessagesWaived            `json:"paid_messages_waived"`
-		PollOptionAdded               *PollOptionAdded               `json:"poll_option_added"`
-		PollOptionDeleted             *PollOptionDeleted             `json:"poll_option_deleted"`
-		SuggestedPostApproved         *SuggestedPostApproved         `json:"suggested_post_approved"`
-		SuggestedPostApprovalFailed   *SuggestedPostApprovalFailed   `json:"suggested_post_approval_failed"`
-		SuggestedPostDeclined         *SuggestedPostDeclined         `json:"suggested_post_declined"`
-		SuggestedPostPaid             *SuggestedPostPaid             `json:"suggested_post_paid"`
-		SuggestedPostRefunded         *SuggestedPostRefunded         `json:"suggested_post_refunded"`
-		TonWalletTransfer             *TonWalletTransfer             `json:"ton_wallet_transfer"`
-		VideoChatScheduled            *VideoChatScheduled            `json:"video_chat_scheduled"`
-		VideoChatStarted              *VideoChatStarted              `json:"video_chat_started"`
-		VideoChatEnded                *VideoChatEnded                `json:"video_chat_ended"`
-		VideoChatParticipantsInvited  *VideoChatParticipantsInvited  `json:"video_chat_participants_invited"`
-		WebAppData                    *WebAppData                    `json:"web_app_data"`
-		ReplyMarkup                   *InlineKeyboardMarkup          `json:"reply_markup"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias Message
+	t := struct {
+		*alias
+		ForwardOrigin json.RawMessage `json:"forward_origin"`
+		PinnedMessage json.RawMessage `json:"pinned_message"`
+	}{alias: (*alias)(v)}
+
+	*v = Message{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal Message JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal Message JSON: %w", err)
 	}
 
-	v.MessageId = t.MessageId
-	v.MessageThreadId = t.MessageThreadId
-	v.DirectMessagesTopic = t.DirectMessagesTopic
-	v.From = t.From
-	v.SenderChat = t.SenderChat
-	v.SenderBoostCount = t.SenderBoostCount
-	v.SenderBusinessBot = t.SenderBusinessBot
-	v.SenderTag = t.SenderTag
-	v.ReceiverUser = t.ReceiverUser
-	v.EphemeralMessageId = t.EphemeralMessageId
-	v.Date = t.Date
-	v.GuestQueryId = t.GuestQueryId
-	v.BusinessConnectionId = t.BusinessConnectionId
-	v.Chat = t.Chat
 	v.ForwardOrigin, err = unmarshalMessageOrigin(t.ForwardOrigin)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field ForwardOrigin: %w", err)
 	}
-	v.IsTopicMessage = t.IsTopicMessage
-	v.IsAutomaticForward = t.IsAutomaticForward
-	v.ReplyToMessage = t.ReplyToMessage
-	v.ExternalReply = t.ExternalReply
-	v.Quote = t.Quote
-	v.ReplyToStory = t.ReplyToStory
-	v.ReplyToChecklistTaskId = t.ReplyToChecklistTaskId
-	v.ReplyToPollOptionId = t.ReplyToPollOptionId
-	v.ViaBot = t.ViaBot
-	v.GuestBotCallerUser = t.GuestBotCallerUser
-	v.GuestBotCallerChat = t.GuestBotCallerChat
-	v.EditDate = t.EditDate
-	v.HasProtectedContent = t.HasProtectedContent
-	v.IsFromOffline = t.IsFromOffline
-	v.IsPaidPost = t.IsPaidPost
-	v.MediaGroupId = t.MediaGroupId
-	v.AuthorSignature = t.AuthorSignature
-	v.PaidStarCount = t.PaidStarCount
-	v.Text = t.Text
-	v.Entities = t.Entities
-	v.LinkPreviewOptions = t.LinkPreviewOptions
-	v.SuggestedPostInfo = t.SuggestedPostInfo
-	v.EffectId = t.EffectId
-	v.RichMessage = t.RichMessage
-	v.Animation = t.Animation
-	v.Audio = t.Audio
-	v.Document = t.Document
-	v.LivePhoto = t.LivePhoto
-	v.PaidMedia = t.PaidMedia
-	v.Photo = t.Photo
-	v.Sticker = t.Sticker
-	v.Story = t.Story
-	v.Video = t.Video
-	v.VideoNote = t.VideoNote
-	v.Voice = t.Voice
-	v.Widget = t.Widget
-	v.Caption = t.Caption
-	v.CaptionEntities = t.CaptionEntities
-	v.ShowCaptionAboveMedia = t.ShowCaptionAboveMedia
-	v.HasMediaSpoiler = t.HasMediaSpoiler
-	v.Checklist = t.Checklist
-	v.Contact = t.Contact
-	v.Dice = t.Dice
-	v.Game = t.Game
-	v.Poll = t.Poll
-	v.Venue = t.Venue
-	v.Location = t.Location
-	v.NewChatMembers = t.NewChatMembers
-	v.LeftChatMember = t.LeftChatMember
-	v.ChatOwnerLeft = t.ChatOwnerLeft
-	v.ChatOwnerChanged = t.ChatOwnerChanged
-	v.NewChatTitle = t.NewChatTitle
-	v.NewChatPhoto = t.NewChatPhoto
-	v.DeleteChatPhoto = t.DeleteChatPhoto
-	v.GroupChatCreated = t.GroupChatCreated
-	v.SupergroupChatCreated = t.SupergroupChatCreated
-	v.ChannelChatCreated = t.ChannelChatCreated
-	v.MessageAutoDeleteTimerChanged = t.MessageAutoDeleteTimerChanged
-	v.MigrateToChatId = t.MigrateToChatId
-	v.MigrateFromChatId = t.MigrateFromChatId
 	v.PinnedMessage, err = unmarshalMaybeInaccessibleMessage(t.PinnedMessage)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field PinnedMessage: %w", err)
 	}
-	v.Invoice = t.Invoice
-	v.SuccessfulPayment = t.SuccessfulPayment
-	v.RefundedPayment = t.RefundedPayment
-	v.UsersShared = t.UsersShared
-	v.ChatShared = t.ChatShared
-	v.Gift = t.Gift
-	v.UniqueGift = t.UniqueGift
-	v.GiftUpgradeSent = t.GiftUpgradeSent
-	v.ConnectedWebsite = t.ConnectedWebsite
-	v.WriteAccessAllowed = t.WriteAccessAllowed
-	v.PassportData = t.PassportData
-	v.ProximityAlertTriggered = t.ProximityAlertTriggered
-	v.BoostAdded = t.BoostAdded
-	v.ChatBackgroundSet = t.ChatBackgroundSet
-	v.ChecklistTasksDone = t.ChecklistTasksDone
-	v.ChecklistTasksAdded = t.ChecklistTasksAdded
-	v.CommunityChatAdded = t.CommunityChatAdded
-	v.CommunityChatJoined = t.CommunityChatJoined
-	v.CommunityChatRemoved = t.CommunityChatRemoved
-	v.DirectMessagePriceChanged = t.DirectMessagePriceChanged
-	v.ForumTopicCreated = t.ForumTopicCreated
-	v.ForumTopicEdited = t.ForumTopicEdited
-	v.ForumTopicClosed = t.ForumTopicClosed
-	v.ForumTopicReopened = t.ForumTopicReopened
-	v.GeneralForumTopicHidden = t.GeneralForumTopicHidden
-	v.GeneralForumTopicUnhidden = t.GeneralForumTopicUnhidden
-	v.GiveawayCreated = t.GiveawayCreated
-	v.Giveaway = t.Giveaway
-	v.GiveawayWinners = t.GiveawayWinners
-	v.GiveawayCompleted = t.GiveawayCompleted
-	v.ManagedBotCreated = t.ManagedBotCreated
-	v.PaidMessagePriceChanged = t.PaidMessagePriceChanged
-	v.PaidMessagesWaived = t.PaidMessagesWaived
-	v.PollOptionAdded = t.PollOptionAdded
-	v.PollOptionDeleted = t.PollOptionDeleted
-	v.SuggestedPostApproved = t.SuggestedPostApproved
-	v.SuggestedPostApprovalFailed = t.SuggestedPostApprovalFailed
-	v.SuggestedPostDeclined = t.SuggestedPostDeclined
-	v.SuggestedPostPaid = t.SuggestedPostPaid
-	v.SuggestedPostRefunded = t.SuggestedPostRefunded
-	v.TonWalletTransfer = t.TonWalletTransfer
-	v.VideoChatScheduled = t.VideoChatScheduled
-	v.VideoChatStarted = t.VideoChatStarted
-	v.VideoChatEnded = t.VideoChatEnded
-	v.VideoChatParticipantsInvited = t.VideoChatParticipantsInvited
-	v.WebAppData = t.WebAppData
-	v.ReplyMarkup = t.ReplyMarkup
 
 	return nil
 }
@@ -10696,27 +9657,20 @@ type MessageReactionUpdated struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *MessageReactionUpdated) UnmarshalJSON(b []byte) error {
-	// All fields in MessageReactionUpdated, with interface fields as json.RawMessage
-	type tmp struct {
-		Chat        Chat            `json:"chat"`
-		MessageId   int64           `json:"message_id"`
-		User        *User           `json:"user"`
-		ActorChat   *Chat           `json:"actor_chat"`
-		Date        int64           `json:"date"`
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias MessageReactionUpdated
+	t := struct {
+		*alias
 		OldReaction json.RawMessage `json:"old_reaction"`
 		NewReaction json.RawMessage `json:"new_reaction"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = MessageReactionUpdated{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal MessageReactionUpdated JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal MessageReactionUpdated JSON: %w", err)
 	}
 
-	v.Chat = t.Chat
-	v.MessageId = t.MessageId
-	v.User = t.User
-	v.ActorChat = t.ActorChat
-	v.Date = t.Date
 	v.OldReaction, err = unmarshalReactionTypeArray(t.OldReaction)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field OldReaction: %w", err)
@@ -10965,24 +9919,23 @@ type OwnedGifts struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *OwnedGifts) UnmarshalJSON(b []byte) error {
-	// All fields in OwnedGifts, with interface fields as json.RawMessage
-	type tmp struct {
-		TotalCount int64           `json:"total_count"`
-		Gifts      json.RawMessage `json:"gifts"`
-		NextOffset string          `json:"next_offset"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias OwnedGifts
+	t := struct {
+		*alias
+		Gifts json.RawMessage `json:"gifts"`
+	}{alias: (*alias)(v)}
+
+	*v = OwnedGifts{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal OwnedGifts JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal OwnedGifts JSON: %w", err)
 	}
 
-	v.TotalCount = t.TotalCount
 	v.Gifts, err = unmarshalOwnedGiftArray(t.Gifts)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Gifts: %w", err)
 	}
-	v.NextOffset = t.NextOffset
 
 	return nil
 }
@@ -11113,18 +10066,19 @@ type PaidMediaInfo struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *PaidMediaInfo) UnmarshalJSON(b []byte) error {
-	// All fields in PaidMediaInfo, with interface fields as json.RawMessage
-	type tmp struct {
-		StarCount int64           `json:"star_count"`
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias PaidMediaInfo
+	t := struct {
+		*alias
 		PaidMedia json.RawMessage `json:"paid_media"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = PaidMediaInfo{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal PaidMediaInfo JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal PaidMediaInfo JSON: %w", err)
 	}
 
-	v.StarCount = t.StarCount
 	v.PaidMedia, err = unmarshalPaidMediaArray(t.PaidMedia)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field PaidMedia: %w", err)
@@ -12002,26 +10956,23 @@ type PollOptionAdded struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *PollOptionAdded) UnmarshalJSON(b []byte) error {
-	// All fields in PollOptionAdded, with interface fields as json.RawMessage
-	type tmp struct {
-		PollMessage        json.RawMessage `json:"poll_message"`
-		OptionPersistentId string          `json:"option_persistent_id"`
-		OptionText         string          `json:"option_text"`
-		OptionTextEntities []MessageEntity `json:"option_text_entities"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias PollOptionAdded
+	t := struct {
+		*alias
+		PollMessage json.RawMessage `json:"poll_message"`
+	}{alias: (*alias)(v)}
+
+	*v = PollOptionAdded{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal PollOptionAdded JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal PollOptionAdded JSON: %w", err)
 	}
 
 	v.PollMessage, err = unmarshalMaybeInaccessibleMessage(t.PollMessage)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field PollMessage: %w", err)
 	}
-	v.OptionPersistentId = t.OptionPersistentId
-	v.OptionText = t.OptionText
-	v.OptionTextEntities = t.OptionTextEntities
 
 	return nil
 }
@@ -12042,26 +10993,23 @@ type PollOptionDeleted struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *PollOptionDeleted) UnmarshalJSON(b []byte) error {
-	// All fields in PollOptionDeleted, with interface fields as json.RawMessage
-	type tmp struct {
-		PollMessage        json.RawMessage `json:"poll_message"`
-		OptionPersistentId string          `json:"option_persistent_id"`
-		OptionText         string          `json:"option_text"`
-		OptionTextEntities []MessageEntity `json:"option_text_entities"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias PollOptionDeleted
+	t := struct {
+		*alias
+		PollMessage json.RawMessage `json:"poll_message"`
+	}{alias: (*alias)(v)}
+
+	*v = PollOptionDeleted{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal PollOptionDeleted JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal PollOptionDeleted JSON: %w", err)
 	}
 
 	v.PollMessage, err = unmarshalMaybeInaccessibleMessage(t.PollMessage)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field PollMessage: %w", err)
 	}
-	v.OptionPersistentId = t.OptionPersistentId
-	v.OptionText = t.OptionText
-	v.OptionTextEntities = t.OptionTextEntities
 
 	return nil
 }
@@ -12128,22 +11076,23 @@ type ReactionCount struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *ReactionCount) UnmarshalJSON(b []byte) error {
-	// All fields in ReactionCount, with interface fields as json.RawMessage
-	type tmp struct {
-		Type       json.RawMessage `json:"type"`
-		TotalCount int64           `json:"total_count"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias ReactionCount
+	t := struct {
+		*alias
+		Type json.RawMessage `json:"type"`
+	}{alias: (*alias)(v)}
+
+	*v = ReactionCount{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal ReactionCount JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal ReactionCount JSON: %w", err)
 	}
 
 	v.Type, err = unmarshalReactionType(t.Type)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Type: %w", err)
 	}
-	v.TotalCount = t.TotalCount
 
 	return nil
 }
@@ -13140,15 +12089,18 @@ type RichBlockBlockQuotation struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichBlockBlockQuotation) UnmarshalJSON(b []byte) error {
-	// All fields in RichBlockBlockQuotation, with interface fields as json.RawMessage
-	type tmp struct {
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichBlockBlockQuotation
+	t := struct {
+		*alias
 		Blocks json.RawMessage `json:"blocks"`
 		Credit json.RawMessage `json:"credit"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = RichBlockBlockQuotation{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichBlockBlockQuotation JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichBlockBlockQuotation JSON: %w", err)
 	}
 
 	v.Blocks, err = unmarshalRichBlockArray(t.Blocks)
@@ -13227,15 +12179,18 @@ type RichBlockCaption struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichBlockCaption) UnmarshalJSON(b []byte) error {
-	// All fields in RichBlockCaption, with interface fields as json.RawMessage
-	type tmp struct {
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichBlockCaption
+	t := struct {
+		*alias
 		Text   json.RawMessage `json:"text"`
 		Credit json.RawMessage `json:"credit"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = RichBlockCaption{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichBlockCaption JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichBlockCaption JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
@@ -13262,22 +12217,23 @@ type RichBlockCollage struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichBlockCollage) UnmarshalJSON(b []byte) error {
-	// All fields in RichBlockCollage, with interface fields as json.RawMessage
-	type tmp struct {
-		Blocks  json.RawMessage   `json:"blocks"`
-		Caption *RichBlockCaption `json:"caption"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichBlockCollage
+	t := struct {
+		*alias
+		Blocks json.RawMessage `json:"blocks"`
+	}{alias: (*alias)(v)}
+
+	*v = RichBlockCollage{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichBlockCollage JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichBlockCollage JSON: %w", err)
 	}
 
 	v.Blocks, err = unmarshalRichBlockArray(t.Blocks)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Blocks: %w", err)
 	}
-	v.Caption = t.Caption
 
 	return nil
 }
@@ -13317,16 +12273,18 @@ type RichBlockDetails struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichBlockDetails) UnmarshalJSON(b []byte) error {
-	// All fields in RichBlockDetails, with interface fields as json.RawMessage
-	type tmp struct {
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichBlockDetails
+	t := struct {
+		*alias
 		Summary json.RawMessage `json:"summary"`
 		Blocks  json.RawMessage `json:"blocks"`
-		IsOpen  bool            `json:"is_open"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = RichBlockDetails{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichBlockDetails JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichBlockDetails JSON: %w", err)
 	}
 
 	v.Summary, err = unmarshalRichText(t.Summary)
@@ -13337,7 +12295,6 @@ func (v *RichBlockDetails) UnmarshalJSON(b []byte) error {
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Blocks: %w", err)
 	}
-	v.IsOpen = t.IsOpen
 
 	return nil
 }
@@ -13432,15 +12389,18 @@ type RichBlockExpandableBlockQuotation struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichBlockExpandableBlockQuotation) UnmarshalJSON(b []byte) error {
-	// All fields in RichBlockExpandableBlockQuotation, with interface fields as json.RawMessage
-	type tmp struct {
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichBlockExpandableBlockQuotation
+	t := struct {
+		*alias
 		Blocks json.RawMessage `json:"blocks"`
 		Credit json.RawMessage `json:"credit"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = RichBlockExpandableBlockQuotation{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichBlockExpandableBlockQuotation JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichBlockExpandableBlockQuotation JSON: %w", err)
 	}
 
 	v.Blocks, err = unmarshalRichBlockArray(t.Blocks)
@@ -13486,14 +12446,17 @@ type RichBlockFooter struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichBlockFooter) UnmarshalJSON(b []byte) error {
-	// All fields in RichBlockFooter, with interface fields as json.RawMessage
-	type tmp struct {
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichBlockFooter
+	t := struct {
+		*alias
 		Text json.RawMessage `json:"text"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = RichBlockFooter{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichBlockFooter JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichBlockFooter JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
@@ -13574,30 +12537,23 @@ type RichBlockListItem struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichBlockListItem) UnmarshalJSON(b []byte) error {
-	// All fields in RichBlockListItem, with interface fields as json.RawMessage
-	type tmp struct {
-		Label       string          `json:"label"`
-		Blocks      json.RawMessage `json:"blocks"`
-		HasCheckbox bool            `json:"has_checkbox"`
-		IsChecked   bool            `json:"is_checked"`
-		Value       int64           `json:"value"`
-		Type        string          `json:"type"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichBlockListItem
+	t := struct {
+		*alias
+		Blocks json.RawMessage `json:"blocks"`
+	}{alias: (*alias)(v)}
+
+	*v = RichBlockListItem{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichBlockListItem JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichBlockListItem JSON: %w", err)
 	}
 
-	v.Label = t.Label
 	v.Blocks, err = unmarshalRichBlockArray(t.Blocks)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Blocks: %w", err)
 	}
-	v.HasCheckbox = t.HasCheckbox
-	v.IsChecked = t.IsChecked
-	v.Value = t.Value
-	v.Type = t.Type
 
 	return nil
 }
@@ -13678,14 +12634,17 @@ type RichBlockParagraph struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichBlockParagraph) UnmarshalJSON(b []byte) error {
-	// All fields in RichBlockParagraph, with interface fields as json.RawMessage
-	type tmp struct {
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichBlockParagraph
+	t := struct {
+		*alias
 		Text json.RawMessage `json:"text"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = RichBlockParagraph{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichBlockParagraph JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichBlockParagraph JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
@@ -13762,22 +12721,23 @@ type RichBlockPreformatted struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichBlockPreformatted) UnmarshalJSON(b []byte) error {
-	// All fields in RichBlockPreformatted, with interface fields as json.RawMessage
-	type tmp struct {
-		Text     json.RawMessage `json:"text"`
-		Language string          `json:"language"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichBlockPreformatted
+	t := struct {
+		*alias
+		Text json.RawMessage `json:"text"`
+	}{alias: (*alias)(v)}
+
+	*v = RichBlockPreformatted{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichBlockPreformatted JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichBlockPreformatted JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
 	}
-	v.Language = t.Language
 
 	return nil
 }
@@ -13815,15 +12775,18 @@ type RichBlockPullQuotation struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichBlockPullQuotation) UnmarshalJSON(b []byte) error {
-	// All fields in RichBlockPullQuotation, with interface fields as json.RawMessage
-	type tmp struct {
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichBlockPullQuotation
+	t := struct {
+		*alias
 		Text   json.RawMessage `json:"text"`
 		Credit json.RawMessage `json:"credit"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = RichBlockPullQuotation{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichBlockPullQuotation JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichBlockPullQuotation JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
@@ -13871,22 +12834,23 @@ type RichBlockSectionHeading struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichBlockSectionHeading) UnmarshalJSON(b []byte) error {
-	// All fields in RichBlockSectionHeading, with interface fields as json.RawMessage
-	type tmp struct {
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichBlockSectionHeading
+	t := struct {
+		*alias
 		Text json.RawMessage `json:"text"`
-		Size int64           `json:"size"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = RichBlockSectionHeading{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichBlockSectionHeading JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichBlockSectionHeading JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
 	}
-	v.Size = t.Size
 
 	return nil
 }
@@ -13924,22 +12888,23 @@ type RichBlockSlideshow struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichBlockSlideshow) UnmarshalJSON(b []byte) error {
-	// All fields in RichBlockSlideshow, with interface fields as json.RawMessage
-	type tmp struct {
-		Blocks  json.RawMessage   `json:"blocks"`
-		Caption *RichBlockCaption `json:"caption"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichBlockSlideshow
+	t := struct {
+		*alias
+		Blocks json.RawMessage `json:"blocks"`
+	}{alias: (*alias)(v)}
+
+	*v = RichBlockSlideshow{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichBlockSlideshow JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichBlockSlideshow JSON: %w", err)
 	}
 
 	v.Blocks, err = unmarshalRichBlockArray(t.Blocks)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Blocks: %w", err)
 	}
-	v.Caption = t.Caption
 
 	return nil
 }
@@ -13983,24 +12948,19 @@ type RichBlockTable struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichBlockTable) UnmarshalJSON(b []byte) error {
-	// All fields in RichBlockTable, with interface fields as json.RawMessage
-	type tmp struct {
-		Cells      [][]RichBlockTableCell `json:"cells"`
-		IsBordered bool                   `json:"is_bordered"`
-		IsStriped  bool                   `json:"is_striped"`
-		IsCompact  bool                   `json:"is_compact"`
-		Caption    json.RawMessage        `json:"caption"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichBlockTable
+	t := struct {
+		*alias
+		Caption json.RawMessage `json:"caption"`
+	}{alias: (*alias)(v)}
+
+	*v = RichBlockTable{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichBlockTable JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichBlockTable JSON: %w", err)
 	}
 
-	v.Cells = t.Cells
-	v.IsBordered = t.IsBordered
-	v.IsStriped = t.IsStriped
-	v.IsCompact = t.IsCompact
 	v.Caption, err = unmarshalRichText(t.Caption)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Caption: %w", err)
@@ -14050,30 +13010,23 @@ type RichBlockTableCell struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichBlockTableCell) UnmarshalJSON(b []byte) error {
-	// All fields in RichBlockTableCell, with interface fields as json.RawMessage
-	type tmp struct {
-		Text     json.RawMessage `json:"text"`
-		IsHeader bool            `json:"is_header"`
-		Colspan  int64           `json:"colspan"`
-		Rowspan  int64           `json:"rowspan"`
-		Align    string          `json:"align"`
-		Valign   string          `json:"valign"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichBlockTableCell
+	t := struct {
+		*alias
+		Text json.RawMessage `json:"text"`
+	}{alias: (*alias)(v)}
+
+	*v = RichBlockTableCell{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichBlockTableCell JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichBlockTableCell JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
 	}
-	v.IsHeader = t.IsHeader
-	v.Colspan = t.Colspan
-	v.Rowspan = t.Rowspan
-	v.Align = t.Align
-	v.Valign = t.Valign
 
 	return nil
 }
@@ -14088,14 +13041,17 @@ type RichBlockThinking struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichBlockThinking) UnmarshalJSON(b []byte) error {
-	// All fields in RichBlockThinking, with interface fields as json.RawMessage
-	type tmp struct {
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichBlockThinking
+	t := struct {
+		*alias
 		Text json.RawMessage `json:"text"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = RichBlockThinking{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichBlockThinking JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichBlockThinking JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
@@ -14203,22 +13159,23 @@ type RichMessage struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichMessage) UnmarshalJSON(b []byte) error {
-	// All fields in RichMessage, with interface fields as json.RawMessage
-	type tmp struct {
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichMessage
+	t := struct {
+		*alias
 		Blocks json.RawMessage `json:"blocks"`
-		IsRtl  bool            `json:"is_rtl"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = RichMessage{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichMessage JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichMessage JSON: %w", err)
 	}
 
 	v.Blocks, err = unmarshalRichBlockArray(t.Blocks)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Blocks: %w", err)
 	}
-	v.IsRtl = t.IsRtl
 
 	return nil
 }
@@ -14253,40 +13210,23 @@ type RichMessageButton struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichMessageButton) UnmarshalJSON(b []byte) error {
-	// All fields in RichMessageButton, with interface fields as json.RawMessage
-	type tmp struct {
-		Text                         json.RawMessage              `json:"text"`
-		Style                        string                       `json:"style"`
-		Url                          string                       `json:"url"`
-		CallbackData                 string                       `json:"callback_data"`
-		WebApp                       *WebAppInfo                  `json:"web_app"`
-		LoginUrl                     *LoginUrl                    `json:"login_url"`
-		SwitchInlineQuery            *string                      `json:"switch_inline_query"`
-		SwitchInlineQueryCurrentChat *string                      `json:"switch_inline_query_current_chat"`
-		SwitchInlineQueryChosenChat  *SwitchInlineQueryChosenChat `json:"switch_inline_query_chosen_chat"`
-		CopyText                     *CopyTextButton              `json:"copy_text"`
-		Disabled                     *DisabledButton              `json:"disabled"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichMessageButton
+	t := struct {
+		*alias
+		Text json.RawMessage `json:"text"`
+	}{alias: (*alias)(v)}
+
+	*v = RichMessageButton{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichMessageButton JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichMessageButton JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
 	}
-	v.Style = t.Style
-	v.Url = t.Url
-	v.CallbackData = t.CallbackData
-	v.WebApp = t.WebApp
-	v.LoginUrl = t.LoginUrl
-	v.SwitchInlineQuery = t.SwitchInlineQuery
-	v.SwitchInlineQueryCurrentChat = t.SwitchInlineQueryCurrentChat
-	v.SwitchInlineQueryChosenChat = t.SwitchInlineQueryChosenChat
-	v.CopyText = t.CopyText
-	v.Disabled = t.Disabled
 
 	return nil
 }
@@ -14703,22 +13643,23 @@ type RichTextAnchorLink struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichTextAnchorLink) UnmarshalJSON(b []byte) error {
-	// All fields in RichTextAnchorLink, with interface fields as json.RawMessage
-	type tmp struct {
-		Text       json.RawMessage `json:"text"`
-		AnchorName string          `json:"anchor_name"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichTextAnchorLink
+	t := struct {
+		*alias
+		Text json.RawMessage `json:"text"`
+	}{alias: (*alias)(v)}
+
+	*v = RichTextAnchorLink{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichTextAnchorLink JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichTextAnchorLink JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
 	}
-	v.AnchorName = t.AnchorName
 
 	return nil
 }
@@ -14756,22 +13697,23 @@ type RichTextBankCardNumber struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichTextBankCardNumber) UnmarshalJSON(b []byte) error {
-	// All fields in RichTextBankCardNumber, with interface fields as json.RawMessage
-	type tmp struct {
-		Text           json.RawMessage `json:"text"`
-		BankCardNumber string          `json:"bank_card_number"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichTextBankCardNumber
+	t := struct {
+		*alias
+		Text json.RawMessage `json:"text"`
+	}{alias: (*alias)(v)}
+
+	*v = RichTextBankCardNumber{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichTextBankCardNumber JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichTextBankCardNumber JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
 	}
-	v.BankCardNumber = t.BankCardNumber
 
 	return nil
 }
@@ -14807,14 +13749,17 @@ type RichTextBold struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichTextBold) UnmarshalJSON(b []byte) error {
-	// All fields in RichTextBold, with interface fields as json.RawMessage
-	type tmp struct {
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichTextBold
+	t := struct {
+		*alias
 		Text json.RawMessage `json:"text"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = RichTextBold{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichTextBold JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichTextBold JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
@@ -14858,22 +13803,23 @@ type RichTextBotCommand struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichTextBotCommand) UnmarshalJSON(b []byte) error {
-	// All fields in RichTextBotCommand, with interface fields as json.RawMessage
-	type tmp struct {
-		Text       json.RawMessage `json:"text"`
-		BotCommand string          `json:"bot_command"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichTextBotCommand
+	t := struct {
+		*alias
+		Text json.RawMessage `json:"text"`
+	}{alias: (*alias)(v)}
+
+	*v = RichTextBotCommand{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichTextBotCommand JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichTextBotCommand JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
 	}
-	v.BotCommand = t.BotCommand
 
 	return nil
 }
@@ -14940,22 +13886,23 @@ type RichTextCashtag struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichTextCashtag) UnmarshalJSON(b []byte) error {
-	// All fields in RichTextCashtag, with interface fields as json.RawMessage
-	type tmp struct {
-		Text    json.RawMessage `json:"text"`
-		Cashtag string          `json:"cashtag"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichTextCashtag
+	t := struct {
+		*alias
+		Text json.RawMessage `json:"text"`
+	}{alias: (*alias)(v)}
+
+	*v = RichTextCashtag{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichTextCashtag JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichTextCashtag JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
 	}
-	v.Cashtag = t.Cashtag
 
 	return nil
 }
@@ -14991,14 +13938,17 @@ type RichTextCode struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichTextCode) UnmarshalJSON(b []byte) error {
-	// All fields in RichTextCode, with interface fields as json.RawMessage
-	type tmp struct {
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichTextCode
+	t := struct {
+		*alias
 		Text json.RawMessage `json:"text"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = RichTextCode{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichTextCode JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichTextCode JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
@@ -15075,24 +14025,23 @@ type RichTextDateTime struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichTextDateTime) UnmarshalJSON(b []byte) error {
-	// All fields in RichTextDateTime, with interface fields as json.RawMessage
-	type tmp struct {
-		Text           json.RawMessage `json:"text"`
-		UnixTime       int64           `json:"unix_time"`
-		DateTimeFormat string          `json:"date_time_format"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichTextDateTime
+	t := struct {
+		*alias
+		Text json.RawMessage `json:"text"`
+	}{alias: (*alias)(v)}
+
+	*v = RichTextDateTime{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichTextDateTime JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichTextDateTime JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
 	}
-	v.UnixTime = t.UnixTime
-	v.DateTimeFormat = t.DateTimeFormat
 
 	return nil
 }
@@ -15130,22 +14079,23 @@ type RichTextEmailAddress struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichTextEmailAddress) UnmarshalJSON(b []byte) error {
-	// All fields in RichTextEmailAddress, with interface fields as json.RawMessage
-	type tmp struct {
-		Text         json.RawMessage `json:"text"`
-		EmailAddress string          `json:"email_address"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichTextEmailAddress
+	t := struct {
+		*alias
+		Text json.RawMessage `json:"text"`
+	}{alias: (*alias)(v)}
+
+	*v = RichTextEmailAddress{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichTextEmailAddress JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichTextEmailAddress JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
 	}
-	v.EmailAddress = t.EmailAddress
 
 	return nil
 }
@@ -15183,22 +14133,23 @@ type RichTextHashtag struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichTextHashtag) UnmarshalJSON(b []byte) error {
-	// All fields in RichTextHashtag, with interface fields as json.RawMessage
-	type tmp struct {
-		Text    json.RawMessage `json:"text"`
-		Hashtag string          `json:"hashtag"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichTextHashtag
+	t := struct {
+		*alias
+		Text json.RawMessage `json:"text"`
+	}{alias: (*alias)(v)}
+
+	*v = RichTextHashtag{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichTextHashtag JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichTextHashtag JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
 	}
-	v.Hashtag = t.Hashtag
 
 	return nil
 }
@@ -15234,14 +14185,17 @@ type RichTextItalic struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichTextItalic) UnmarshalJSON(b []byte) error {
-	// All fields in RichTextItalic, with interface fields as json.RawMessage
-	type tmp struct {
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichTextItalic
+	t := struct {
+		*alias
 		Text json.RawMessage `json:"text"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = RichTextItalic{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichTextItalic JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichTextItalic JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
@@ -15283,14 +14237,17 @@ type RichTextMarked struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichTextMarked) UnmarshalJSON(b []byte) error {
-	// All fields in RichTextMarked, with interface fields as json.RawMessage
-	type tmp struct {
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichTextMarked
+	t := struct {
+		*alias
 		Text json.RawMessage `json:"text"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = RichTextMarked{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichTextMarked JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichTextMarked JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
@@ -15363,22 +14320,23 @@ type RichTextMention struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichTextMention) UnmarshalJSON(b []byte) error {
-	// All fields in RichTextMention, with interface fields as json.RawMessage
-	type tmp struct {
-		Text     json.RawMessage `json:"text"`
-		Username string          `json:"username"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichTextMention
+	t := struct {
+		*alias
+		Text json.RawMessage `json:"text"`
+	}{alias: (*alias)(v)}
+
+	*v = RichTextMention{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichTextMention JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichTextMention JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
 	}
-	v.Username = t.Username
 
 	return nil
 }
@@ -15416,22 +14374,23 @@ type RichTextPhoneNumber struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichTextPhoneNumber) UnmarshalJSON(b []byte) error {
-	// All fields in RichTextPhoneNumber, with interface fields as json.RawMessage
-	type tmp struct {
-		Text        json.RawMessage `json:"text"`
-		PhoneNumber string          `json:"phone_number"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichTextPhoneNumber
+	t := struct {
+		*alias
+		Text json.RawMessage `json:"text"`
+	}{alias: (*alias)(v)}
+
+	*v = RichTextPhoneNumber{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichTextPhoneNumber JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichTextPhoneNumber JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
 	}
-	v.PhoneNumber = t.PhoneNumber
 
 	return nil
 }
@@ -15469,22 +14428,23 @@ type RichTextReference struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichTextReference) UnmarshalJSON(b []byte) error {
-	// All fields in RichTextReference, with interface fields as json.RawMessage
-	type tmp struct {
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichTextReference
+	t := struct {
+		*alias
 		Text json.RawMessage `json:"text"`
-		Name string          `json:"name"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = RichTextReference{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichTextReference JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichTextReference JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
 	}
-	v.Name = t.Name
 
 	return nil
 }
@@ -15522,22 +14482,23 @@ type RichTextReferenceLink struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichTextReferenceLink) UnmarshalJSON(b []byte) error {
-	// All fields in RichTextReferenceLink, with interface fields as json.RawMessage
-	type tmp struct {
-		Text          json.RawMessage `json:"text"`
-		ReferenceName string          `json:"reference_name"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichTextReferenceLink
+	t := struct {
+		*alias
+		Text json.RawMessage `json:"text"`
+	}{alias: (*alias)(v)}
+
+	*v = RichTextReferenceLink{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichTextReferenceLink JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichTextReferenceLink JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
 	}
-	v.ReferenceName = t.ReferenceName
 
 	return nil
 }
@@ -15573,14 +14534,17 @@ type RichTextSpoiler struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichTextSpoiler) UnmarshalJSON(b []byte) error {
-	// All fields in RichTextSpoiler, with interface fields as json.RawMessage
-	type tmp struct {
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichTextSpoiler
+	t := struct {
+		*alias
 		Text json.RawMessage `json:"text"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = RichTextSpoiler{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichTextSpoiler JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichTextSpoiler JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
@@ -15622,14 +14586,17 @@ type RichTextStrikethrough struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichTextStrikethrough) UnmarshalJSON(b []byte) error {
-	// All fields in RichTextStrikethrough, with interface fields as json.RawMessage
-	type tmp struct {
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichTextStrikethrough
+	t := struct {
+		*alias
 		Text json.RawMessage `json:"text"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = RichTextStrikethrough{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichTextStrikethrough JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichTextStrikethrough JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
@@ -15671,14 +14638,17 @@ type RichTextSubscript struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichTextSubscript) UnmarshalJSON(b []byte) error {
-	// All fields in RichTextSubscript, with interface fields as json.RawMessage
-	type tmp struct {
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichTextSubscript
+	t := struct {
+		*alias
 		Text json.RawMessage `json:"text"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = RichTextSubscript{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichTextSubscript JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichTextSubscript JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
@@ -15720,14 +14690,17 @@ type RichTextSuperscript struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichTextSuperscript) UnmarshalJSON(b []byte) error {
-	// All fields in RichTextSuperscript, with interface fields as json.RawMessage
-	type tmp struct {
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichTextSuperscript
+	t := struct {
+		*alias
 		Text json.RawMessage `json:"text"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = RichTextSuperscript{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichTextSuperscript JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichTextSuperscript JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
@@ -15771,22 +14744,23 @@ type RichTextTextMention struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichTextTextMention) UnmarshalJSON(b []byte) error {
-	// All fields in RichTextTextMention, with interface fields as json.RawMessage
-	type tmp struct {
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichTextTextMention
+	t := struct {
+		*alias
 		Text json.RawMessage `json:"text"`
-		User User            `json:"user"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = RichTextTextMention{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichTextTextMention JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichTextTextMention JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
 	}
-	v.User = t.User
 
 	return nil
 }
@@ -15824,22 +14798,23 @@ type RichTextTonAddress struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichTextTonAddress) UnmarshalJSON(b []byte) error {
-	// All fields in RichTextTonAddress, with interface fields as json.RawMessage
-	type tmp struct {
-		Text    json.RawMessage `json:"text"`
-		Address string          `json:"address"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichTextTonAddress
+	t := struct {
+		*alias
+		Text json.RawMessage `json:"text"`
+	}{alias: (*alias)(v)}
+
+	*v = RichTextTonAddress{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichTextTonAddress JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichTextTonAddress JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
 	}
-	v.Address = t.Address
 
 	return nil
 }
@@ -15875,14 +14850,17 @@ type RichTextUnderline struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichTextUnderline) UnmarshalJSON(b []byte) error {
-	// All fields in RichTextUnderline, with interface fields as json.RawMessage
-	type tmp struct {
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichTextUnderline
+	t := struct {
+		*alias
 		Text json.RawMessage `json:"text"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = RichTextUnderline{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichTextUnderline JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichTextUnderline JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
@@ -15926,22 +14904,23 @@ type RichTextUrl struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *RichTextUrl) UnmarshalJSON(b []byte) error {
-	// All fields in RichTextUrl, with interface fields as json.RawMessage
-	type tmp struct {
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias RichTextUrl
+	t := struct {
+		*alias
 		Text json.RawMessage `json:"text"`
-		Url  string          `json:"url"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = RichTextUrl{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal RichTextUrl JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal RichTextUrl JSON: %w", err)
 	}
 
 	v.Text, err = unmarshalRichText(t.Text)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Text: %w", err)
 	}
-	v.Url = t.Url
 
 	return nil
 }
@@ -16017,28 +14996,23 @@ type SharedWidgetQuery struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *SharedWidgetQuery) UnmarshalJSON(b []byte) error {
-	// All fields in SharedWidgetQuery, with interface fields as json.RawMessage
-	type tmp struct {
-		Id       string          `json:"id"`
-		From     User            `json:"from"`
-		Type     json.RawMessage `json:"type"`
-		Data     string          `json:"data"`
-		WidgetId string          `json:"widget_id"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias SharedWidgetQuery
+	t := struct {
+		*alias
+		Type json.RawMessage `json:"type"`
+	}{alias: (*alias)(v)}
+
+	*v = SharedWidgetQuery{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal SharedWidgetQuery JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal SharedWidgetQuery JSON: %w", err)
 	}
 
-	v.Id = t.Id
-	v.From = t.From
 	v.Type, err = unmarshalWidgetQueryType(t.Type)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Type: %w", err)
 	}
-	v.Data = t.Data
-	v.WidgetId = t.WidgetId
 
 	return nil
 }
@@ -16117,25 +15091,20 @@ type StarTransaction struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *StarTransaction) UnmarshalJSON(b []byte) error {
-	// All fields in StarTransaction, with interface fields as json.RawMessage
-	type tmp struct {
-		Id             string          `json:"id"`
-		Amount         int64           `json:"amount"`
-		NanostarAmount int64           `json:"nanostar_amount"`
-		Date           int64           `json:"date"`
-		Source         json.RawMessage `json:"source"`
-		Receiver       json.RawMessage `json:"receiver"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias StarTransaction
+	t := struct {
+		*alias
+		Source   json.RawMessage `json:"source"`
+		Receiver json.RawMessage `json:"receiver"`
+	}{alias: (*alias)(v)}
+
+	*v = StarTransaction{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal StarTransaction JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal StarTransaction JSON: %w", err)
 	}
 
-	v.Id = t.Id
-	v.Amount = t.Amount
-	v.NanostarAmount = t.NanostarAmount
-	v.Date = t.Date
 	v.Source, err = unmarshalTransactionPartner(t.Source)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Source: %w", err)
@@ -16645,28 +15614,23 @@ type TextQuote struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *TextQuote) UnmarshalJSON(b []byte) error {
-	// All fields in TextQuote, with interface fields as json.RawMessage
-	type tmp struct {
-		Text      string          `json:"text"`
-		Entities  []MessageEntity `json:"entities"`
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias TextQuote
+	t := struct {
+		*alias
 		RichTexts json.RawMessage `json:"rich_texts"`
-		Position  int64           `json:"position"`
-		IsManual  bool            `json:"is_manual"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = TextQuote{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal TextQuote JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal TextQuote JSON: %w", err)
 	}
 
-	v.Text = t.Text
-	v.Entities = t.Entities
 	v.RichTexts, err = unmarshalRichTextArray(t.RichTexts)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field RichTexts: %w", err)
 	}
-	v.Position = t.Position
-	v.IsManual = t.IsManual
 
 	return nil
 }
@@ -17027,14 +15991,17 @@ type TransactionPartnerFragment struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *TransactionPartnerFragment) UnmarshalJSON(b []byte) error {
-	// All fields in TransactionPartnerFragment, with interface fields as json.RawMessage
-	type tmp struct {
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias TransactionPartnerFragment
+	t := struct {
+		*alias
 		WithdrawalState json.RawMessage `json:"withdrawal_state"`
-	}
-	t := tmp{}
+	}{alias: (*alias)(v)}
+
+	*v = TransactionPartnerFragment{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal TransactionPartnerFragment JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal TransactionPartnerFragment JSON: %w", err)
 	}
 
 	v.WithdrawalState, err = unmarshalRevenueWithdrawalState(t.WithdrawalState)
@@ -17203,36 +16170,23 @@ type TransactionPartnerUser struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *TransactionPartnerUser) UnmarshalJSON(b []byte) error {
-	// All fields in TransactionPartnerUser, with interface fields as json.RawMessage
-	type tmp struct {
-		TransactionType             string          `json:"transaction_type"`
-		User                        User            `json:"user"`
-		Affiliate                   *AffiliateInfo  `json:"affiliate"`
-		InvoicePayload              string          `json:"invoice_payload"`
-		SubscriptionPeriod          int64           `json:"subscription_period"`
-		PaidMedia                   json.RawMessage `json:"paid_media"`
-		PaidMediaPayload            string          `json:"paid_media_payload"`
-		Gift                        *Gift           `json:"gift"`
-		PremiumSubscriptionDuration int64           `json:"premium_subscription_duration"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias TransactionPartnerUser
+	t := struct {
+		*alias
+		PaidMedia json.RawMessage `json:"paid_media"`
+	}{alias: (*alias)(v)}
+
+	*v = TransactionPartnerUser{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal TransactionPartnerUser JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal TransactionPartnerUser JSON: %w", err)
 	}
 
-	v.TransactionType = t.TransactionType
-	v.User = t.User
-	v.Affiliate = t.Affiliate
-	v.InvoicePayload = t.InvoicePayload
-	v.SubscriptionPeriod = t.SubscriptionPeriod
 	v.PaidMedia, err = unmarshalPaidMediaArray(t.PaidMedia)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field PaidMedia: %w", err)
 	}
-	v.PaidMediaPayload = t.PaidMediaPayload
-	v.Gift = t.Gift
-	v.PremiumSubscriptionDuration = t.PremiumSubscriptionDuration
 
 	return nil
 }
@@ -17760,38 +16714,23 @@ type WidgetQuery struct {
 
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *WidgetQuery) UnmarshalJSON(b []byte) error {
-	// All fields in WidgetQuery, with interface fields as json.RawMessage
-	type tmp struct {
-		Id              string          `json:"id"`
-		From            User            `json:"from"`
-		Chat            *Chat           `json:"chat"`
-		MessageId       int64           `json:"message_id"`
-		InlineMessageId string          `json:"inline_message_id"`
-		ChatInstance    string          `json:"chat_instance"`
-		ChatType        string          `json:"chat_type"`
-		Type            json.RawMessage `json:"type"`
-		Data            string          `json:"data"`
-		WidgetId        string          `json:"widget_id"`
-	}
-	t := tmp{}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias WidgetQuery
+	t := struct {
+		*alias
+		Type json.RawMessage `json:"type"`
+	}{alias: (*alias)(v)}
+
+	*v = WidgetQuery{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal WidgetQuery JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal WidgetQuery JSON: %w", err)
 	}
 
-	v.Id = t.Id
-	v.From = t.From
-	v.Chat = t.Chat
-	v.MessageId = t.MessageId
-	v.InlineMessageId = t.InlineMessageId
-	v.ChatInstance = t.ChatInstance
-	v.ChatType = t.ChatType
 	v.Type, err = unmarshalWidgetQueryType(t.Type)
 	if err != nil {
 		return fmt.Errorf("failed to unmarshal custom JSON field Type: %w", err)
 	}
-	v.Data = t.Data
-	v.WidgetId = t.WidgetId
 
 	return nil
 }

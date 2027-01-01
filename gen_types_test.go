@@ -58,3 +58,54 @@ func TestUnmarshalMessage_UnknownRichBlockType(t *testing.T) {
 		t.Fatalf("expected unknown raw type 'THIS IS NEW', got %q", unknown.GetType())
 	}
 }
+
+// A typical group message update: a reply, with entities, forwarded from a user, with a pinned message.
+const exampleUpdateJSON = `{
+	"update_id": 123456789,
+	"message": {
+		"message_id": 1001,
+		"from": {"id": 11111111, "is_bot": false, "first_name": "Alice", "username": "alice", "language_code": "en"},
+		"chat": {"id": -1001234567890, "title": "Some Group", "username": "somegroup", "type": "supergroup"},
+		"date": 1767225600,
+		"forward_origin": {"type": "user", "date": 1767225000, "sender_user": {"id": 22222222, "is_bot": false, "first_name": "Bob"}},
+		"reply_to_message": {
+			"message_id": 1000,
+			"from": {"id": 33333333, "is_bot": false, "first_name": "Carol", "username": "carol"},
+			"chat": {"id": -1001234567890, "title": "Some Group", "username": "somegroup", "type": "supergroup"},
+			"date": 1767225500,
+			"text": "Has anyone seen the new release notes? https://example.com/notes",
+			"entities": [{"type": "url", "offset": 39, "length": 25}]
+		},
+		"text": "/notes@MyBot yes, they look good! #release",
+		"entities": [{"type": "bot_command", "offset": 0, "length": 12}, {"type": "hashtag", "offset": 34, "length": 8}]
+	}
+}`
+
+func TestUnmarshalMessageInterfaceFields(t *testing.T) {
+	var u Update
+	if err := json.Unmarshal([]byte(exampleUpdateJSON), &u); err != nil {
+		t.Fatalf("failed to unmarshal update: %v", err)
+	}
+
+	m := u.Message
+	if m.MessageId != 1001 || m.From.Username != "alice" || m.Chat.Id != -1001234567890 || len(m.Entities) != 2 {
+		t.Errorf("unexpected message fields: %+v", m)
+	}
+	if origin, ok := m.ForwardOrigin.(MessageOriginUser); !ok || origin.SenderUser.FirstName != "Bob" {
+		t.Errorf("unexpected forward origin: %#v", m.ForwardOrigin)
+	}
+	if m.ReplyToMessage == nil || m.ReplyToMessage.From.Username != "carol" || len(m.ReplyToMessage.Entities) != 1 {
+		t.Errorf("unexpected reply: %+v", m.ReplyToMessage)
+	}
+
+	// Unmarshalling into an existing message replaces it entirely.
+	if err := json.Unmarshal([]byte(`{"message_id": 2, "pinned_message": {"chat": {"id": 1, "type": "private"}, "message_id": 3, "date": 0}}`), m); err != nil {
+		t.Fatalf("failed to unmarshal message: %v", err)
+	}
+	if m.MessageId != 2 || m.Text != "" || m.From != nil || m.ForwardOrigin != nil || m.ReplyToMessage != nil {
+		t.Errorf("expected previous fields to be cleared: %+v", m)
+	}
+	if pinned, ok := m.PinnedMessage.(InaccessibleMessage); !ok || pinned.MessageId != 3 {
+		t.Errorf("unexpected pinned message: %#v", m.PinnedMessage)
+	}
+}

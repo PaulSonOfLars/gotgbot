@@ -3,6 +3,7 @@ package handlers
 import (
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/PaulSonOfLars/gotgbot/v2"
@@ -113,6 +114,12 @@ func (c Command) checkMessage(b *gotgbot.Bot, msg *gotgbot.Message) bool {
 
 // matchesText checks whether the first word of the text is this command, and that it doesn't target another bot.
 func (c Command) matchesText(b *gotgbot.Bot, text string) bool {
+	// Cheap early exit for non-commands; lowercased to match the ToLower below.
+	first, _ := utf8.DecodeRuneInString(text)
+	if !slices.Contains(c.Triggers, unicode.ToLower(first)) {
+		return false
+	}
+
 	// Find the end of the first field without scanning the whole string
 	end := strings.IndexAny(text, " \t\n\v\f\r")
 	var firstField string

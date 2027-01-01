@@ -10,8 +10,10 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -474,10 +476,13 @@ func TestFileUploadFollowsRedirect(t *testing.T) {
 // Regression test for https://github.com/PaulSonOfLars/gotgbot/issues/322: non-seekable files nested within other
 // values must not be silently resent as empty files when a request is redirected.
 func TestNonSeekableNestedFileNotResentOnRedirect(t *testing.T) {
-	var redirectedHit bool
+	var delivered atomic.Bool
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/redirected") {
-			redirectedHit = true
+			// The resent body fails part way through, so the file should never arrive.
+			if _, _, err := r.FormFile("media_0"); err == nil {
+				delivered.Store(true)
+			}
 			w.Write([]byte(`{"ok":true,"result":true}`))
 			return
 		}
@@ -493,34 +498,128 @@ func TestNonSeekableNestedFileNotResentOnRedirect(t *testing.T) {
 	}
 
 	_, err := bot.RequestWithContext(context.Background(), "token", "sendMediaGroup", params, &RequestOpts{APIURL: ts.URL})
-	if err == nil {
-		t.Fatal("expected an error, as non-seekable request bodies cannot follow redirects")
+	if !errors.Is(err, ErrFileAlreadyRead) {
+		t.Fatalf("expected ErrFileAlreadyRead, as non-seekable files cannot be resent; got: %v", err)
 	}
-	if redirectedHit {
-		t.Fatal("redirect should not have been followed with a non-seekable body")
+	if delivered.Load() {
+		t.Fatal("redirect should not have resent the non-seekable file")
 	}
 }
 
-// customAttach is an Attach implementation unknown to the library, which cannot report whether it is seekable.
+// A non-seekable FileReader reused for a second request must fail, rather than silently sending an empty file.
+func TestNonSeekableFileReaderReuse(t *testing.T) {
+	file := InputFileByReader("doc.txt", nonSeekableReader{bytes.NewReader([]byte("hello"))})
+	for i, wantErr := range []bool{false, true} {
+		req, err := (&BaseBotClient{}).buildRequest(context.Background(), map[string]any{"document": file}, "token", "sendDocument", nil)
+		if err != nil {
+			t.Fatalf("unexpected error building request %d: %v", i, err)
+		}
+		body, err := io.ReadAll(req.Body)
+		if !wantErr {
+			if err != nil {
+				t.Fatalf("unexpected error reading request %d: %v", i, err)
+			}
+			if got := extractFileFromMultipart(t, req.Header.Get("Content-Type"), body, "document"); string(got) != "hello" {
+				t.Errorf("unexpected file contents for request %d: %q", i, got)
+			}
+		} else if !errors.Is(err, ErrFileAlreadyRead) {
+			t.Errorf("expected request %d to fail with ErrFileAlreadyRead, got: %v", i, err)
+		}
+	}
+}
+
+// An *os.File for a pipe is an io.Seeker which can't seek; it must still be sent once, but never resent.
+func TestPipeFileSentOnce(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("failed to create pipe: %v", err)
+	}
+	defer r.Close()
+	go func() {
+		_, _ = w.Write([]byte("hello"))
+		_ = w.Close()
+	}()
+
+	params := map[string]any{"document": InputFileByReader("doc.txt", r)}
+	req, err := (&BaseBotClient{}).buildRequest(context.Background(), params, "token", "sendDocument", nil)
+	if err != nil {
+		t.Fatalf("unexpected error building request: %v", err)
+	}
+	body, err := io.ReadAll(req.Body)
+	if err != nil {
+		t.Fatalf("failed to read original body: %v", err)
+	}
+	if got := extractFileFromMultipart(t, req.Header.Get("Content-Type"), body, "document"); string(got) != "hello" {
+		t.Errorf("unexpected file contents: %q", got)
+	}
+
+	retryBody, err := req.GetBody()
+	if err != nil {
+		t.Fatalf("GetBody returned error: %v", err)
+	}
+	if _, err := io.ReadAll(retryBody); !errors.Is(err, ErrFileAlreadyRead) {
+		t.Errorf("expected retry body to fail with ErrFileAlreadyRead, got: %v", err)
+	}
+}
+
+// GetBody can be called while the previous body is still being written; the two must never read the same file at
+// once (run with -race).
+func TestGetBodyWhilePreviousBodyWriting(t *testing.T) {
+	fileContents := bytes.Repeat([]byte("0123456789"), 100_000) // Large enough that the first body is mid-write.
+	params := map[string]any{
+		"media": InputMedias{InputMediaPhoto{Media: InputFileByReader("photo.jpg", bytes.NewReader(fileContents))}},
+	}
+
+	req, err := (&BaseBotClient{}).buildRequest(context.Background(), params, "token", "sendMediaGroup", nil)
+	if err != nil {
+		t.Fatalf("unexpected error building request: %v", err)
+	}
+	contentType := req.Header.Get("Content-Type")
+
+	// Partially read the first body, as a transport might before the connection fails.
+	if _, err := io.ReadFull(req.Body, make([]byte, 1024)); err != nil {
+		t.Fatalf("failed to partially read original body: %v", err)
+	}
+
+	for range 2 {
+		retryBody, err := req.GetBody()
+		if err != nil {
+			t.Fatalf("GetBody returned error: %v", err)
+		}
+		retryBodyBytes, err := io.ReadAll(retryBody)
+		if err != nil {
+			t.Fatalf("failed to read retry body: %v", err)
+		}
+		if got := extractFileFromMultipart(t, contentType, retryBodyBytes, "media_0"); !bytes.Equal(got, fileContents) {
+			t.Errorf("retried file does not match original: got %d bytes, want %d", len(got), len(fileContents))
+		}
+	}
+
+	if _, err := io.ReadAll(req.Body); !errors.Is(err, io.ErrClosedPipe) {
+		t.Errorf("expected original body to be closed, got: %v", err)
+	}
+}
+
+// customAttach is an Attach implementation unknown to the library.
 type customAttach struct{}
 
 func (customAttach) Attach(string, *multipart.Writer) error { return nil }
 
-func TestAllFilesSeekable(t *testing.T) {
+// Resent bodies must contain every seekable file, and fail for any non-seekable one, however deeply nested.
+func TestGetBodyResendsOnlySeekableFiles(t *testing.T) {
 	seekable := func() InputFile { return InputFileByReader("f", bytes.NewReader([]byte("data"))) }
 	nonSeekable := func() InputFile { return InputFileByReader("f", nonSeekableReader{bytes.NewReader([]byte("data"))}) }
 
 	tests := []struct {
 		name   string
 		params map[string]any
-		want   bool
+		want   bool // whether the body can be resent
 	}{
 		{name: "nil params", params: nil, want: true},
 		{name: "no files", params: map[string]any{"chat_id": int64(1), "text": "hi"}, want: true},
 		{name: "file by url", params: map[string]any{"photo": InputFileByURL("https://example.com/a.png")}, want: true},
 		{name: "file by id", params: map[string]any{"photo": InputFileByID("abc")}, want: true},
 		{name: "nil interface value", params: map[string]any{"photo": InputFile(nil)}, want: true},
-		{name: "unknown attach implementation", params: map[string]any{"custom": customAttach{}}, want: false},
 		{name: "top-level seekable", params: map[string]any{"photo": seekable()}, want: true},
 		{name: "top-level non-seekable", params: map[string]any{"photo": nonSeekable()}, want: false},
 		{
@@ -565,16 +664,148 @@ func TestAllFilesSeekable(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := allFilesSeekable(tt.params); got != tt.want {
-				t.Errorf("allFilesSeekable() = %v, want %v", got, tt.want)
-			}
-
 			req, err := (&BaseBotClient{}).buildRequest(context.Background(), tt.params, "token", "method", nil)
 			if err != nil {
 				t.Fatalf("unexpected error building request: %v", err)
 			}
-			if (req.GetBody != nil) != tt.want {
-				t.Errorf("GetBody set = %v, want %v", req.GetBody != nil, tt.want)
+			if _, err := io.ReadAll(req.Body); err != nil {
+				t.Fatalf("failed to read original body: %v", err)
+			}
+
+			retryBody, err := req.GetBody()
+			if err != nil {
+				t.Fatalf("GetBody returned error: %v", err)
+			}
+			_, err = io.ReadAll(retryBody)
+			if tt.want && err != nil {
+				t.Errorf("expected retry body to be resent, got: %v", err)
+			}
+			if !tt.want && !errors.Is(err, ErrFileAlreadyRead) {
+				t.Errorf("expected retry body to fail with ErrFileAlreadyRead, got: %v", err)
+			}
+		})
+	}
+}
+
+func BenchmarkRequestHTTP2(b *testing.B) {
+	ts := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.ProtoMajor != 2 {
+			http.Error(w, "expected HTTP/2", http.StatusBadRequest)
+			return
+		}
+		if err := r.ParseMultipartForm(1 << 20); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		_, _ = w.Write([]byte(`{"ok":true,"result":true}`))
+	}))
+	ts.EnableHTTP2 = true
+	ts.StartTLS()
+	defer ts.Close()
+
+	bot := &BaseBotClient{Client: *ts.Client(), DefaultRequestOpts: &RequestOpts{APIURL: ts.URL}}
+	b.ReportAllocs()
+	for b.Loop() {
+		params := map[string]any{
+			"chat_id":                     int64(-1001234567890),
+			"text":                        "Hello there, this is a fairly typical message reply.",
+			"reply_parameters":            ReplyParameters{MessageId: 1234},
+			"link_preview_options":        LinkPreviewOptions{IsDisabled: true},
+			"allow_sending_without_reply": true,
+		}
+		if _, err := bot.RequestWithContext(context.Background(), "token", "sendMessage", params, nil); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func TestHasFileData(t *testing.T) {
+	tests := []struct {
+		name   string
+		params map[string]any
+		want   bool
+	}{
+		{name: "no params", params: nil, want: false},
+		{name: "simple values", params: map[string]any{"chat_id": int64(1), "text": "hi", "reply_parameters": ReplyParameters{MessageId: 1}}, want: false},
+		{name: "file by id", params: map[string]any{"photo": InputFileByID("some-file-id")}, want: false},
+		{name: "file by url", params: map[string]any{"photo": InputFileByURL("https://example.com/a.png")}, want: false},
+		{name: "nil file reader", params: map[string]any{"photo": (*FileReader)(nil)}, want: false},
+		{name: "file by reader", params: map[string]any{"photo": InputFileByReader("a.png", bytes.NewReader([]byte("a")))}, want: true},
+		{name: "nested attach", params: map[string]any{"media": InputMedias{InputMediaPhoto{Media: InputFileByID("id")}}}, want: true},
+		{name: "custom attach", params: map[string]any{"thing": customAttach{}}, want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := hasFileData(tt.params); got != tt.want {
+				t.Errorf("hasFileData() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestBuildRequestWithoutFilesIsBuffered(t *testing.T) {
+	params := map[string]any{"chat_id": int64(123), "text": "hello", "photo": InputFileByID("some-file-id")}
+
+	req, err := (&BaseBotClient{}).buildRequest(context.Background(), params, "test-token", "sendPhoto", nil)
+	if err != nil {
+		t.Fatalf("unexpected error building request: %v", err)
+	}
+	if req.ContentLength <= 0 {
+		t.Errorf("expected a known content length, got %d", req.ContentLength)
+	}
+	if req.GetBody == nil {
+		t.Fatal("GetBody should be set for buffered requests")
+	}
+
+	for _, getBody := range []func() (io.ReadCloser, error){
+		func() (io.ReadCloser, error) { return req.Body, nil },
+		req.GetBody,
+	} {
+		body, err := getBody()
+		if err != nil {
+			t.Fatalf("failed to get body: %v", err)
+		}
+
+		r, err := http.NewRequestWithContext(context.Background(), http.MethodPost, "/", body)
+		if err != nil {
+			t.Fatalf("failed to build parse request: %v", err)
+		}
+		r.Header.Set("Content-Type", req.Header.Get("Content-Type"))
+		if err := r.ParseMultipartForm(1 << 20); err != nil {
+			t.Fatalf("failed to parse body: %v", err)
+		}
+		for k, want := range map[string]string{"chat_id": "123", "text": "hello", "photo": "some-file-id"} {
+			if got := r.FormValue(k); got != want {
+				t.Errorf("unexpected value for %s: got %q, want %q", k, got, want)
+			}
+		}
+	}
+}
+
+func TestRequestWithoutFilesFollowsRedirect(t *testing.T) {
+	for _, code := range []int{http.StatusTemporaryRedirect, http.StatusPermanentRedirect} {
+		t.Run(strconv.Itoa(code), func(t *testing.T) {
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if !strings.HasSuffix(r.URL.Path, "/redirected") {
+					http.Redirect(w, r, "/redirected", code)
+					return
+				}
+				if err := r.ParseMultipartForm(1 << 20); err != nil {
+					fmt.Fprintf(w, `{"ok":false,"error_code":400,"description":%q}`, "multipart parse error: "+err.Error())
+					return
+				}
+				if r.FormValue("chat_id") != "123" || r.FormValue("text") != "hello" {
+					fmt.Fprintf(w, `{"ok":false,"error_code":400,"description":%q}`, "unexpected form: "+fmt.Sprint(r.MultipartForm.Value))
+					return
+				}
+				_, _ = w.Write([]byte(`{"ok":true,"result":true}`))
+			}))
+			defer ts.Close()
+
+			bot := &BaseBotClient{Client: *ts.Client()}
+			params := map[string]any{"chat_id": int64(123), "text": "hello"}
+			if _, err := bot.RequestWithContext(context.Background(), "token", "sendMessage", params, &RequestOpts{APIURL: ts.URL}); err != nil {
+				t.Fatalf("unexpected error: %v", err)
 			}
 		})
 	}
