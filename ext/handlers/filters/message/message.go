@@ -47,13 +47,14 @@ func ForwardFromUserID(id int64) filters.Message {
 	}
 }
 
+// ForwardFromChatID matches a forwarded channel post or a message sent on behalf of a chat.
 func ForwardFromChatID(id int64) filters.Message {
 	return func(m *gotgbot.Message) bool {
 		if m.ForwardOrigin == nil {
 			return false
 		}
-		c := m.ForwardOrigin.MergeMessageOrigin().Chat
-		return c != nil && c.Id == id
+		origin := m.ForwardOrigin.MergeMessageOrigin()
+		return (origin.Chat != nil && origin.Chat.Id == id) || (origin.SenderChat != nil && origin.SenderChat.Id == id)
 	}
 }
 

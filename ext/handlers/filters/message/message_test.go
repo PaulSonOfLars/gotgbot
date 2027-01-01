@@ -73,3 +73,27 @@ func TestWidgetFilter(t *testing.T) {
 		t.Errorf("expected true for message with widget")
 	}
 }
+
+func TestForwardFromChatID(t *testing.T) {
+	tests := []struct {
+		name   string
+		origin gotgbot.MessageOrigin
+		want   bool
+	}{
+		{name: "matching channel", origin: gotgbot.MessageOriginChannel{Chat: gotgbot.Chat{Id: -123}}, want: true},
+		{name: "different channel", origin: gotgbot.MessageOriginChannel{Chat: gotgbot.Chat{Id: -456}}},
+		{name: "matching sender chat", origin: gotgbot.MessageOriginChat{SenderChat: gotgbot.Chat{Id: -123}}, want: true},
+		{name: "different sender chat", origin: gotgbot.MessageOriginChat{SenderChat: gotgbot.Chat{Id: -456}}},
+		{name: "user origin", origin: gotgbot.MessageOriginUser{SenderUser: gotgbot.User{Id: -123}}},
+		{name: "hidden user origin", origin: gotgbot.MessageOriginHiddenUser{SenderUserName: "someone"}},
+		{name: "not forwarded"},
+	}
+	filter := ForwardFromChatID(-123)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := filter(&gotgbot.Message{ForwardOrigin: tt.origin}); got != tt.want {
+				t.Errorf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
