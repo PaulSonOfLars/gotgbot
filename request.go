@@ -1,6 +1,7 @@
 package gotgbot
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -14,6 +15,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -178,18 +180,39 @@ func (bot *BaseBotClient) RequestWithContext(parentCtx context.Context, token st
 	return r.Result, nil
 }
 
-// allFilesSeekable checks whether every file in the params can be rewound, which is required for a request body to be
-// safely rebuilt for retries or redirects. This includes files nested within other values (e.g. InputMedia slices).
-func allFilesSeekable(params map[string]any) bool {
+// hasFileData checks whether any of the params might upload file contents.
+// Only file IDs/URLs are known not to; any other Attach value may contain files, possibly nested.
+func hasFileData(params map[string]any) bool {
 	for _, v := range params {
-		if a, ok := v.(Attach); ok && !isSeekable(a) {
-			return false
+		a, ok := v.(Attach)
+		if !ok {
+			continue
 		}
+		if f, ok := a.(*FileReader); ok && (f == nil || f.Data == nil) {
+			continue
+		}
+		return true
 	}
-	return true
+	return false
 }
 
 func (bot *BaseBotClient) buildRequest(ctx context.Context, params map[string]any, token string, method string, opts *RequestOpts) (*http.Request, error) {
+	if !hasFileData(params) {
+		// Build file-less requests in memory, for a known length and retryable body (and no pipe goroutines).
+		var buf bytes.Buffer
+		w := multipart.NewWriter(&buf)
+		if err := writeMultipartFields(params, w); err != nil {
+			return nil, err
+		}
+
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, bot.methodEndpoint(token, method, opts), bytes.NewReader(buf.Bytes()))
+		if err != nil {
+			return nil, fmt.Errorf("failed to build POST request to %s: %w", method, err)
+		}
+		req.Header.Set("Content-Type", w.FormDataContentType())
+		return req, nil
+	}
+
 	// Use a fixed boundary for this request, so that any rebuilt body (via GetBody) matches the Content-Type header.
 	// The HTTP client snapshots the headers before following redirects, so the header must not change after this point.
 	boundary := randomBoundary()
@@ -202,11 +225,20 @@ func (bot *BaseBotClient) buildRequest(ctx context.Context, params map[string]an
 
 	req.Header.Set("Content-Type", contentType)
 
-	if allFilesSeekable(params) {
-		req.GetBody = func() (io.ReadCloser, error) {
-			retryBody, _ := buildMultipart(ctx, params, boundary)
-			return io.NopCloser(retryBody), nil
-		}
+	// Used for redirects and retries. Non-seekable files can't be resent, so FileReader.Attach fails those with
+	// ErrFileAlreadyRead.
+	var mu sync.Mutex
+	prev := body
+	req.GetBody = func() (io.ReadCloser, error) {
+		mu.Lock()
+		defer mu.Unlock()
+
+		// Both bodies read the same files, so stop the previous writer before starting a new one.
+		prev.Close()
+		<-prev.done
+
+		prev, _ = buildMultipart(ctx, params, boundary)
+		return prev, nil
 	}
 	return req, nil
 }
@@ -221,59 +253,66 @@ func randomBoundary() string {
 // buildMultipart creates a lazy multipart reader/writer which only writes while it gets read.
 // The provided boundary is used to delimit parts; calling this multiple times with the same boundary produces
 // bodies compatible with the same Content-Type header.
-// If the ctx gets closed, so does this.
-func buildMultipart(ctx context.Context, params map[string]any, boundary string) (io.Reader, string) {
+// If the ctx gets closed, so does this. Closing the returned body stops the writer.
+func buildMultipart(ctx context.Context, params map[string]any, boundary string) (*multipartBody, string) {
 	pr, pw := io.Pipe()
 	w := multipart.NewWriter(pw)
+	body := &multipartBody{PipeReader: pr, done: make(chan struct{})}
 	if err := w.SetBoundary(boundary); err != nil {
 		// Only happens for invalid boundaries, which randomBoundary never generates.
 		pw.CloseWithError(fmt.Errorf("failed to set multipart boundary: %w", err))
-		return pr, w.FormDataContentType()
+		close(body.done)
+		return body, w.FormDataContentType()
 	}
 
 	go func() {
-		done := make(chan struct{})
+		defer close(body.done)
 
-		go func() {
-			select {
-			case <-ctx.Done():
-				// If the context is done before we finish writing, abort the pipe.
-				// This unblocks any pw.Write() call and lets the goroutine exit.
-				pw.CloseWithError(ctx.Err())
-			case <-done:
-				// writer finished cleanly, nothing to do
-			}
-		}()
-		defer close(done)
+		// If the context is done before we finish writing, abort the pipe.
+		// This unblocks any pw.Write() call and lets the goroutine exit.
+		stop := context.AfterFunc(ctx, func() { pw.CloseWithError(ctx.Err()) })
+		defer stop()
 
-		if len(params) == 0 {
-			if err := w.WriteField("_empty", ""); err != nil {
-				pw.CloseWithError(fmt.Errorf("failed to write empty multipart field: %w", err))
-				return
-			}
-		}
-
-		for k, v := range params {
-			contents, err := getFieldContents(v, k, w)
-			if err != nil {
-				pw.CloseWithError(err)
-				return
-			}
-
-			if err := w.WriteField(k, contents); err != nil {
-				pw.CloseWithError(fmt.Errorf("failed to write multipart field %s with value %v: %w", k, v, err))
-				return
-			}
-		}
-
-		if err := w.Close(); err != nil {
-			pw.CloseWithError(fmt.Errorf("failed to close multipart form writer: %w", err))
+		if err := writeMultipartFields(params, w); err != nil {
+			pw.CloseWithError(err)
 			return
 		}
 		pw.Close()
 	}()
 
-	return pr, w.FormDataContentType()
+	return body, w.FormDataContentType()
+}
+
+// multipartBody is a lazily written multipart form.
+type multipartBody struct {
+	*io.PipeReader
+	// done is closed once the writer has exited, and will no longer read any files.
+	done chan struct{}
+}
+
+// writeMultipartFields writes all params (and any attached files) to the multipart writer, and closes it.
+func writeMultipartFields(params map[string]any, w *multipart.Writer) error {
+	if len(params) == 0 {
+		if err := w.WriteField("_empty", ""); err != nil {
+			return fmt.Errorf("failed to write empty multipart field: %w", err)
+		}
+	}
+
+	for k, v := range params {
+		contents, err := getFieldContents(v, k, w)
+		if err != nil {
+			return err
+		}
+
+		if err := w.WriteField(k, contents); err != nil {
+			return fmt.Errorf("failed to write multipart field %s with value %v: %w", k, v, err)
+		}
+	}
+
+	if err := w.Close(); err != nil {
+		return fmt.Errorf("failed to close multipart form writer: %w", err)
+	}
+	return nil
 }
 
 // Sanitize the error to avoid token leak.

@@ -2,6 +2,7 @@ package gotgbot
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -30,36 +31,24 @@ type Attach interface {
 	Attach(name string, w *multipart.Writer) error
 }
 
-// seekableAttach is implemented by attachable types which can report whether all of their files can be rewound and
-// resent. This is required to safely rebuild request bodies for retries and redirects.
-type seekableAttach interface {
-	Attach
-	seekable() bool
-}
-
-// isSeekable returns true if all files attached by a can be rewound and resent.
-// Unknown Attach implementations are assumed to not be seekable, since we cannot verify them.
-func isSeekable(a Attach) bool {
-	if a == nil {
-		return true
-	}
-	if s, ok := a.(seekableAttach); ok {
-		return s.seekable()
-	}
-	return false
-}
-
 var (
-	_ seekableAttach    = &FileReader{}
 	_ InputFileOrString = &FileReader{}
 	_ InputFile         = &FileReader{}
 )
 
+// ErrFileAlreadyRead is returned when resending a FileReader whose Data was already read and can't be rewound.
+// This can happen on redirects, retries, or when reusing a FileReader. Use an *os.File, *bytes.Reader or
+// *strings.Reader to allow files to be resent.
+var ErrFileAlreadyRead = errors.New("file data was already read, and cannot be rewound")
+
+// FileReader is not safe for concurrent use: don't send the same FileReader in multiple requests at once.
 type FileReader struct {
 	Name string
 	Data io.Reader
 
 	value string
+	// read is set once Data has been read, to avoid resending empty or partial non-seekable data.
+	read bool
 }
 
 func (f *FileReader) MarshalJSON() ([]byte, error) {
@@ -73,6 +62,7 @@ func (f *FileReader) justFiles() {}
 // if FileReader.Data is an io.Seeker, then we seek the start of the file to ensure that the entire thing is sent.
 // This also ensures that the request can be seamlessly retried.
 // A Seeker interface can be easily obtained by using an *os.File, *bytes.Reader, or *strings.Reader.
+// Non-seekable data can only be sent once; after that, ErrFileAlreadyRead is returned.
 func (f *FileReader) Attach(key string, w *multipart.Writer) error {
 	if f.Data == nil {
 		// if no data, this must be a string; nothing to "attach".
@@ -84,19 +74,17 @@ func (f *FileReader) Attach(key string, w *multipart.Writer) error {
 		fileName = key
 	}
 
+	// Rewind to resend the whole file on retries. Data which can't be rewound can only be sent once.
+	if err := rewind(f.Data); err != nil && f.read {
+		return fmt.Errorf("unable to resend file for field %s and fileName %s: %w", key, fileName, err)
+	}
+
 	part, err := w.CreateFormFile(key, fileName)
 	if err != nil {
 		return fmt.Errorf("failed to create form file for field %s and fileName %s: %w", key, fileName, err)
 	}
 
-	if seeker, ok := f.Data.(io.Seeker); ok {
-		// If this is a seeker, then we reset to the start of the file, to ensure retries work as expected.
-		_, err := seeker.Seek(0, io.SeekStart)
-		if err != nil {
-			return fmt.Errorf("failed to seek file for field %s and fileName %s: %w", key, fileName, err)
-		}
-	}
-
+	f.read = true
 	_, err = io.Copy(part, f.Data)
 	if err != nil {
 		return fmt.Errorf("failed to copy file contents of field %s to form: %w", key, err)
@@ -105,14 +93,16 @@ func (f *FileReader) Attach(key string, w *multipart.Writer) error {
 	return nil
 }
 
-// seekable returns true if the FileReader can be resent; either because it contains no data, or because the data can
-// be rewound.
-func (f *FileReader) seekable() bool {
-	if f == nil || f.Data == nil {
-		return true
+// rewind seeks r back to its start. It returns ErrFileAlreadyRead if r can't be rewound.
+func rewind(r io.Reader) error {
+	seeker, ok := r.(io.Seeker)
+	if !ok {
+		return ErrFileAlreadyRead
 	}
-	_, ok := f.Data.(io.Seeker)
-	return ok
+	if _, err := seeker.Seek(0, io.SeekStart); err != nil {
+		return fmt.Errorf("%w: %w", ErrFileAlreadyRead, err) // eg an *os.File for a pipe
+	}
+	return nil
 }
 
 // getValue returns the file attach reference for the relevant multipart form.

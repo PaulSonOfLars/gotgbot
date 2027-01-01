@@ -4065,15 +4065,6 @@ func (ts InlineQueryResults) Attach(k string, w *multipart.Writer) error {
 	return nil
 }
 
-func (ts InlineQueryResults) seekable() bool {
-	for _, item := range ts {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
-}
-
 // InlineQueryResultArticle (https://core.telegram.org/bots/api#inlinequeryresultarticle)
 //
 // Represents a link to an article or web page.
@@ -4149,14 +4140,6 @@ func (v InlineQueryResultArticle) Attach(mediaName string, w *multipart.Writer) 
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InlineQueryResultArticle can be rewound and resent.
-func (v InlineQueryResultArticle) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
 }
 
 // InlineQueryResultAudio (https://core.telegram.org/bots/api#inlinequeryresultaudio)
@@ -4239,14 +4222,6 @@ func (v InlineQueryResultAudio) Attach(mediaName string, w *multipart.Writer) er
 	return nil
 }
 
-// seekable returns true if all input files contained in InlineQueryResultAudio can be rewound and resent.
-func (v InlineQueryResultAudio) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
-}
-
 // InlineQueryResultCachedAudio (https://core.telegram.org/bots/api#inlinequeryresultcachedaudio)
 //
 // Represents a link to an MP3 audio file stored on the Telegram servers. By default, this audio file will be sent by the user. Alternatively, you can use input_message_content to send a message with the specified content instead of the audio.
@@ -4316,14 +4291,6 @@ func (v InlineQueryResultCachedAudio) Attach(mediaName string, w *multipart.Writ
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InlineQueryResultCachedAudio can be rewound and resent.
-func (v InlineQueryResultCachedAudio) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
 }
 
 // InlineQueryResultCachedDocument (https://core.telegram.org/bots/api#inlinequeryresultcacheddocument)
@@ -4403,14 +4370,6 @@ func (v InlineQueryResultCachedDocument) Attach(mediaName string, w *multipart.W
 	return nil
 }
 
-// seekable returns true if all input files contained in InlineQueryResultCachedDocument can be rewound and resent.
-func (v InlineQueryResultCachedDocument) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
-}
-
 // InlineQueryResultCachedGif (https://core.telegram.org/bots/api#inlinequeryresultcachedgif)
 //
 // Represents a link to an animated GIF file stored on the Telegram servers. By default, this animated GIF file will be sent by the user with an optional caption. Alternatively, you can use input_message_content to send a message with specified content instead of the animation.
@@ -4488,14 +4447,6 @@ func (v InlineQueryResultCachedGif) Attach(mediaName string, w *multipart.Writer
 	return nil
 }
 
-// seekable returns true if all input files contained in InlineQueryResultCachedGif can be rewound and resent.
-func (v InlineQueryResultCachedGif) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
-}
-
 // InlineQueryResultCachedMpeg4Gif (https://core.telegram.org/bots/api#inlinequeryresultcachedmpeg4gif)
 //
 // Represents a link to a video animation (H.264/MPEG-4 AVC video without sound) stored on the Telegram servers. By default, this animated MPEG-4 file will be sent by the user with an optional caption. Alternatively, you can use input_message_content to send a message with the specified content instead of the animation.
@@ -4571,14 +4522,6 @@ func (v InlineQueryResultCachedMpeg4Gif) Attach(mediaName string, w *multipart.W
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InlineQueryResultCachedMpeg4Gif can be rewound and resent.
-func (v InlineQueryResultCachedMpeg4Gif) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
 }
 
 // InlineQueryResultCachedPhoto (https://core.telegram.org/bots/api#inlinequeryresultcachedphoto)
@@ -4661,14 +4604,6 @@ func (v InlineQueryResultCachedPhoto) Attach(mediaName string, w *multipart.Writ
 	return nil
 }
 
-// seekable returns true if all input files contained in InlineQueryResultCachedPhoto can be rewound and resent.
-func (v InlineQueryResultCachedPhoto) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
-}
-
 // InlineQueryResultCachedSticker (https://core.telegram.org/bots/api#inlinequeryresultcachedsticker)
 //
 // Represents a link to a sticker stored on the Telegram servers. By default, this sticker will be sent by the user. Alternatively, you can use input_message_content to send a message with the specified content instead of the sticker.
@@ -4729,14 +4664,6 @@ func (v InlineQueryResultCachedSticker) Attach(mediaName string, w *multipart.Wr
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InlineQueryResultCachedSticker can be rewound and resent.
-func (v InlineQueryResultCachedSticker) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
 }
 
 // InlineQueryResultCachedVideo (https://core.telegram.org/bots/api#inlinequeryresultcachedvideo)
@@ -4819,14 +4746,6 @@ func (v InlineQueryResultCachedVideo) Attach(mediaName string, w *multipart.Writ
 	return nil
 }
 
-// seekable returns true if all input files contained in InlineQueryResultCachedVideo can be rewound and resent.
-func (v InlineQueryResultCachedVideo) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
-}
-
 // InlineQueryResultCachedVoice (https://core.telegram.org/bots/api#inlinequeryresultcachedvoice)
 //
 // Represents a link to a voice message stored on the Telegram servers. By default, this voice message will be sent by the user. Alternatively, you can use input_message_content to send a message with the specified content instead of the voice message.
@@ -4899,14 +4818,6 @@ func (v InlineQueryResultCachedVoice) Attach(mediaName string, w *multipart.Writ
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InlineQueryResultCachedVoice can be rewound and resent.
-func (v InlineQueryResultCachedVoice) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
 }
 
 // InlineQueryResultContact (https://core.telegram.org/bots/api#inlinequeryresultcontact)
@@ -4987,14 +4898,6 @@ func (v InlineQueryResultContact) Attach(mediaName string, w *multipart.Writer) 
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InlineQueryResultContact can be rewound and resent.
-func (v InlineQueryResultContact) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
 }
 
 // InlineQueryResultDocument (https://core.telegram.org/bots/api#inlinequeryresultdocument)
@@ -5086,14 +4989,6 @@ func (v InlineQueryResultDocument) Attach(mediaName string, w *multipart.Writer)
 	return nil
 }
 
-// seekable returns true if all input files contained in InlineQueryResultDocument can be rewound and resent.
-func (v InlineQueryResultDocument) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
-}
-
 // InlineQueryResultGame (https://core.telegram.org/bots/api#inlinequeryresultgame)
 //
 // Represents a Game.
@@ -5145,11 +5040,6 @@ func (v InlineQueryResultGame) MarshalJSON() ([]byte, error) {
 // Attach is an empty method to ensure InlineQueryResultGame satisfies any parent interfaces for inputfile containing items.
 func (v InlineQueryResultGame) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InlineQueryResultGame contains no input files.
-func (v InlineQueryResultGame) seekable() bool {
-	return true
 }
 
 // InlineQueryResultGif (https://core.telegram.org/bots/api#inlinequeryresultgif)
@@ -5244,14 +5134,6 @@ func (v InlineQueryResultGif) Attach(mediaName string, w *multipart.Writer) erro
 	return nil
 }
 
-// seekable returns true if all input files contained in InlineQueryResultGif can be rewound and resent.
-func (v InlineQueryResultGif) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
-}
-
 // InlineQueryResultLocation (https://core.telegram.org/bots/api#inlinequeryresultlocation)
 //
 // Represents a location on a map. By default, the location will be sent by the user. Alternatively, you can use input_message_content to send a message with the specified content instead of the location.
@@ -5339,14 +5221,6 @@ func (v InlineQueryResultLocation) Attach(mediaName string, w *multipart.Writer)
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InlineQueryResultLocation can be rewound and resent.
-func (v InlineQueryResultLocation) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
 }
 
 // InlineQueryResultMpeg4Gif (https://core.telegram.org/bots/api#inlinequeryresultmpeg4gif)
@@ -5441,14 +5315,6 @@ func (v InlineQueryResultMpeg4Gif) Attach(mediaName string, w *multipart.Writer)
 	return nil
 }
 
-// seekable returns true if all input files contained in InlineQueryResultMpeg4Gif can be rewound and resent.
-func (v InlineQueryResultMpeg4Gif) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
-}
-
 // InlineQueryResultPhoto (https://core.telegram.org/bots/api#inlinequeryresultphoto)
 //
 // Represents a link to a photo. By default, this photo will be sent by the user with optional caption. Alternatively, you can use input_message_content to send a message with the specified content instead of the photo.
@@ -5536,14 +5402,6 @@ func (v InlineQueryResultPhoto) Attach(mediaName string, w *multipart.Writer) er
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InlineQueryResultPhoto can be rewound and resent.
-func (v InlineQueryResultPhoto) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
 }
 
 // InlineQueryResultVenue (https://core.telegram.org/bots/api#inlinequeryresultvenue)
@@ -5636,14 +5494,6 @@ func (v InlineQueryResultVenue) Attach(mediaName string, w *multipart.Writer) er
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InlineQueryResultVenue can be rewound and resent.
-func (v InlineQueryResultVenue) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
 }
 
 // InlineQueryResultVideo (https://core.telegram.org/bots/api#inlinequeryresultvideo)
@@ -5741,14 +5591,6 @@ func (v InlineQueryResultVideo) Attach(mediaName string, w *multipart.Writer) er
 	return nil
 }
 
-// seekable returns true if all input files contained in InlineQueryResultVideo can be rewound and resent.
-func (v InlineQueryResultVideo) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
-}
-
 // InlineQueryResultVoice (https://core.telegram.org/bots/api#inlinequeryresultvoice)
 //
 // Represents a link to a voice recording in an .OGG container encoded with OPUS. By default, this voice recording will be sent by the user. Alternatively, you can use input_message_content to send a message with the specified content instead of the the voice message.
@@ -5826,14 +5668,6 @@ func (v InlineQueryResultVoice) Attach(mediaName string, w *multipart.Writer) er
 	return nil
 }
 
-// seekable returns true if all input files contained in InlineQueryResultVoice can be rewound and resent.
-func (v InlineQueryResultVoice) seekable() bool {
-	if !isSeekable(v.InputMessageContent) {
-		return false
-	}
-	return true
-}
-
 // InlineQueryResultsButton (https://core.telegram.org/bots/api#inlinequeryresultsbutton)
 //
 // This object represents a button to be shown above inline query results. You must use exactly one of the optional fields.
@@ -5900,11 +5734,6 @@ func (v InputContactMessageContent) Attach(_ string, _ *multipart.Writer) error 
 	return nil
 }
 
-// seekable always returns true, as InputContactMessageContent contains no input files.
-func (v InputContactMessageContent) seekable() bool {
-	return true
-}
-
 // InputFile (https://core.telegram.org/bots/api#inputfile)
 //
 // This object represents the contents of a file to be uploaded. Must be posted using multipart/form-data in the usual way that files are uploaded via the browser.
@@ -5962,11 +5791,6 @@ func (v InputInvoiceMessageContent) Attach(_ string, _ *multipart.Writer) error 
 	return nil
 }
 
-// seekable always returns true, as InputInvoiceMessageContent contains no input files.
-func (v InputInvoiceMessageContent) seekable() bool {
-	return true
-}
-
 // InputLocationMessageContent (https://core.telegram.org/bots/api#inputlocationmessagecontent)
 //
 // Represents the content of a location message to be sent as the result of an inline query.
@@ -5991,11 +5815,6 @@ func (v InputLocationMessageContent) inputMessageContent() {}
 // Attach is an empty method to ensure InputLocationMessageContent satisfies any parent interfaces for inputfile containing items.
 func (v InputLocationMessageContent) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputLocationMessageContent contains no input files.
-func (v InputLocationMessageContent) seekable() bool {
-	return true
 }
 
 // InputMedia (https://core.telegram.org/bots/api#inputmedia)
@@ -6037,15 +5856,6 @@ func (ts InputMedias) Attach(k string, w *multipart.Writer) error {
 	}
 
 	return nil
-}
-
-func (ts InputMedias) seekable() bool {
-	for _, item := range ts {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
 }
 
 // InputMediaAnimation (https://core.telegram.org/bots/api#inputmediaanimation)
@@ -6124,17 +5934,6 @@ func (v InputMediaAnimation) Attach(mediaName string, w *multipart.Writer) error
 	return nil
 }
 
-// seekable returns true if all input files contained in InputMediaAnimation can be rewound and resent.
-func (v InputMediaAnimation) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	if !isSeekable(v.Thumbnail) {
-		return false
-	}
-	return true
-}
-
 // InputMediaAudio (https://core.telegram.org/bots/api#inputmediaaudio)
 //
 // Represents an audio file to be treated as music to be sent.
@@ -6204,17 +6003,6 @@ func (v InputMediaAudio) Attach(mediaName string, w *multipart.Writer) error {
 	return nil
 }
 
-// seekable returns true if all input files contained in InputMediaAudio can be rewound and resent.
-func (v InputMediaAudio) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	if !isSeekable(v.Thumbnail) {
-		return false
-	}
-	return true
-}
-
 // InputMediaDocument (https://core.telegram.org/bots/api#inputmediadocument)
 //
 // Represents a general file to be sent.
@@ -6280,17 +6068,6 @@ func (v InputMediaDocument) Attach(mediaName string, w *multipart.Writer) error 
 	return nil
 }
 
-// seekable returns true if all input files contained in InputMediaDocument can be rewound and resent.
-func (v InputMediaDocument) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	if !isSeekable(v.Thumbnail) {
-		return false
-	}
-	return true
-}
-
 // InputMediaLink (https://core.telegram.org/bots/api#inputmedialink)
 //
 // Represents an HTTP link to be sent.
@@ -6323,11 +6100,6 @@ func (v InputMediaLink) MarshalJSON() ([]byte, error) {
 // Attach is an empty method to ensure InputMediaLink satisfies any parent interfaces for inputfile containing items.
 func (v InputMediaLink) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputMediaLink contains no input files.
-func (v InputMediaLink) seekable() bool {
-	return true
 }
 
 // InputMediaLivePhoto (https://core.telegram.org/bots/api#inputmedialivephoto)
@@ -6400,17 +6172,6 @@ func (v InputMediaLivePhoto) Attach(mediaName string, w *multipart.Writer) error
 	return nil
 }
 
-// seekable returns true if all input files contained in InputMediaLivePhoto can be rewound and resent.
-func (v InputMediaLivePhoto) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	if !isSeekable(v.Photo) {
-		return false
-	}
-	return true
-}
-
 // InputMediaLocation (https://core.telegram.org/bots/api#inputmedialocation)
 //
 // Represents a location to be sent.
@@ -6450,11 +6211,6 @@ func (v InputMediaLocation) inputPollOptionMedia() {}
 // Attach is an empty method to ensure InputMediaLocation satisfies any parent interfaces for inputfile containing items.
 func (v InputMediaLocation) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputMediaLocation contains no input files.
-func (v InputMediaLocation) seekable() bool {
-	return true
 }
 
 // InputMediaPhoto (https://core.telegram.org/bots/api#inputmediaphoto)
@@ -6518,14 +6274,6 @@ func (v InputMediaPhoto) Attach(mediaName string, w *multipart.Writer) error {
 	return nil
 }
 
-// seekable returns true if all input files contained in InputMediaPhoto can be rewound and resent.
-func (v InputMediaPhoto) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	return true
-}
-
 // InputMediaSticker (https://core.telegram.org/bots/api#inputmediasticker)
 //
 // Represents a sticker file to be sent.
@@ -6566,14 +6314,6 @@ func (v InputMediaSticker) Attach(mediaName string, w *multipart.Writer) error {
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InputMediaSticker can be rewound and resent.
-func (v InputMediaSticker) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	return true
 }
 
 // InputMediaVenue (https://core.telegram.org/bots/api#inputmediavenue)
@@ -6625,11 +6365,6 @@ func (v InputMediaVenue) inputPollOptionMedia() {}
 // Attach is an empty method to ensure InputMediaVenue satisfies any parent interfaces for inputfile containing items.
 func (v InputMediaVenue) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputMediaVenue contains no input files.
-func (v InputMediaVenue) seekable() bool {
-	return true
 }
 
 // InputMediaVideo (https://core.telegram.org/bots/api#inputmediavideo)
@@ -6721,20 +6456,6 @@ func (v InputMediaVideo) Attach(mediaName string, w *multipart.Writer) error {
 	return nil
 }
 
-// seekable returns true if all input files contained in InputMediaVideo can be rewound and resent.
-func (v InputMediaVideo) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	if !isSeekable(v.Thumbnail) {
-		return false
-	}
-	if !isSeekable(v.Cover) {
-		return false
-	}
-	return true
-}
-
 // InputMediaVoiceNote (https://core.telegram.org/bots/api#inputmediavoicenote)
 //
 // Represents a voice message file to be sent.
@@ -6762,14 +6483,6 @@ func (v InputMediaVoiceNote) Attach(mediaName string, w *multipart.Writer) error
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InputMediaVoiceNote can be rewound and resent.
-func (v InputMediaVoiceNote) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	return true
 }
 
 // InputMessageContent (https://core.telegram.org/bots/api#inputmessagecontent)
@@ -6837,15 +6550,6 @@ func (ts InputPaidMedias) Attach(k string, w *multipart.Writer) error {
 	return nil
 }
 
-func (ts InputPaidMedias) seekable() bool {
-	for _, item := range ts {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
-}
-
 // InputPaidMediaLivePhoto (https://core.telegram.org/bots/api#inputpaidmedialivephoto)
 //
 // The paid media to send is a live photo.
@@ -6900,17 +6604,6 @@ func (v InputPaidMediaLivePhoto) Attach(mediaName string, w *multipart.Writer) e
 	return nil
 }
 
-// seekable returns true if all input files contained in InputPaidMediaLivePhoto can be rewound and resent.
-func (v InputPaidMediaLivePhoto) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	if !isSeekable(v.Photo) {
-		return false
-	}
-	return true
-}
-
 // InputPaidMediaPhoto (https://core.telegram.org/bots/api#inputpaidmediaphoto)
 //
 // The paid media to send is a photo.
@@ -6954,14 +6647,6 @@ func (v InputPaidMediaPhoto) Attach(mediaName string, w *multipart.Writer) error
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InputPaidMediaPhoto can be rewound and resent.
-func (v InputPaidMediaPhoto) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	return true
 }
 
 // InputPaidMediaVideo (https://core.telegram.org/bots/api#inputpaidmediavideo)
@@ -7037,20 +6722,6 @@ func (v InputPaidMediaVideo) Attach(mediaName string, w *multipart.Writer) error
 	return nil
 }
 
-// seekable returns true if all input files contained in InputPaidMediaVideo can be rewound and resent.
-func (v InputPaidMediaVideo) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	if !isSeekable(v.Thumbnail) {
-		return false
-	}
-	if !isSeekable(v.Cover) {
-		return false
-	}
-	return true
-}
-
 // InputPollMedia (https://core.telegram.org/bots/api#inputpollmedia)
 //
 // This object represents the content of a poll description or a quiz explanation to be sent. It should be one of
@@ -7107,14 +6778,6 @@ func (v InputPollOption) Attach(mediaName string, w *multipart.Writer) error {
 	return nil
 }
 
-// seekable returns true if all input files contained in InputPollOption can be rewound and resent.
-func (v InputPollOption) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	return true
-}
-
 type InputPollOptions []InputPollOption
 
 func (ts InputPollOptions) Attach(k string, w *multipart.Writer) error {
@@ -7126,15 +6789,6 @@ func (ts InputPollOptions) Attach(k string, w *multipart.Writer) error {
 	}
 
 	return nil
-}
-
-func (ts InputPollOptions) seekable() bool {
-	for _, item := range ts {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
 }
 
 // InputPollOptionMedia (https://core.telegram.org/bots/api#inputpolloptionmedia)
@@ -7265,14 +6919,6 @@ func (v InputProfilePhotoAnimated) Attach(mediaName string, w *multipart.Writer)
 	return nil
 }
 
-// seekable returns true if all input files contained in InputProfilePhotoAnimated can be rewound and resent.
-func (v InputProfilePhotoAnimated) seekable() bool {
-	if !isSeekable(v.Animation) {
-		return false
-	}
-	return true
-}
-
 // InputProfilePhotoStatic (https://core.telegram.org/bots/api#inputprofilephotostatic)
 //
 // A static profile photo in the .JPG format.
@@ -7319,14 +6965,6 @@ func (v InputProfilePhotoStatic) Attach(mediaName string, w *multipart.Writer) e
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InputProfilePhotoStatic can be rewound and resent.
-func (v InputProfilePhotoStatic) seekable() bool {
-	if !isSeekable(v.Photo) {
-		return false
-	}
-	return true
 }
 
 // InputRichBlock (https://core.telegram.org/bots/api#inputrichblock)
@@ -7426,11 +7064,6 @@ func (v InputRichBlockAnchor) Attach(_ string, _ *multipart.Writer) error {
 	return nil
 }
 
-// seekable always returns true, as InputRichBlockAnchor contains no input files.
-func (v InputRichBlockAnchor) seekable() bool {
-	return true
-}
-
 // InputRichBlockAnimation (https://core.telegram.org/bots/api#inputrichblockanimation)
 //
 // A block with an animation, corresponding to the HTML tag <video>.
@@ -7470,14 +7103,6 @@ func (v InputRichBlockAnimation) Attach(mediaName string, w *multipart.Writer) e
 	return nil
 }
 
-// seekable returns true if all input files contained in InputRichBlockAnimation can be rewound and resent.
-func (v InputRichBlockAnimation) seekable() bool {
-	if !isSeekable(v.Animation) {
-		return false
-	}
-	return true
-}
-
 // InputRichBlockAudio (https://core.telegram.org/bots/api#inputrichblockaudio)
 //
 // A block with a music file, corresponding to the HTML tag <audio>.
@@ -7515,14 +7140,6 @@ func (v InputRichBlockAudio) Attach(mediaName string, w *multipart.Writer) error
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InputRichBlockAudio can be rewound and resent.
-func (v InputRichBlockAudio) seekable() bool {
-	if !isSeekable(v.Audio) {
-		return false
-	}
-	return true
 }
 
 // InputRichBlockBlockQuotation (https://core.telegram.org/bots/api#inputrichblockblockquotation)
@@ -7570,16 +7187,6 @@ func (v InputRichBlockBlockQuotation) Attach(mediaName string, w *multipart.Writ
 	return nil
 }
 
-// seekable returns true if all input files contained in InputRichBlockBlockQuotation can be rewound and resent.
-func (v InputRichBlockBlockQuotation) seekable() bool {
-	for _, item := range v.Blocks {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
-}
-
 // InputRichBlockButtons (https://core.telegram.org/bots/api#inputrichblockbuttons)
 //
 // A block containing a list of buttons that are shown in one row, corresponding to the custom HTML tag <tg-button-row>.
@@ -7614,11 +7221,6 @@ func (v InputRichBlockButtons) MarshalJSON() ([]byte, error) {
 // Attach is an empty method to ensure InputRichBlockButtons satisfies any parent interfaces for inputfile containing items.
 func (v InputRichBlockButtons) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputRichBlockButtons contains no input files.
-func (v InputRichBlockButtons) seekable() bool {
-	return true
 }
 
 // InputRichBlockCollage (https://core.telegram.org/bots/api#inputrichblockcollage)
@@ -7664,16 +7266,6 @@ func (v InputRichBlockCollage) Attach(mediaName string, w *multipart.Writer) err
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InputRichBlockCollage can be rewound and resent.
-func (v InputRichBlockCollage) seekable() bool {
-	for _, item := range v.Blocks {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
 }
 
 // InputRichBlockDetails (https://core.telegram.org/bots/api#inputrichblockdetails)
@@ -7723,16 +7315,6 @@ func (v InputRichBlockDetails) Attach(mediaName string, w *multipart.Writer) err
 	return nil
 }
 
-// seekable returns true if all input files contained in InputRichBlockDetails can be rewound and resent.
-func (v InputRichBlockDetails) seekable() bool {
-	for _, item := range v.Blocks {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
-}
-
 // InputRichBlockDivider (https://core.telegram.org/bots/api#inputrichblockdivider)
 //
 // A divider, corresponding to the HTML tag <hr/>.
@@ -7762,11 +7344,6 @@ func (v InputRichBlockDivider) MarshalJSON() ([]byte, error) {
 // Attach is an empty method to ensure InputRichBlockDivider satisfies any parent interfaces for inputfile containing items.
 func (v InputRichBlockDivider) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputRichBlockDivider contains no input files.
-func (v InputRichBlockDivider) seekable() bool {
-	return true
 }
 
 // InputRichBlockDocument (https://core.telegram.org/bots/api#inputrichblockdocument)
@@ -7806,14 +7383,6 @@ func (v InputRichBlockDocument) Attach(mediaName string, w *multipart.Writer) er
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InputRichBlockDocument can be rewound and resent.
-func (v InputRichBlockDocument) seekable() bool {
-	if !isSeekable(v.Document) {
-		return false
-	}
-	return true
 }
 
 // InputRichBlockExpandableBlockQuotation (https://core.telegram.org/bots/api#inputrichblockexpandableblockquotation)
@@ -7861,16 +7430,6 @@ func (v InputRichBlockExpandableBlockQuotation) Attach(mediaName string, w *mult
 	return nil
 }
 
-// seekable returns true if all input files contained in InputRichBlockExpandableBlockQuotation can be rewound and resent.
-func (v InputRichBlockExpandableBlockQuotation) seekable() bool {
-	for _, item := range v.Blocks {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
-}
-
 // InputRichBlockFooter (https://core.telegram.org/bots/api#inputrichblockfooter)
 //
 // A footer, corresponding to the HTML tag <footer>.
@@ -7903,11 +7462,6 @@ func (v InputRichBlockFooter) MarshalJSON() ([]byte, error) {
 // Attach is an empty method to ensure InputRichBlockFooter satisfies any parent interfaces for inputfile containing items.
 func (v InputRichBlockFooter) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputRichBlockFooter contains no input files.
-func (v InputRichBlockFooter) seekable() bool {
-	return true
 }
 
 // InputRichBlockList (https://core.telegram.org/bots/api#inputrichblocklist)
@@ -7950,16 +7504,6 @@ func (v InputRichBlockList) Attach(mediaName string, w *multipart.Writer) error 
 	return nil
 }
 
-// seekable returns true if all input files contained in InputRichBlockList can be rewound and resent.
-func (v InputRichBlockList) seekable() bool {
-	for _, item := range v.Items {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
-}
-
 // InputRichBlockListItem (https://core.telegram.org/bots/api#inputrichblocklistitem)
 //
 // An item of a list to be sent.
@@ -7988,16 +7532,6 @@ func (v InputRichBlockListItem) Attach(mediaName string, w *multipart.Writer) er
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InputRichBlockListItem can be rewound and resent.
-func (v InputRichBlockListItem) seekable() bool {
-	for _, item := range v.Blocks {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
 }
 
 // InputRichBlockMap (https://core.telegram.org/bots/api#inputrichblockmap)
@@ -8042,11 +7576,6 @@ func (v InputRichBlockMap) Attach(_ string, _ *multipart.Writer) error {
 	return nil
 }
 
-// seekable always returns true, as InputRichBlockMap contains no input files.
-func (v InputRichBlockMap) seekable() bool {
-	return true
-}
-
 // InputRichBlockMathematicalExpression (https://core.telegram.org/bots/api#inputrichblockmathematicalexpression)
 //
 // A block with a mathematical expression in LaTeX format, corresponding to the custom HTML tag <tg-math-block>.
@@ -8081,11 +7610,6 @@ func (v InputRichBlockMathematicalExpression) Attach(_ string, _ *multipart.Writ
 	return nil
 }
 
-// seekable always returns true, as InputRichBlockMathematicalExpression contains no input files.
-func (v InputRichBlockMathematicalExpression) seekable() bool {
-	return true
-}
-
 // InputRichBlockParagraph (https://core.telegram.org/bots/api#inputrichblockparagraph)
 //
 // A text paragraph, corresponding to the HTML tag <p>.
@@ -8118,11 +7642,6 @@ func (v InputRichBlockParagraph) MarshalJSON() ([]byte, error) {
 // Attach is an empty method to ensure InputRichBlockParagraph satisfies any parent interfaces for inputfile containing items.
 func (v InputRichBlockParagraph) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputRichBlockParagraph contains no input files.
-func (v InputRichBlockParagraph) seekable() bool {
-	return true
 }
 
 // InputRichBlockPhoto (https://core.telegram.org/bots/api#inputrichblockphoto)
@@ -8164,14 +7683,6 @@ func (v InputRichBlockPhoto) Attach(mediaName string, w *multipart.Writer) error
 	return nil
 }
 
-// seekable returns true if all input files contained in InputRichBlockPhoto can be rewound and resent.
-func (v InputRichBlockPhoto) seekable() bool {
-	if !isSeekable(v.Photo) {
-		return false
-	}
-	return true
-}
-
 // InputRichBlockPreformatted (https://core.telegram.org/bots/api#inputrichblockpreformatted)
 //
 // A preformatted text block, corresponding to the nested HTML tags <pre> and <code>.
@@ -8206,11 +7717,6 @@ func (v InputRichBlockPreformatted) MarshalJSON() ([]byte, error) {
 // Attach is an empty method to ensure InputRichBlockPreformatted satisfies any parent interfaces for inputfile containing items.
 func (v InputRichBlockPreformatted) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputRichBlockPreformatted contains no input files.
-func (v InputRichBlockPreformatted) seekable() bool {
-	return true
 }
 
 // InputRichBlockPullQuotation (https://core.telegram.org/bots/api#inputrichblockpullquotation)
@@ -8249,11 +7755,6 @@ func (v InputRichBlockPullQuotation) Attach(_ string, _ *multipart.Writer) error
 	return nil
 }
 
-// seekable always returns true, as InputRichBlockPullQuotation contains no input files.
-func (v InputRichBlockPullQuotation) seekable() bool {
-	return true
-}
-
 // InputRichBlockSectionHeading (https://core.telegram.org/bots/api#inputrichblocksectionheading)
 //
 // A section heading, corresponding to the HTML tags <h1>, <h2>, <h3>, <h4>, <h5>, or <h6>.
@@ -8288,11 +7789,6 @@ func (v InputRichBlockSectionHeading) MarshalJSON() ([]byte, error) {
 // Attach is an empty method to ensure InputRichBlockSectionHeading satisfies any parent interfaces for inputfile containing items.
 func (v InputRichBlockSectionHeading) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputRichBlockSectionHeading contains no input files.
-func (v InputRichBlockSectionHeading) seekable() bool {
-	return true
 }
 
 // InputRichBlockSlideshow (https://core.telegram.org/bots/api#inputrichblockslideshow)
@@ -8340,16 +7836,6 @@ func (v InputRichBlockSlideshow) Attach(mediaName string, w *multipart.Writer) e
 	return nil
 }
 
-// seekable returns true if all input files contained in InputRichBlockSlideshow can be rewound and resent.
-func (v InputRichBlockSlideshow) seekable() bool {
-	for _, item := range v.Blocks {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
-}
-
 // InputRichBlockTable (https://core.telegram.org/bots/api#inputrichblocktable)
 //
 // A table, corresponding to the HTML tag <table>.
@@ -8392,11 +7878,6 @@ func (v InputRichBlockTable) Attach(_ string, _ *multipart.Writer) error {
 	return nil
 }
 
-// seekable always returns true, as InputRichBlockTable contains no input files.
-func (v InputRichBlockTable) seekable() bool {
-	return true
-}
-
 // InputRichBlockThinking (https://core.telegram.org/bots/api#inputrichblockthinking)
 //
 // A block with a "Thinking..." placeholder, corresponding to the custom HTML tag <tg-thinking>. The block may be used only in sendRichMessageDraft, therefore it can't be received in messages. See https://t.me/addemoji/AIActions for examples of custom emoji that are recommended for usage in the block.
@@ -8429,11 +7910,6 @@ func (v InputRichBlockThinking) MarshalJSON() ([]byte, error) {
 // Attach is an empty method to ensure InputRichBlockThinking satisfies any parent interfaces for inputfile containing items.
 func (v InputRichBlockThinking) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputRichBlockThinking contains no input files.
-func (v InputRichBlockThinking) seekable() bool {
-	return true
 }
 
 // InputRichBlockVideo (https://core.telegram.org/bots/api#inputrichblockvideo)
@@ -8475,14 +7951,6 @@ func (v InputRichBlockVideo) Attach(mediaName string, w *multipart.Writer) error
 	return nil
 }
 
-// seekable returns true if all input files contained in InputRichBlockVideo can be rewound and resent.
-func (v InputRichBlockVideo) seekable() bool {
-	if !isSeekable(v.Video) {
-		return false
-	}
-	return true
-}
-
 // InputRichBlockVoiceNote (https://core.telegram.org/bots/api#inputrichblockvoicenote)
 //
 // A block with a voice note, corresponding to the HTML tag <audio>.
@@ -8520,14 +7988,6 @@ func (v InputRichBlockVoiceNote) Attach(mediaName string, w *multipart.Writer) e
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InputRichBlockVoiceNote can be rewound and resent.
-func (v InputRichBlockVoiceNote) seekable() bool {
-	if !isSeekable(v.VoiceNote) {
-		return false
-	}
-	return true
 }
 
 // InputRichMessage (https://core.telegram.org/bots/api#inputrichmessage)
@@ -8569,21 +8029,6 @@ func (v InputRichMessage) Attach(mediaName string, w *multipart.Writer) error {
 	return nil
 }
 
-// seekable returns true if all input files contained in InputRichMessage can be rewound and resent.
-func (v InputRichMessage) seekable() bool {
-	for _, item := range v.Blocks {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	for _, item := range v.Media {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
-}
-
 // InputRichMessageContent (https://core.telegram.org/bots/api#inputrichmessagecontent)
 //
 // Represents the content of a rich message to be sent as the result of an inline query.
@@ -8601,14 +8046,6 @@ func (v InputRichMessageContent) Attach(mediaName string, w *multipart.Writer) e
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InputRichMessageContent can be rewound and resent.
-func (v InputRichMessageContent) seekable() bool {
-	if !isSeekable(v.RichMessage) {
-		return false
-	}
-	return true
 }
 
 // InputRichMessageMedia (https://core.telegram.org/bots/api#inputrichmessagemedia)
@@ -8630,14 +8067,6 @@ func (v InputRichMessageMedia) Attach(mediaName string, w *multipart.Writer) err
 	}
 
 	return nil
-}
-
-// seekable returns true if all input files contained in InputRichMessageMedia can be rewound and resent.
-func (v InputRichMessageMedia) seekable() bool {
-	if !isSeekable(v.Media) {
-		return false
-	}
-	return true
 }
 
 // InputSharedWidgetMessageContent (https://core.telegram.org/bots/api#inputsharedwidgetmessagecontent)
@@ -8664,11 +8093,6 @@ func (v InputSharedWidgetMessageContent) inputMessageContent() {}
 // Attach is an empty method to ensure InputSharedWidgetMessageContent satisfies any parent interfaces for inputfile containing items.
 func (v InputSharedWidgetMessageContent) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputSharedWidgetMessageContent contains no input files.
-func (v InputSharedWidgetMessageContent) seekable() bool {
-	return true
 }
 
 // InputSticker (https://core.telegram.org/bots/api#inputsticker)
@@ -8698,14 +8122,6 @@ func (v InputSticker) Attach(mediaName string, w *multipart.Writer) error {
 	return nil
 }
 
-// seekable returns true if all input files contained in InputSticker can be rewound and resent.
-func (v InputSticker) seekable() bool {
-	if !isSeekable(v.Sticker) {
-		return false
-	}
-	return true
-}
-
 type InputStickers []InputSticker
 
 func (ts InputStickers) Attach(k string, w *multipart.Writer) error {
@@ -8717,15 +8133,6 @@ func (ts InputStickers) Attach(k string, w *multipart.Writer) error {
 	}
 
 	return nil
-}
-
-func (ts InputStickers) seekable() bool {
-	for _, item := range ts {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
 }
 
 // InputStoryContent (https://core.telegram.org/bots/api#inputstorycontent)
@@ -8826,14 +8233,6 @@ func (v InputStoryContentPhoto) Attach(mediaName string, w *multipart.Writer) er
 	return nil
 }
 
-// seekable returns true if all input files contained in InputStoryContentPhoto can be rewound and resent.
-func (v InputStoryContentPhoto) seekable() bool {
-	if !isSeekable(v.Photo) {
-		return false
-	}
-	return true
-}
-
 // InputStoryContentVideo (https://core.telegram.org/bots/api#inputstorycontentvideo)
 //
 // Describes a video to post as a story.
@@ -8891,14 +8290,6 @@ func (v InputStoryContentVideo) Attach(mediaName string, w *multipart.Writer) er
 	return nil
 }
 
-// seekable returns true if all input files contained in InputStoryContentVideo can be rewound and resent.
-func (v InputStoryContentVideo) seekable() bool {
-	if !isSeekable(v.Video) {
-		return false
-	}
-	return true
-}
-
 // InputTextMessageContent (https://core.telegram.org/bots/api#inputtextmessagecontent)
 //
 // Represents the content of a text message to be sent as the result of an inline query.
@@ -8919,11 +8310,6 @@ func (v InputTextMessageContent) inputMessageContent() {}
 // Attach is an empty method to ensure InputTextMessageContent satisfies any parent interfaces for inputfile containing items.
 func (v InputTextMessageContent) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputTextMessageContent contains no input files.
-func (v InputTextMessageContent) seekable() bool {
-	return true
 }
 
 // InputVenueMessageContent (https://core.telegram.org/bots/api#inputvenuemessagecontent)
@@ -8954,11 +8340,6 @@ func (v InputVenueMessageContent) inputMessageContent() {}
 // Attach is an empty method to ensure InputVenueMessageContent satisfies any parent interfaces for inputfile containing items.
 func (v InputVenueMessageContent) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputVenueMessageContent contains no input files.
-func (v InputVenueMessageContent) seekable() bool {
-	return true
 }
 
 // InputWidgetMessageContent (https://core.telegram.org/bots/api#inputwidgetmessagecontent)
@@ -8995,11 +8376,6 @@ func (v InputWidgetMessageContent) inputMessageContent() {}
 // Attach is an empty method to ensure InputWidgetMessageContent satisfies any parent interfaces for inputfile containing items.
 func (v InputWidgetMessageContent) Attach(_ string, _ *multipart.Writer) error {
 	return nil
-}
-
-// seekable always returns true, as InputWidgetMessageContent contains no input files.
-func (v InputWidgetMessageContent) seekable() bool {
-	return true
 }
 
 // Invoice (https://core.telegram.org/bots/api#invoice)
