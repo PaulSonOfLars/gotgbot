@@ -1,6 +1,9 @@
 package gotgbot
 
-import "unicode/utf16"
+import (
+	"unicode/utf16"
+	"unicode/utf8"
+)
 
 type ParsedMessageEntity struct {
 	MessageEntity
@@ -9,7 +12,7 @@ type ParsedMessageEntity struct {
 
 // ParseEntity parses a single MessageEntity into a ParsedMessageEntity.
 func ParseEntity(text string, entity MessageEntity) ParsedMessageEntity {
-	return parseEntity(entity, utf16.Encode([]rune(text)))
+	return parseEntity(entity, &utf16Cursor{s: text})
 }
 
 // ParseEntities parses all MessageEntity items into a list of ParsedMessageEntity.
@@ -19,10 +22,14 @@ func ParseEntities(text string, entities []MessageEntity) (out []ParsedMessageEn
 
 // ParseEntityTypes parses a subset of MessageEntity items into a list of ParsedMessageEntity.
 func ParseEntityTypes(text string, entities []MessageEntity, accepted map[string]struct{}) (out []ParsedMessageEntity) {
-	utf16Text := utf16.Encode([]rune(text))
+	if accepted == nil && len(entities) > 0 {
+		out = make([]ParsedMessageEntity, 0, len(entities))
+	}
+
+	c := utf16Cursor{s: text}
 	for _, ent := range entities {
 		if _, ok := accepted[ent.Type]; ok || accepted == nil {
-			out = append(out, parseEntity(ent, utf16Text))
+			out = append(out, parseEntity(ent, &c))
 		}
 	}
 	return out
@@ -90,14 +97,36 @@ func (m Message) ParseCaptionEntity(entity MessageEntity) ParsedMessageEntity {
 	return ParseEntity(m.Caption, entity)
 }
 
-func parseEntity(entity MessageEntity, utf16Text []uint16) ParsedMessageEntity {
-	text := string(utf16.Decode(utf16Text[entity.Offset : entity.Offset+entity.Length]))
+// utf16Cursor converts the UTF-16 offsets used by Telegram into byte offsets, walking forward through the string.
+type utf16Cursor struct {
+	s        string
+	byteOff  int
+	utf16Off int64
+}
+
+func (c *utf16Cursor) seek(off int64) int {
+	if off < c.utf16Off {
+		// Entities are usually sorted by offset; restart if not.
+		c.byteOff, c.utf16Off = 0, 0
+	}
+	for c.utf16Off < off && c.byteOff < len(c.s) {
+		r, size := utf8.DecodeRuneInString(c.s[c.byteOff:])
+		c.byteOff += size
+		c.utf16Off += int64(utf16.RuneLen(r))
+	}
+	return c.byteOff
+}
+
+func parseEntity(entity MessageEntity, c *utf16Cursor) ParsedMessageEntity {
+	start := c.seek(entity.Offset)
+	end := *c // copy, so the cursor stays at the start for nested entities
+	text := c.s[start:end.seek(entity.Offset+entity.Length)]
 
 	if entity.Type == "url" {
 		entity.Url = text
 	}
 
-	entity.Offset = int64(len(string(utf16.Decode(utf16Text[:entity.Offset]))))
+	entity.Offset = int64(start)
 	entity.Length = int64(len(text))
 
 	return ParsedMessageEntity{
