@@ -319,16 +319,7 @@ func (ts %s) Attach(k string, w *multipart.Writer) error {
 
 	return nil
 }
-
-func (ts %s) seekable() bool {
-	for _, item := range ts {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	return true
-}
-`, tgType.pluralisedName(), tgType.Name, tgType.pluralisedName(), tgType.pluralisedName())
+`, tgType.pluralisedName(), tgType.Name, tgType.pluralisedName())
 }
 
 // Incoming types which marshal into interfaces need special handling to make sure the interfaces are
@@ -1093,11 +1084,6 @@ const emptyAttachMethod = `
 func (v {{.Type}}) Attach(_ string, _ *multipart.Writer) error {
 	return nil
 }
-
-// seekable always returns true, as {{.Type}} contains no input files.
-func (v {{.Type}}) seekable() bool {
-	return true
-}
 `
 const attachMethod = `
 func (v {{.Type}}) Attach(mediaName string, w *multipart.Writer) error {
@@ -1128,23 +1114,5 @@ func (v {{.Type}}) Attach(mediaName string, w *multipart.Writer) error {
 	{{- end }}
 	{{ end }}
 	return nil
-}
-
-// seekable returns true if all input files contained in {{.Type}} can be rewound and resent.
-func (v {{.Type}}) seekable() bool {
-	{{- range .Fields }}
-	{{- if .IsArray }}
-	for _, item := range v.{{.Field}} {
-		if !isSeekable(item) {
-			return false
-		}
-	}
-	{{- else }}
-	if !isSeekable(v.{{.Field}}) {
-		return false
-	}
-	{{- end }}
-	{{- end }}
-	return true
 }
 `
