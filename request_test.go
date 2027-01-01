@@ -674,3 +674,32 @@ func TestBuildRequestWithoutFilesIsBuffered(t *testing.T) {
 		}
 	}
 }
+
+func TestRequestWithoutFilesFollowsRedirect(t *testing.T) {
+	for _, code := range []int{http.StatusTemporaryRedirect, http.StatusPermanentRedirect} {
+		t.Run(strconv.Itoa(code), func(t *testing.T) {
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if !strings.HasSuffix(r.URL.Path, "/redirected") {
+					http.Redirect(w, r, "/redirected", code)
+					return
+				}
+				if err := r.ParseMultipartForm(1 << 20); err != nil {
+					fmt.Fprintf(w, `{"ok":false,"error_code":400,"description":%q}`, "multipart parse error: "+err.Error())
+					return
+				}
+				if r.FormValue("chat_id") != "123" || r.FormValue("text") != "hello" {
+					fmt.Fprintf(w, `{"ok":false,"error_code":400,"description":%q}`, "unexpected form: "+fmt.Sprint(r.MultipartForm.Value))
+					return
+				}
+				_, _ = w.Write([]byte(`{"ok":true,"result":true}`))
+			}))
+			defer ts.Close()
+
+			bot := &BaseBotClient{Client: *ts.Client()}
+			params := map[string]any{"chat_id": int64(123), "text": "hello"}
+			if _, err := bot.RequestWithContext(context.Background(), "token", "sendMessage", params, &RequestOpts{APIURL: ts.URL}); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+		})
+	}
+}
