@@ -918,16 +918,21 @@ type customUnmarshalData struct {
 const customUnmarshal = `
 // UnmarshalJSON is a custom JSON unmarshaller to use the helpers which allow for unmarshalling structs into interfaces.
 func (v *{{.Type}}) UnmarshalJSON(b []byte) error {
-	// All fields in {{.Type}}, with interface fields as json.RawMessage
-	type tmp struct {
-        {{ range $f := .Fields }}
-		{{ $f.Name }} {{ if $f.Custom }} json.RawMessage {{ else }} {{ $f.Type }} {{ end }} {{ $f.JSONTag -}}
+	// Decode directly into v via an alias (which has no UnmarshalJSON method), shadowing interface fields with json.RawMessage.
+	type alias {{.Type}}
+	t := struct {
+		*alias
+		{{- range $f := .Fields }}
+		{{- if $f.Custom }}
+		{{ $f.Name }} json.RawMessage {{ $f.JSONTag }}
 		{{- end }}
-	}
-	t := tmp{}
+		{{- end }}
+	}{alias: (*alias)(v)}
+
+	*v = {{.Type}}{}
 	err := json.Unmarshal(b, &t)
 	if err != nil {
-		return fmt.Errorf("failed to unmarshal {{.Type}} JSON into tmp struct: %w", err)
+		return fmt.Errorf("failed to unmarshal {{.Type}} JSON: %w", err)
 	}
 	{{ range $f := .Fields }}
 		{{- if $f.Custom}}
@@ -935,8 +940,6 @@ func (v *{{.Type}}) UnmarshalJSON(b []byte) error {
 			if err != nil {
 				return fmt.Errorf("failed to unmarshal custom JSON field {{$f.Name}}: %w", err)
 			}
-		{{- else }}
-			v.{{ $f.Name }} = t.{{ $f.Name }}
 		{{- end }}
 	{{- end }}
 
