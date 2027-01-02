@@ -3,21 +3,58 @@ package gotgbot
 import (
 	"encoding/json"
 	"fmt"
+	"html"
 	"strconv"
 	"strings"
 )
 
+// FullName returns the user's first and last name.
+func (u User) FullName() string {
+	return fullName(u.FirstName, u.LastName)
+}
+
+func fullName(firstName, lastName string) string {
+	if lastName == "" {
+		return firstName
+	}
+	return firstName + " " + lastName
+}
+
+// GetLink returns the user's ID-based link for use in inline links and buttons.
+func (u User) GetLink() string {
+	return "tg://user?id=" + strconv.FormatInt(u.Id, 10)
+}
+
+// Mention returns a mention of the user's full name in the specified parse mode.
+// In legacy Markdown, names containing a closing bracket use the user ID instead.
+// If no supported parse mode is specified, it returns the full name.
+func (u User) Mention(parseMode string) string {
+	name := u.FullName()
+
+	switch {
+	case strings.EqualFold(parseMode, ParseModeHTML):
+		return `<a href="` + u.GetLink() + `">` + html.EscapeString(name) + `</a>`
+	case strings.EqualFold(parseMode, ParseModeMarkdown):
+		// Legacy Markdown does not support escaping characters inside a link.
+		if strings.ContainsRune(name, ']') {
+			name = strconv.FormatInt(u.Id, 10)
+		}
+		return "[" + name + "](" + u.GetLink() + ")"
+	case strings.EqualFold(parseMode, ParseModeMarkdownV2):
+		return "[" + escapeContainedMDV1([]rune(name), []rune("\\_*[]()~`>#+-=|{}.!")) + "](" + u.GetLink() + ")"
+	default:
+		return name
+	}
+}
+
 // GetLink is a helper method to easily get the message link (It will return an empty string in case of private or group chat type).
 func (m Message) GetLink() string {
-	if m.Chat.Type == "private" || m.Chat.Type == "group" {
-		return ""
-	}
-	if m.Chat.Username != "" {
-		return fmt.Sprintf("https://t.me/%s/%d", m.Chat.Username, m.MessageId)
-	}
-	// Message links use raw chatIds without the -100 prefix; this trims that prefix.
-	rawChatId := strings.TrimPrefix(strconv.FormatInt(m.Chat.Id, 10), "-100")
-	return fmt.Sprintf("https://t.me/c/%s/%d", rawChatId, m.MessageId)
+	return m.Chat.GetMessageLink(m.MessageId)
+}
+
+// GetLink returns the link to an inaccessible message, if available for the chat type.
+func (im InaccessibleMessage) GetLink() string {
+	return im.Chat.GetMessageLink(im.MessageId)
 }
 
 // GetText returns the message text, for both text messages and media messages. (Why is this not the telegram default!)
@@ -44,6 +81,58 @@ func (m Message) GetEntities() []MessageEntity {
 		return m.CaptionEntities
 	}
 	return m.Entities
+}
+
+// GetFileIds returns the file ID and unique file ID of the message's standalone media attachment.
+// For photos, the largest size is used. Returns empty strings if the message has no standalone file.
+func (m Message) GetFileIds() (fileId, fileUniqueId string) {
+	switch {
+	case m.Animation != nil:
+		return m.Animation.FileId, m.Animation.FileUniqueId
+	case m.Audio != nil:
+		return m.Audio.FileId, m.Audio.FileUniqueId
+	case m.Document != nil:
+		return m.Document.FileId, m.Document.FileUniqueId
+	case m.LivePhoto != nil:
+		return m.LivePhoto.FileId, m.LivePhoto.FileUniqueId
+	case len(m.Photo) > 0:
+		photo := m.Photo[len(m.Photo)-1]
+		return photo.FileId, photo.FileUniqueId
+	case m.Sticker != nil:
+		return m.Sticker.FileId, m.Sticker.FileUniqueId
+	case m.Video != nil:
+		return m.Video.FileId, m.Video.FileUniqueId
+	case m.VideoNote != nil:
+		return m.VideoNote.FileId, m.VideoNote.FileUniqueId
+	case m.Voice != nil:
+		return m.Voice.FileId, m.Voice.FileUniqueId
+	default:
+		return "", ""
+	}
+}
+
+// GetFileId returns the file ID of the message's media attachment, if available.
+func (m Message) GetFileId() string {
+	fileId, _ := m.GetFileIds()
+	return fileId
+}
+
+// GetFileUniqueId returns the unique file ID of the message's media attachment, if available.
+func (m Message) GetFileUniqueId() string {
+	_, fileUniqueId := m.GetFileIds()
+	return fileUniqueId
+}
+
+// GetAccessibleMessage returns the message associated with the callback query if it is accessible.
+func (cq CallbackQuery) GetAccessibleMessage() *Message {
+	switch m := cq.Message.(type) {
+	case Message:
+		return &m
+	case *Message:
+		return m
+	default:
+		return nil
+	}
 }
 
 // replyTo modifies a ReplyParameters by making it reply to a Message if it isn't reply to one yet.
@@ -105,6 +194,55 @@ func (c ChatFullInfo) ToChat() Chat {
 	}
 }
 
+// Name returns the chat title, or the full name of the other party in a private chat.
+func (c Chat) Name() string {
+	if c.Title != "" {
+		return c.Title
+	}
+	return fullName(c.FirstName, c.LastName)
+}
+
+// IsPrivate returns true if the chat is a private chat.
+func (c Chat) IsPrivate() bool {
+	return c.Type == ChatTypePrivate
+}
+
+// IsGroup returns true if the chat is a basic group.
+func (c Chat) IsGroup() bool {
+	return c.Type == ChatTypeGroup
+}
+
+// IsSupergroup returns true if the chat is a supergroup.
+func (c Chat) IsSupergroup() bool {
+	return c.Type == ChatTypeSupergroup
+}
+
+// IsChannel returns true if the chat is a channel.
+func (c Chat) IsChannel() bool {
+	return c.Type == ChatTypeChannel
+}
+
+// GetLink returns the public link to a chat if it has a username.
+func (c Chat) GetLink() string {
+	if c.Username == "" {
+		return ""
+	}
+	return "https://t.me/" + c.Username
+}
+
+// GetMessageLink returns a link to a message in the chat. Only available for supergroups and channels.
+func (c Chat) GetMessageLink(messageId int64) string {
+	if c.IsPrivate() || c.IsGroup() {
+		return ""
+	}
+	if link := c.GetLink(); link != "" {
+		return fmt.Sprintf("%s/%d", link, messageId)
+	}
+	// Message links use raw chatIds without the -100 prefix; this trims that prefix.
+	rawChatId := strings.TrimPrefix(strconv.FormatInt(c.Id, 10), "-100")
+	return fmt.Sprintf("https://t.me/c/%s/%d", rawChatId, messageId)
+}
+
 // SendMessage is a helper function to easily call Bot.SendMessage in a chat.
 func (c Chat) SendMessage(b *Bot, text string, opts *SendMessageOpts) (*Message, error) {
 	return b.SendMessage(c.Id, text, opts)
@@ -128,6 +266,34 @@ func (f File) URL(b *Bot, opts *RequestOpts) string {
 // IsJoinRequest returns true if ChatMemberUpdated originated from a join request; either from a direct join, or from an invitelink.
 func (cm ChatMemberUpdated) IsJoinRequest() bool {
 	return cm.ViaJoinRequest || (cm.InviteLink != nil && cm.InviteLink.CreatesJoinRequest)
+}
+
+// IsAdmin returns true if the chat member is an administrator or the owner.
+func (cm MergedChatMember) IsAdmin() bool {
+	return cm.Status == ChatMemberStatusAdministrator || cm.Status == ChatMemberStatusCreator
+}
+
+// IsInChat returns true if the user is currently a member of the chat, including restricted members.
+func (cm MergedChatMember) IsInChat() bool {
+	return cm.IsAdmin() || cm.Status == ChatMemberStatusMember ||
+		(cm.Status == ChatMemberStatusRestricted && cm.IsMember)
+}
+
+func (cm MergedChatMember) isOutsideChat() bool {
+	return cm.Status == ChatMemberStatusLeft || cm.Status == ChatMemberStatusKicked ||
+		(cm.Status == ChatMemberStatusRestricted && !cm.IsMember)
+}
+
+// IsJoin returns true if the user joined the chat.
+func (cm ChatMemberUpdated) IsJoin() bool {
+	return cm.OldChatMember != nil && cm.NewChatMember != nil &&
+		cm.OldChatMember.MergeChatMember().isOutsideChat() && cm.NewChatMember.MergeChatMember().IsInChat()
+}
+
+// IsLeave returns true if the user left or was removed from the chat.
+func (cm ChatMemberUpdated) IsLeave() bool {
+	return cm.OldChatMember != nil && cm.NewChatMember != nil &&
+		cm.OldChatMember.MergeChatMember().IsInChat() && cm.NewChatMember.MergeChatMember().isOutsideChat()
 }
 
 // unmarshalMaybeInaccessibleMessage is a JSON unmarshal helper to marshal the right structs into a

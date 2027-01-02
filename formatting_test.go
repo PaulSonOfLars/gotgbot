@@ -5,6 +5,55 @@ import (
 	"testing"
 )
 
+func TestUserMention(t *testing.T) {
+	user := User{Id: 123456789, FirstName: "Alice", LastName: "Smith", Username: "alice"}
+	tests := []struct {
+		name      string
+		user      User
+		parseMode string
+		want      string
+	}{
+		{
+			name:      "HTML",
+			user:      user,
+			parseMode: ParseModeHTML,
+			want:      `<a href="tg://user?id=123456789">Alice Smith</a>`,
+		}, {
+			name:      "HTML escaping",
+			user:      User{Id: 123, FirstName: "<Alice & Bob>"},
+			parseMode: "html",
+			want:      `<a href="tg://user?id=123">&lt;Alice &amp; Bob&gt;</a>`,
+		}, {
+			name:      "Markdown",
+			user:      User{Id: 123, FirstName: "Alice (Bob)"},
+			parseMode: ParseModeMarkdown,
+			want:      `[Alice (Bob)](tg://user?id=123)`,
+		}, {
+			name:      "Markdown user ID fallback",
+			user:      User{Id: 123, FirstName: "[Alice]", Username: "alice"},
+			parseMode: ParseModeMarkdown,
+			want:      `[123](tg://user?id=123)`,
+		}, {
+			name:      "MarkdownV2 escaping",
+			user:      User{Id: 123, FirstName: "[Alice]", LastName: `Smith_!\`},
+			parseMode: ParseModeMarkdownV2,
+			want:      `[\[Alice\] Smith\_\!\\](tg://user?id=123)`,
+		}, {
+			name:      "plain full name",
+			user:      user,
+			parseMode: ParseModeNone,
+			want:      "Alice Smith",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.user.Mention(tt.parseMode); got != tt.want {
+				t.Errorf("Mention() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func Test_entitiesToRichBlocks(t *testing.T) {
 	type args struct {
 		text     string
