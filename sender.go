@@ -90,10 +90,7 @@ func (s Sender) Name() string {
 		return s.Chat.Title
 	}
 	if s.User != nil {
-		if s.User.LastName == "" {
-			return s.User.FirstName
-		}
-		return s.User.FirstName + " " + s.User.LastName
+		return s.User.FullName()
 	}
 	return ""
 }
